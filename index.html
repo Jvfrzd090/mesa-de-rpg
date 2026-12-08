@@ -12,9 +12,12 @@
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b0e12;--panel:#27151a;--ink:#eadfdc;--mute:#a38d91;--line:#43262d;--blood:#c23a4a;--link:#e58a96;--blood2:#e0556a;--ok:#6fbf93;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#1b0e12;--panel:#27151a;--ink:#eadfdc;--mute:#a38d91;--line:#43262d;--blood:#c23a4a;--link:#e58a96;--blood2:#e0556a;--ok:#6fbf93;color-scheme:dark}
+:root[data-sys="home"]{--bg:#eceae7;--panel:#f7f5f2;--ink:#262422;--mute:#6d6862;--line:#d3cec8;--blood:#4a4642;--link:#4a4642;--blood2:#6b655e;--ok:#2f6b4a;--acc-vtm:#8e1b2a;--acc-rna:#2f6f8f;--acc-op:#a3111f;--acc-mg:#2e7d32;color-scheme:light}
+@media (prefers-color-scheme:dark){:root[data-sys="home"]:not([data-theme="light"]){--bg:#161514;--panel:#201e1d;--ink:#e8e4e0;--mute:#a39d96;--line:#383432;--blood:#b0a89e;--link:#c9c2b8;--blood2:#d6cfc5;--ok:#6fbf93;--acc-vtm:#c23a4a;--acc-rna:#7ab8d1;--acc-op:#e0364a;--acc-mg:#7bc47f;color-scheme:dark}}
+:root[data-sys="home"][data-theme="dark"]{--bg:#161514;--panel:#201e1d;--ink:#e8e4e0;--mute:#a39d96;--line:#383432;--blood:#b0a89e;--link:#c9c2b8;--blood2:#d6cfc5;--ok:#6fbf93;--acc-vtm:#c23a4a;--acc-rna:#7ab8d1;--acc-op:#e0364a;--acc-mg:#7bc47f;color-scheme:dark}
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);min-height:100vh;transition:background-color .3s ease,color .3s ease}
 main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
 h1,h2,h3{font-family:var(--disp);font-weight:400;margin:0}
 h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.1}
@@ -25,12 +28,17 @@ h3{font-size:1.1rem;margin:14px 0 6px}
 a{color:var(--link)}
 .lead{color:var(--mute);max-width:56ch;margin:8px 0 28px}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.choice{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);background:var(--panel);padding:22px 20px;border-radius:4px;min-height:130px}
+.choice{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);background:var(--panel);padding:22px 20px;border-radius:4px;min-height:130px;transition:border-color .3s ease}
 .choice b{font-family:var(--disp);font-weight:400;font-size:1.5rem;display:block}
 .choice span{color:var(--mute);font-size:.92rem}
 a.choice:hover,a.choice:focus-visible{border-color:var(--blood);outline:2px solid var(--blood);outline-offset:2px}
 .choice.off{opacity:.55;border-style:dashed}
 .choice.main{border-color:var(--blood);border-width:2px}
+.choices.home .choice{--acc:var(--blood)}
+.choices.home .choice.main{position:relative;overflow:hidden;border-color:var(--acc);padding-top:26px}
+.choices.home .choice.main::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--acc)}
+.choices.home .choice.main b{color:var(--acc)}
+.choices.home a.choice:hover,.choices.home a.choice:focus-visible{border-color:var(--acc);outline-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 label{display:block;font-size:.85rem;color:var(--mute)}
 input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:7px 9px}
@@ -234,6 +242,20 @@ input,select{min-height:44px}
 :root[data-sys="op"] .sb .v span{font-size:13px;color:var(--mut)}
 @media (prefers-color-scheme:dark){:root[data-sys="op"]:not([data-theme="light"]){--bg:#0a0c11;--pn:#12151c;--ink:#e8e6e1;--mut:#8b8f99;--ln:#252a36;--red:#e0364a;--rs:#2a1519;--ok:#4fc38a}}
 /* ===== fim Ordem Paranormal ===== */
+/* ===== Malditos Goblins (3ª ed.) — escopo :root[data-sys="mg"] ===== */
+:root[data-sys="mg"]{--bg:#eef4e6;--pn:#fbfdf7;--ink:#1c2416;--mut:#5c6650;--ln:#cfdcc2;--mg:#2e7d32;--rs:#dcead2;--ok:#2e7d32}
+:root[data-sys="mg"][data-theme="dark"]{--bg:#0c120a;--pn:#141b12;--ink:#e6ecdf;--mut:#93a186;--ln:#27331f;--mg:#7bc47f;--rs:#1a2b18;--ok:#7bc47f}
+:root[data-sys="mg"] .mg-at{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+:root[data-sys="mg"] .mg-box{border:1px solid var(--ln);border-radius:10px;padding:8px;text-align:center;background:var(--pn)}
+:root[data-sys="mg"] .mg-big{font-size:28px;font-weight:800;color:var(--mg)}
+:root[data-sys="mg"] .choice.on{border-color:var(--mg);background:var(--rs);box-shadow:0 0 0 2px var(--mg) inset}
+:root[data-sys="mg"] .btn.on{background:var(--mg);color:#fff;border-color:var(--mg)}
+:root[data-sys="mg"] .chip.over{background:#fbe9e7;color:#7f0000;border-color:#ef9a9a}
+:root[data-sys="mg"] .choice{background:var(--pn);color:var(--ink)}
+:root[data-sys="mg"] .choice b{color:var(--ink)}
+:root[data-sys="mg"] .choice span{color:var(--mut)}
+:root[data-sys="mg"] .choice.main{border-color:var(--mg)}
+/* ===== fim Malditos Goblins ===== */
 </style>
 </head>
 <body>
@@ -297,9 +319,9 @@ const crumbs=a=>`<nav class="crumbs noprint"><a href="#">Sistemas</a>${a.map(x=>
 
 function view(){
  inv.o=false;
- document.documentElement.dataset.sys=location.hash.startsWith('#runarcana')?'rna':location.hash.startsWith('#ordemparanormal')?'op':'';if(location.hash.startsWith('#runarcana'))return rview();if(location.hash.startsWith('#ordemparanormal'))return opview();
+ document.documentElement.dataset.sys=!location.hash?'home':location.hash.startsWith('#runarcana')?'rna':location.hash.startsWith('#ordemparanormal')?'op':location.hash.startsWith('#malditosgoblins')?'mg':'';if(location.hash.startsWith('#runarcana'))return rview();if(location.hash.startsWith('#ordemparanormal'))return opview();if(location.hash.startsWith('#malditosgoblins'))return mgview();
  const h=location.hash.slice(1).split('/');const app=$('#app');
- if(!h[0]){app.innerHTML=`<h1>Mesa de RPG</h1><p class="lead">Escolha o sistema da sua mesa para criar fichas e, em breve, gerenciar campanhas.</p><div class="bar"><button class="btn ghost sm" data-act="theme" aria-label="Alternar tema claro ou escuro">◐ Tema claro/escuro</button></div><div class="choices"><a class="choice main" href="#vampiro"><b>Vampiro: A Máscara</b><span>5ª edição. Fichas de jogador já disponíveis.</span></a><a class="choice main" href="#runarcana"><b>Runarcana</b><span>Releitura de D&amp;D 5e para Runeterra. Fichas de jogador já disponíveis.</span></a><a class="choice main" href="#ordemparanormal"><b>Ordem Paranormal</b><span>Investigação e horror. Fichas de agente já disponíveis.</span></a><div class="choice off"><b>Outros sistemas</b><span>Em breve.</span></div></div>`;return}
+ if(!h[0]){app.innerHTML=`<h1>Mesa de RPG</h1><p class="lead">Escolha o sistema da sua mesa para criar fichas e, em breve, gerenciar campanhas.</p><div class="bar"><button class="btn ghost sm" data-act="theme" aria-label="Alternar tema claro ou escuro">◐ Tema claro/escuro</button></div><div class="choices home"><a class="choice main" href="#vampiro" style="--acc:var(--acc-vtm)"><b>Vampiro: A Máscara</b><span>5ª edição. Fichas de jogador já disponíveis.</span></a><a class="choice main" href="#runarcana" style="--acc:var(--acc-rna)"><b>Runarcana</b><span>Releitura de D&amp;D 5e para Runeterra. Fichas de jogador já disponíveis.</span></a><a class="choice main" href="#ordemparanormal" style="--acc:var(--acc-op)"><b>Ordem Paranormal</b><span>Investigação e horror. Fichas de agente já disponíveis.</span></a><a class="choice main" href="#malditosgoblins" style="--acc:var(--acc-mg)"><b>Malditos Goblins</b><span>Goblins burrinhos que morrem o tempo todo — e voltam. Fichas de goblin já disponíveis.</span></a><div class="choice off"><b>Outros sistemas</b><span>Em breve.</span></div></div>`;return}
  if(h[0]==='vampiro'&&!h[1]){app.innerHTML=`${crumbs([['Vampiro: A Máscara']])}<h1>Vampiro: A Máscara</h1><p class="lead">O que você quer fazer hoje?</p><div class="choices"><a class="choice main" href="#vampiro/ficha"><b>Ficha</b><span>Crie e edite os personagens dos jogadores.</span></a><div class="choice off"><b>Campanha</b><span>Área do mestre e da mesa. Em breve.</span></div></div>`;return}
  if(h[0]==='vampiro'&&h[1]==='ficha'&&!h[2]){
   app.innerHTML=`${crumbs([['Vampiro: A Máscara','#vampiro'],['Fichas']])}<h1>Suas fichas</h1><div class="bar"><button class="btn" data-act="new">Novo personagem</button><button class="btn ghost" data-act="import">Importar</button></div>
@@ -308,7 +330,7 @@ function view(){
  location.hash='';
 }
 
-function sheet(){const m=$('.mdlb'),st=m?m.scrollTop:0;if(cur.sys==='op'){OP.open(cur,location.hash.endsWith('/criar'));return}if(cur.sys==='rna'){location.hash.endsWith('/criar')?rwizard():rsheet()}else{location.hash.endsWith('/criar')?wizard():sheetFull()}const n=$('.mdlb');if(n&&st)n.scrollTop=st}
+function sheet(){const m=$('.mdlb'),st=m?m.scrollTop:0;if(cur.sys==='mg'){MG.open(cur,location.hash.endsWith('/criar'));return}if(cur.sys==='op'){OP.open(cur,location.hash.endsWith('/criar'));return}if(cur.sys==='rna'){location.hash.endsWith('/criar')?rwizard():rsheet()}else{location.hash.endsWith('/criar')?wizard():sheetFull()}const n=$('.mdlb');if(n&&st)n.scrollTop=st}
 function wizard(){
  const c=cur,A=c.attr,S=c.skill,st=Math.min(c.step||0,6);
  const STEPS=['Conceito','Clã','Atributos','Habilidades','Predador','Crenças','Toques finais'];
@@ -356,7 +378,7 @@ function sheetFull(){
 const dl=(name,text)=>{try{const b=new Blob([text],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){}};
 function dlg(t,v,ro){$('#dt').textContent=t;const x=$('#dx');x.value=v;x.readOnly=ro;$('#dlg').showModal();x.select()}
 $('#ddl').onclick=()=>{const x=$('#dx');if(!x.value.trim())return;const nm=(cur&&cur.name?String(cur.name):'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');dl(nm?('ficha-'+nm+'.json'):'ficha.json',x.value);try{localStorage.setItem('mesa-backup',String(Date.now()))}catch(e){}};
-$('#dok').onclick=()=>{const x=$('#dx');if(!x.readOnly&&x.value.trim()){try{let o=JSON.parse(x.value);if(!o||typeof o!=='object'||Array.isArray(o)||(o.sys!==undefined&&o.sys!=='rna'&&o.sys!=='op'))throw 0;if(o.sys==='rna'){o=Object.assign(rblank(),o);if(!o.base||typeof o.base!=='object'||Array.isArray(o.base))o.base={};if(!o.bonus||typeof o.bonus!=='object'||Array.isArray(o.bonus))o.bonus={};for(const f of['her','roll','mg','prep','apr','runas','atk','items','aprmesa','hermesa','runamesa','custom','afl','herBase','mae','sutras','classes','trt','trtDis','trtMg','trtMgAp'])if(!Array.isArray(o[f]))o[f]=f==='her'?['']:[];for(const f of['eqsel','eqapp','hphist','aprlvl','herlvl','runalvl','mgcls','prepcls','trtConv','trtUsed'])if(!o[f]||typeof o[f]!=='object'||Array.isArray(o[f]))o[f]={};if(Array.isArray(o.classes)&&o.classes.length){const es=clsEntries(o);if(es.length){o.cls=es[0].cls;o.sub=clsActiveSub(o,es[0].cls);const tot=es.reduce((s,e)=>s+e.lv,0);if(tot>0)o.lvl=tot;}}if(typeof o.m!=='string')o.m='buy';}if(o.sys==='op'){o=OP.norm(Object.assign(opblank(),o));}o.id='c'+Date.now().toString(36);chars.push(o);save()}catch(e){$('#dt').textContent='Texto inválido: cole a ficha exportada completa';return}}$('#dlg').close();view()};
+$('#dok').onclick=()=>{const x=$('#dx');if(!x.readOnly&&x.value.trim()){try{let o=JSON.parse(x.value);if(!o||typeof o!=='object'||Array.isArray(o)||(o.sys!==undefined&&o.sys!=='rna'&&o.sys!=='op'&&o.sys!=='mg'))throw 0;if(o.sys==='rna'){o=Object.assign(rblank(),o);if(!o.base||typeof o.base!=='object'||Array.isArray(o.base))o.base={};if(!o.bonus||typeof o.bonus!=='object'||Array.isArray(o.bonus))o.bonus={};for(const f of['her','roll','mg','prep','apr','runas','atk','items','aprmesa','hermesa','runamesa','custom','afl','herBase','mae','sutras','classes','trt','trtDis','trtMg','trtMgAp'])if(!Array.isArray(o[f]))o[f]=f==='her'?['']:[];for(const f of['eqsel','eqapp','hphist','aprlvl','herlvl','runalvl','mgcls','prepcls','trtConv','trtUsed'])if(!o[f]||typeof o[f]!=='object'||Array.isArray(o[f]))o[f]={};if(Array.isArray(o.classes)&&o.classes.length){const es=clsEntries(o);if(es.length){o.cls=es[0].cls;o.sub=clsActiveSub(o,es[0].cls);const tot=es.reduce((s,e)=>s+e.lv,0);if(tot>0)o.lvl=tot;}}if(typeof o.m!=='string')o.m='buy';}if(o.sys==='op'){o=OP.norm(Object.assign(opblank(),o));}if(o.sys==='mg'){o=MG.norm(Object.assign(mgblank(),o));}o.id='c'+Date.now().toString(36);chars.push(o);save()}catch(e){$('#dt').textContent='Texto inválido: cole a ficha exportada completa';return}}$('#dlg').close();view()};
 
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -373,10 +395,10 @@ document.addEventListener('click',e=>{
  if(act==='export')dlg('Copie o texto abaixo e guarde',JSON.stringify(cur),true);  if(act==='exportall'){const all=chars.filter(c=>c.sys==='rna');dl('mesa-rpg-runarcana.json',JSON.stringify(all));try{localStorage.setItem('mesa-backup',String(Date.now()))}catch(e){}return}
  if(act==='print')window.print();
  if(act==='theme'){const r=document.documentElement,cur=r.dataset.theme,nxt=cur==='dark'?'light':cur==='light'?'dark':(typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark');r.dataset.theme=nxt;try{localStorage.setItem('mesa-theme',nxt)}catch(e){}}
- if(act==='wiz'){cur.step=0;save();location.hash='#'+(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':'vampiro')+'/ficha/'+cur.id+'/criar'}
+ if(act==='wiz'){cur.step=0;save();location.hash='#'+(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':cur.sys==='mg'?'malditosgoblins':'vampiro')+'/ficha/'+cur.id+'/criar'}
  if(act==='clan'){cur.clan=b.dataset.v;if(cur.predator)applyPred(cur);save();sheet()}
  if(act==='goto'||act==='next'||act==='prev'){cur.step=act==='goto'?+b.dataset.s:Math.max(0,Math.min(cur.sys?10:6,(cur.step||0)+(act==='next'?1:-1)));save();sheet();scrollTo(0,0)}
- if(act==='finish'){const isNew=!cur.done;cur.done=true;if(cur.sys==='rna'&&!cur.eqapplied)eqApplyAll(cur);if(cur.sys==='rna'&&isNew)cur.herBase=(cur.her||[]).filter(Boolean);if(cur.sys==='rna'&&lvlOf(cur)>1)cur.xp=XP[lvlOf(cur)-1];if(cur.sys&&!cur.hp){const pv=rder(cur).pv;if(pv)cur.hp=String(pv)}save();location.hash='#'+(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':'vampiro')+'/ficha/'+cur.id}
+ if(act==='finish'){const isNew=!cur.done;cur.done=true;if(cur.sys==='rna'&&!cur.eqapplied)eqApplyAll(cur);if(cur.sys==='rna'&&isNew)cur.herBase=(cur.her||[]).filter(Boolean);if(cur.sys==='rna'&&lvlOf(cur)>1)cur.xp=XP[lvlOf(cur)-1];if(cur.sys&&!cur.hp){const pv=rder(cur).pv;if(pv)cur.hp=String(pv)}save();location.hash='#'+(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':cur.sys==='mg'?'malditosgoblins':'vampiro')+'/ficha/'+cur.id}
  if(act==='lvlup'){if(!cur.cls||lvlOf(cur)>=20)return;lvlup={open:true,step:1,die:null,mode:'avg',misc:0,cls:'same',sub:'',vers:false,desp:'',ch:{},res:null,slots:[],aq:'',sq:''};sheet()}
  if(act==='lvlupCancel'){lvlup.open=false;lvlup.ch={};lvlup.res=null;sheet()}
  if(act==='lvlupCls'){lvlup.cls='same';lvlup.sub='';lvlup.vers=false;lvlup.desp='';sheet()}
@@ -468,10 +490,12 @@ if(act==='addmTrt'){const n=b.dataset.n,t=TR.find(x=>x.n===n&&x.cat!=='desv');if
  if(act==='newr'){const n=rblank();chars.push(n);save();location.hash='#runarcana/ficha/'+n.id+'/criar'}
  if(act==='newo'){const n=opblank();chars.push(n);save();location.hash='#ordemparanormal/ficha/'+n.id+'/criar'}
  if(act==='exportallop'){const all=chars.filter(c=>c.sys==='op');dl('mesa-rpg-ordemparanormal.json',JSON.stringify(all));try{localStorage.setItem('mesa-backup',String(Date.now()))}catch(e){}return}
+ if(act==='newmg'){const n=mgblank();chars.push(n);save();location.hash='#malditosgoblins/ficha/'+n.id+'/criar'}
+ if(act==='exportallmg'){const all=chars.filter(c=>c.sys==='mg');dl('mesa-rpg-malditosgoblins.json',JSON.stringify(all));try{localStorage.setItem('mesa-backup',String(Date.now()))}catch(e){}return}
  if(act==='pick'){if(b.dataset.pk==='origin'&&cur.origin!==b.dataset.pv){cur.subori='';cur.size='';cur.her=[''];cur.skp=cur.skp||{};if(cur.oskill&&cur.skp[cur.oskill]===1)delete cur.skp[cur.oskill];cur.oskill=''}if(b.dataset.pk==='cls'&&cur.cls!==b.dataset.pv){cur.sub='';cur.desp='';cur.mg=[];cur.prep=[];}const ch=cur[b.dataset.pk]!==b.dataset.pv;cur[b.dataset.pk]=b.dataset.pv;if(ch)pickfx(cur,b.dataset.pk);save();sheet()}
  if(act==='roll'){const r=()=>{const d=[1,2,3,4].map(()=>1+Math.floor(Math.random()*6)).sort();return d[1]+d[2]+d[3]};cur.roll=AB.map(r);cur.base={};save();sheet()}
  if(act==='at+'||act==='at-'){const a=AB[+b.dataset.a],v=((cur.base||{})[a]||8)+(act==='at+'?1:-1);if(v>=8&&v<=15&&(act==='at-'||spent(cur)+BUYC[v]-BUYC[v-1]<=27)){cur.base=cur.base||{};cur.base[a]=v;save();sheet()}}
- if(act==='del'||act==='delc'){const id=act==='del'?cur.id:b.dataset.id,ix=b.dataset.i!==undefined?+b.dataset.i:-1,key=ix>=0?'ix'+ix:(id==='undefined'?'ghost':id);if(delp===key){const sys=act==='del'&&cur.sys?(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':'vampiro'):'vampiro';if(ix>=0)chars.splice(ix,1);else if(id==='undefined'){const gi=chars.findIndex(x=>!x||typeof x!=='object'||!x.id);if(gi>=0)chars.splice(gi,1)}else chars=chars.filter(x=>x.id!==id);delp=null;save();if(act==='del')location.hash='#'+sys+'/ficha';else view()}else{delp=key;setTimeout(()=>{if(delp===key){delp=null;view()}},4000);act==='del'?sheet():view()}}
+ if(act==='del'||act==='delc'){const id=act==='del'?cur.id:b.dataset.id,ix=b.dataset.i!==undefined?+b.dataset.i:-1,key=ix>=0?'ix'+ix:(id==='undefined'?'ghost':id);if(delp===key){const sys=act==='del'&&cur.sys?(cur.sys==='rna'?'runarcana':cur.sys==='op'?'ordemparanormal':cur.sys==='mg'?'malditosgoblins':'vampiro'):'vampiro';if(ix>=0)chars.splice(ix,1);else if(id==='undefined'){const gi=chars.findIndex(x=>!x||typeof x!=='object'||!x.id);if(gi>=0)chars.splice(gi,1)}else chars=chars.filter(x=>x.id!==id);delp=null;save();if(act==='del')location.hash='#'+sys+'/ficha';else view()}else{delp=key;setTimeout(()=>{if(delp===key){delp=null;view()}},4000);act==='del'?sheet():view()}}
  if(act==='addd'){cur.disc.push({n:'',v:0,t:''});save();sheet()}
  if(act==='rmd'){cur.disc.splice(+b.dataset.i,1);if(!cur.disc.length)cur.disc.push({n:'',v:0,t:''});save();sheet()}
  if(act==='st+'||act==='st-'){cur.stains=Math.max(0,cur.stains+(act==='st+'?1:-1));save();sheet()}
@@ -3135,6 +3159,515 @@ function opview(){
   app.innerHTML=`${crumbs([['Ordem Paranormal','#ordemparanormal'],['Fichas']])}<h1>Suas fichas</h1><div class="bar"><button class="btn" data-act="newo">Novo personagem</button><button class="btn ghost" data-act="import">Importar</button><button class="btn ghost" data-act="exportallop">Exportar todas</button></div><div class="bar"><label style="flex:1;min-width:180px">Buscar<input data-lq="1" value="${esc(lq)}" placeholder="Nome, origem ou classe"></label><label>Ordem<select data-lsort="1"><option value="name" ${lsort==='name'?'selected':''}>Nome (A–Z)</option><option value="lvl" ${lsort==='lvl'?'selected':''}>NEX (maior primeiro)</option><option value="new" ${lsort==='new'?'selected':''}>Mais recentes</option></select></label></div><div class="chlist">${list.length?list.map(c=>`<div class="crow"><a class="choice" href="#ordemparanormal/ficha/${c.id}${c.done?'':'/criar'}" style="flex:1"><span><b>${esc(c.nome)||'Sem nome'}</b>${esc(c.orig)||'Origem indefinida'} · ${esc(c.cls)||'Classe indefinida'} · ${esc(OP.labOf(c))}</span><span class="go">Abrir ficha →</span></a><button class="btn ghost sm" data-act="delc" data-id="${c.id}" data-i="${chars.indexOf(c)}">${delp===c.id||delp==='ix'+chars.indexOf(c)?'Toque para confirmar':'Excluir'}</button></div>`).join(''):(rl.length?'<p class="lead">Nenhuma ficha com essa busca.</p>':'<p class="lead">Nenhuma ficha ainda. Toque em “Novo personagem” para começar.</p>')}</div><p class="lead">${bkMsg}</p>`;return}
  cur=chars.find(c=>c.id===h[2]&&c.sys==='op');if(!cur){location.hash='#ordemparanormal/ficha';return}sheet();
 }
+
+
+// Malditos Goblins RPG 3ª ed. (Tiago Junges, Coisinha Verde) — app da ficha.
+// Dados transcritos do livro (mg-core.json / mg-ref.json), injetados pelo build.
+// Namespace MG (IIFE); persiste em chars[] com sys:'mg'.
+const MG = (() => {
+const MGC = {"OCCUPATIONS":[{"n":"Mercenário","at":"com","eq":[["Espada","Escudo"],["Machadinha","Machadinha"],["Machadão"]],"tec":[{"lv":1,"n":"Mestre de Armas","d":"Você sempre rola +1 dado em todos os ataques que fizer lutando com sua arma favorita."},{"lv":2,"n":"Ataque Giratório","d":"Sempre que você causar dano a um inimigo com uma arma corporal, pode fazer mais um ataque contra outro inimigo que estiver ao seu alcance."},{"lv":3,"n":"Ataque Brutal","d":"Uma vez por dia, você pode declarar um Ataque Brutal. Faça um ataque corporal normalmente com o dobro de dados."}],"adapt":""},{"n":"Caçador","at":"com","eq":[["Adaga","Adaga","Adaga"],["Arco de Caça"],["Pistola","Chapéu"]],"tec":[{"lv":1,"n":"Inimigo","d":"Escolha uma espécie de criatura quando começar o jogo. Você sempre rola +1 dado em todos os ataques contra essa espécie de criatura."},{"lv":2,"n":"Rastrear","d":"Você sabe seguir pegadas e identificar a criatura das pegadas."},{"lv":3,"n":"Tiro Certeiro","d":"Uma vez por dia, você pode declarar um Tiro Certeiro. Faça um ataque à distância normalmente com o dobro de dados."}],"adapt":""},{"n":"Gatuno","at":"hab","eq":[["Adaga","Adaga","Adaga"],["Rapieira","Broquel"],["Pistola","Chapéu"]],"tec":[{"lv":1,"n":"Roubar","d":"Conseguindo 1 hit em um teste de Habilidade, você pode roubar um objeto do bolso de qualquer pessoa sem que ela perceba."},{"lv":2,"n":"Ataque Furtivo","d":"Você sempre rola 2 dados a mais se fizer um ataque contra um alvo que não sabe onde você está."},{"lv":3,"n":"Esconder","d":"Uma vez por dia, você pode se esconder sem precisar fazer um teste. Você estará completamente escondido até se mexer ou emitir som."}],"adapt":""},{"n":"Líder","at":"vit","eq":[["Espada","Medalhas de Guerra"],["Lança","Elmo"],["Espadona"]],"tec":[{"lv":1,"n":"Grito de Guerra","d":"Uma vez por dia, você pode dar este grito. Faça um teste de Noção e, se conseguir 1 hit, todos os seus aliados ficarão com Combate +1 até o final da batalha."},{"lv":2,"n":"Humilhação","d":"Uma vez por dia, você pode gritar e xingar um aliado seu que eliminará todos os ferimentos dele."},{"lv":3,"n":"Ataque Brutal","d":"Uma vez por dia, você pode declarar um Ataque Brutal. Faça um ataque corporal normalmente com o dobro de dados."}],"adapt":""},{"n":"Incendiário","at":"vit","eq":[["Barril de Pólvora"],["Pistola","Galinha Explosiva"],["Bacamarte","Chapéu"]],"tec":[{"lv":1,"n":"Resistência","d":"Você sempre recebe 1 ferimento a menos de ataques de fogo ou tiro de armas de fogo."},{"lv":2,"n":"Delírio","d":"Você pode se livrar de todos os ferimentos se você explodir ou queimar completamente uma casa ou algo maior que isso."},{"lv":3,"n":"Imunidade","d":"Você é imune a fogo."}],"adapt":""},{"n":"Bruxo","at":"noc","eq":[["Cajado"],["Varinha","Cachecol"],["Vassoura","Chapéu"]],"tec":[{"lv":1,"n":"Magias","d":"Você pode conjurar magias da sua lista (escolha 3 magias). Para conjurar uma magia, faça um teste de Noção e consulte o efeito da magia (página 10)."},{"lv":2,"n":"Condutor Mágico","d":"Se você conjurar a magia por uma varinha, cajado ou outro Condutor Mágico, você rola 1 dado a mais."},{"lv":3,"n":"Implacável","d":"Uma vez por dia, você pode conjurar uma magia sem rolar os dados, apenas escolhendo o resultado."}],"adapt":""},{"n":"Fazendeiro","at":"hab/noc","eq":[["Bacamarte","Chapéu","Enxada"],["Picareta","Machado","Enxada","Vara de Pesca"]],"tec":[{"lv":1,"n":"Herança","d":"Você herdou uma fazenda com 1 galinha e 1 vaca."},{"lv":2,"n":"Dedo Verde","d":"Sempre que colher uma horta, receberá o dobro de alimentos."},{"lv":3,"n":"Matador de Pragas","d":"Você sempre rola 1 dado a mais em combate contra criaturas que são consideradas pestes nas fazendas."}],"adapt":"vale"},{"n":"Treinador","at":"hab","eq":[["PokéPedra","PokéPedra","PokéPedra","PokéPedra","PokéPedra","PokéPedra"]],"tec":[{"lv":1,"n":"PokéPraga Inicial","d":"Você começa com uma PokéPraga incomum (role na tabela adiante)."},{"lv":2,"n":"Mestre da Evolução","d":"Sua PokéPraga evolui mais fácil. Role dois dados na hora de verificar (veja adiante)."},{"lv":3,"n":"Mestre Treinador","d":"Você se tornou o melhor dos melhores. Pode rir dos outros agora."}],"adapt":"poke"}],"DESCRIPTORS":[{"n":"Covarde","at":"com","mod":-1},{"n":"Atrapalhado","at":"hab","mod":-1},{"n":"Tapado","at":"noc","mod":-1},{"n":"Fracote","at":"vit","mod":-1},{"n":"Medíocre","at":"","mod":0},{"n":"Supimpa","at":"escolha","mod":1}],"CHARACTERISTICS":[{"n":"Amaldiçoado","d":"Você acha que é um humano que foi amaldiçoado e precisa quebrar a maldição. Mas, na verdade, você é só um goblin perdido."},{"n":"Amarelo","d":"Sua pele é amarela."},{"n":"Apêndice extra","d":"Você tem dois apêndices. Você tem o dobro de chance de ter apendicite."},{"n":"Aracnídeo","d":"Você consegue escalar superfícies lisas e pode defecar cordas de seda."},{"n":"Azul","d":"Sua pele é azul."},{"n":"Bomba-relógio","d":"Você pode explodir a qualquer momento. Sempre que alguém fala algo relacionado com fogo ou explosão role um dado. Se cair “1”, você explode."},{"n":"Braço extra","d":"Você tem um braço extra que sai do meio das suas costas."},{"n":"Cabeça extra","d":"Você tem duas cabeças. O que não quer dizer muita coisa, já que duas cabeças de goblin não pensam melhor que uma."},{"n":"Cabeção","d":"Você tem um cabeção que contém um cérebro gigante. Você pode saber de qualquer coisa e conhecimento obscuro, mas não pode usar elmos ou bonés."},{"n":"Chifre","d":"Você tem um grande e imponente chifre de unicórnio saindo da sua testa."},{"n":"Cicatrizes","d":"Você tem cicatrizes por todo o corpo."},{"n":"Cinzento","d":"Sua pele é cinza e enrugada. Você pode ter barba branca comprida se quiser."},{"n":"Colorido","d":"Sua pele tem vários tons e cores. Toda manhã, as cores mudam de lugar."},{"n":"Felino","d":"Você acha que é um gato e vive se lambendo, miando e ronronando."},{"n":"Flutulência","d":"Você vive se peidando, mas se quiser pode usar isso para dar saltos de até 6 metros de altura ou correr até o dobro da velocidade."},{"n":"Fosforescente","d":"Sua pele é de um tom verde fosforescente. Você brilha no escuro."},{"n":"Galináceo","d":"Você acha que é uma galinha e vive cacarejando e ciscando."},{"n":"Linguão","d":"Você possui uma língua gigante. Você não tem muito controle sobre ela, então ela vive fora da sua boca babando e impedindo que você fale direito."},{"n":"Listras","d":"Você possui listras azuis por todo o corpo."},{"n":"Mão gigante","d":"Uma das suas mãos tem o dobro do tamanho de uma mão de goblin comum."},{"n":"Minicabeça","d":"Você possui uma cabeça muito pequena. Seus olhos parecem que vão saltar do rosto (talvez vão!) e você não pode usar elmos."},{"n":"Minion","d":"Você gosta de usar camiseta amarela e odeia qualquer um que use vermelho. Acredita em qualquer mentira."},{"n":"Nariz extra","d":"Você possui um nariz extra no cotovelo."},{"n":"Olho gigante","d":"Um dos seus olhos é gigante e raramente pisca."},{"n":"Olhos extras","d":"Você possui 1d6 olhos a mais na cabeça (em vários lugares diferentes)."},{"n":"Orelha extra","d":"Você possui uma orelha extra embaixo do sovaco."},{"n":"Peixoso","d":"Você acha que é um peixe e precisa estar sempre molhado."},{"n":"Pés gigantes","d":"Seus pés são gigantes. Você não pode usar nenhum tipo de calçado."},{"n":"Pintas","d":"Você possui pintas cor de rosa espalhadas por todo o corpo. Algumas têm formato de coração."},{"n":"Pompom","d":"Você possui um pequeno rabo com um pompom na ponta, como de um poodle bem tosado."},{"n":"Poros fedidos","d":"Você exala um odor extremamente desagradável e ninguém consegue ficar perto de você por muito tempo sem ficar nauseado."},{"n":"Tom bélico","d":"Sempre que você conversa com alguém, este se sentirá ofendido sem razão."},{"n":"Verdura","d":"Você acha que é uma planta e insiste em fazer fotossíntese."},{"n":"Vermelho","d":"Sua pele é vermelha."}],"NAMES":[["Plaft","Plin","Tik","Tok","Bash","Cricri"],["Glub","Tim","Ranço","Yhaa","Vrum","Aiaiai"],["Crash","Zzzz","Sussa","Bibi","Boom","Bum"],["Spray","Cringe","Sopa","Ovo","Ban","Nhack"],["Bing","Riso","Slash","Coff","Ugh","Sniff"],["Última coisa que comeu","Última coisa que comeu","Última coisa que comeu","Inverta seu nome","Inverta seu nome","Inverta seu nome"]],"SPELLS":[{"n":"Fogo","hits":{"0":"Uma explosão queima seu rosto e você recebe 1 ferimento.","1":"Uma bolinha de fogo capaz de iluminar o caminho. Não dá pra arremessá-la.","2":"Uma grande bola de fogo que pode ser usada para iluminar lugares ou ser arremessada, causando automaticamente 3 ferimentos a um alvo visível.","3":"Uma rajada de fogo engole todas as criaturas à sua frente, incluindo aliados. Todos receberão 4 ferimentos de fogo."},"adapt":""},{"n":"Gelo","hits":{"0":"Um dos seus braços se congela e não pode ser usado até o final do dia.","1":"Um raio de frio atinge um inimigo que recebe 1 ferimento.","2":"Um raio de frio atinge um inimigo que recebe 1 ferimento e não poderá agir no seu próximo turno.","3":"Todas as criaturas visíveis, incluindo aliados, ficam completamente congelados por alguns minutos (mas estarão conscientes embaixo do gelo)."},"adapt":""},{"n":"Relâmpago","hits":{"0":"Um relâmpago cai em cima de você e causa 1 ferimento.","1":"Um relâmpago cai em um inimigo à sua escolha e causa 1 ferimento.","2":"Um relâmpago cai em até 4 inimigos à sua escolha e causa 1 ferimento em cada um.","3":"Uma tempestade se forma no céu. Relâmpagos caem aleatoriamente até o final da batalha."},"adapt":""},{"n":"Troca","hits":{"0":"Sua roupa é trocada pela roupa de outro personagem aleatório.","1":"Você desaparece e aparece em um local à sua escolha. Suas roupas e pertences ficam para trás.","2":"Você desaparece e aparece em um local à sua escolha. Suas roupas e pertences vão junto.","3":"Você desaparece e aparece em um local aleatório desconhecido."},"adapt":""},{"n":"Cura","hits":{"0":"Sua pele fica pálida e você fica tonto. Perca 1 de Vitalidade até o final do dia.","1":"Um aliado ao seu toque remove 1 ferimento.","2":"Um aliado ao seu toque remove todos seus ferimentos.","3":"Todas as criaturas visíveis, incluindo inimigos, removem todos seus ferimentos."},"adapt":""},{"n":"Morte","hits":{"0":"Sua pele cai e você vira um esqueleto ambulante. Perca permanentemente 1 de Habilidade e 1 de Vitalidade.","1":"Você pode animar um esqueleto que esteja inteiro. Ele lutará para você por 2 turnos.","2":"Você pode animar um esqueleto que esteja inteiro. Ele lutará para você até o final da batalha.","3":"Todos os esqueletos a até 10 metros de você ganham vida e começam a dançar por 1 hora."},"adapt":""},{"n":"Planta","hits":{"0":"Nascem folhas e flores por todo o seu corpo.","1":"Você cria plantas ou arbustos com o seu toque na terra.","2":"Você pode criar plantas ou arbustos em qualquer lugar visível. Você pode usar isso para prender os pés de inimigos.","3":"Surge um matagal cheio de plantas à sua volta (raio de 5 metros de você)."},"adapt":""},{"n":"Invocação","hits":{"0":"Você tem uma visão da realidade eterna. Receba 1 Medo.","1":"Você invoca um Horror, mas ele não vai te obedecer.","2":"Você invoca um Horror e ele vai cumprir um comando seu.","3":"Você invoca um Horror e ele vai te obedecer até o final dos tempos."},"adapt":"cthulu"}],"WEAPONS":[{"n":"Adaga","uso":"Uma mão","atk":"Corporal","bonus":1,"esp":"Arremesso","adapt":""},{"n":"Arco e Flecha","uso":"Duas mãos","atk":"Distância","bonus":2,"esp":"Munição [10]","adapt":""},{"n":"Bacamarte","uso":"Duas mãos","atk":"Distância","bonus":3,"esp":"Recarga; Munição [2]","adapt":""},{"n":"Besta","uso":"Duas mãos","atk":"Distância","bonus":3,"esp":"Recarga; Munição [6]","adapt":""},{"n":"Cajado","uso":"Duas mãos","atk":"Corporal","bonus":1,"esp":"Condutor Mágico","adapt":""},{"n":"Clava","uso":"Uma mão","atk":"Corporal","bonus":1,"esp":"","adapt":""},{"n":"Espada","uso":"Uma mão","atk":"Corporal","bonus":2,"esp":"","adapt":""},{"n":"Espada de Madeira","uso":"Uma mão","atk":"Corporal","bonus":0,"esp":"","adapt":""},{"n":"Espadona","uso":"Duas mãos","atk":"Corporal","bonus":3,"esp":"","adapt":""},{"n":"Estilingue","uso":"Duas mãos","atk":"Distância","bonus":0,"esp":"Recarga","adapt":""},{"n":"Faca","uso":"Uma mão","atk":"Corporal","bonus":1,"esp":"","adapt":""},{"n":"Forcado","uso":"Duas mãos","atk":"Corporal","bonus":2,"esp":"","adapt":""},{"n":"Gadanha","uso":"Duas mãos","atk":"Corporal","bonus":3,"esp":"","adapt":""},{"n":"Lança","uso":"Duas mãos","atk":"Corporal","bonus":3,"esp":"","adapt":""},{"n":"Machadão","uso":"Duas mãos","atk":"Corporal","bonus":3,"esp":"","adapt":""},{"n":"Machadinha","uso":"Uma mão","atk":"Corporal","bonus":2,"esp":"Arremesso","adapt":""},{"n":"Martelão","uso":"Duas mãos","atk":"Corporal","bonus":3,"esp":"","adapt":""},{"n":"Pistola","uso":"Uma mão","atk":"Distância","bonus":2,"esp":"Recarga; Munição [5]","adapt":""},{"n":"Rapieira","uso":"Uma mão","atk":"Corporal","bonus":2,"esp":"","adapt":""},{"n":"Varinha","uso":"Uma mão","atk":"Corporal","bonus":0,"esp":"","adapt":""},{"n":"Vassoura","uso":"Duas mãos","atk":"Corporal","bonus":1,"esp":"Condutor Mágico","adapt":""},{"n":"Pistola Bólter","uso":"Uma mão","atk":"Distância","bonus":2,"esp":"Munição [12]","adapt":"w40k"},{"n":"Metranca de Plasma","uso":"Duas mãos","atk":"Distância","bonus":3,"esp":"Munição [8]","adapt":"w40k"},{"n":"Lança-chamas","uso":"Duas mãos","atk":"Distância","bonus":4,"esp":"*Alcance (3 metros)","adapt":"w40k"},{"n":"Espada Serra","uso":"Uma mão","atk":"Corporal","bonus":4,"esp":"","adapt":"w40k"},{"n":"Mãozona do Poder","uso":"Uma mão","atk":"Corporal","bonus":3,"esp":"Condutor Mágico","adapt":"w40k"}],"PROTECTION":[{"n":"Broquel","uso":"Uma mão","dur":1,"esp":"","adapt":""},{"n":"Cachecol","uso":"Pescoço","dur":0,"esp":"Arcano","adapt":""},{"n":"Chapéu","uso":"Cabeça","dur":0,"esp":"Sorte","adapt":""},{"n":"Cota de Malha","uso":"Tronco","dur":2,"esp":"","adapt":""},{"n":"Elmo","uso":"Cabeça","dur":2,"esp":"","adapt":""},{"n":"Escudo","uso":"Uma mão","dur":2,"esp":"","adapt":""},{"n":"Panela","uso":"Cabeça","dur":1,"esp":"","adapt":""},{"n":"Peitoral","uso":"Tronco","dur":3,"esp":"","adapt":""},{"n":"Penico","uso":"Cabeça","dur":1,"esp":"Sorte","adapt":""},{"n":"Tampa de Panela","uso":"Uma mão","dur":1,"esp":"","adapt":""},{"n":"Armadura Espacial","uso":"Corpo","dur":8,"esp":"","adapt":"w40k"},{"n":"Capacete de Ovo","uso":"Cabeça","dur":2,"esp":"Não pode ver nada; Combate -1 pra tudo.","adapt":"w40k"}],"EQUIPMENT":[{"n":"Aljava","d":"Possui flechas suficientes para duplicar a quantidade de munição de um arco ou besta."},{"n":"Banquete","d":"Comida suficiente pra alimentar um bando de goblins por 1d6 dias."},{"n":"Barril de Cerveja","d":"O suficiente pra embebedar uma festa de goblins inteira."},{"n":"Barril de Pólvora","d":"Se for aceso, vai explodir e causar 4 ferimentos a todos em sua volta e 2 ferimentos a todos a até 5 metros. Pode usá-lo para completar a munição de até 3 armas de fogo."},{"n":"Corda e Gancho","d":"Para escalar paredes e muralhas. Adiciona 2 dados no teste de Habilidade para escalar."},{"n":"Guarda-chuva","d":"Não se molhará se chover. Cobre até 4 goblins. Ajuda a diminuir a queda (-1 ferimento)."},{"n":"Galinha Explosiva","d":"Você pode arremessá-la ou deixá-la andando. Explode em dois turnos. Quando explode, causa 3 ferimentos a todos em sua volta."},{"n":"Livro Estranho","d":"O que dá pra fazer? Não sei. Aquele que conseguir 2 hits em um teste de Noção pode conseguir ler. Existe 1 chance em 6 de ser um livro de magia. Se for, sorteie uma magia da lista."},{"n":"Roupa Chique","d":"Um goblin nojento vestindo isso ainda fica parecendo um goblin nojento, mas pelo menos ajuda a melhorar a autoestima dele."},{"n":"Tenda","d":"Tenda grande para até 5 goblins (10 se não se importarem de ficar empilhados)."},{"n":"Veneno","d":"Pode colocar na bebida de alguém. Aquele que beber receberá 1 ferimento por minuto."}],"LEGENDAS":{"arma":{"Arremesso":"Este objeto pode ser arremessado como se fosse uma arma de distância.","Condutor Mágico":"Pode conjurar magias através deste item.","Munição":"Você tem um limite de X ataques. Precisará conseguir mais munição para poder atacar.","Recarga":"Depois de atacar, deve gastar um turno recarregando para atacar novamente."},"prot":{"Arcano":"Quem estiver vestindo pode rolar 1 dado a mais em testes para conjurar magias.","Sorte":"Se estiver na sua cabeça, você pode destruir este item quando receber um ataque à distância e ignorar todo o dano."}}};
+const MGR = {"ENEMIES":[{"n":"Camponês","com":3,"hab":3,"noc":3,"vit":3,"atk":1,"def":0,"eq":"Clava","esp":""},{"n":"Cão","com":4,"hab":3,"noc":2,"vit":2,"atk":0,"def":0,"eq":"","esp":""},{"n":"Guarda","com":4,"hab":4,"noc":3,"vit":3,"atk":3,"def":3,"eq":"Lança e Peitoral","esp":""},{"n":"Lobo","com":5,"hab":4,"noc":3,"vit":4,"atk":0,"def":0,"eq":"","esp":"Uivo: Em vez de atacar, pode uivar. Em dois turnos, aparecerá outro lobo."},{"n":"Taverneiro","com":3,"hab":3,"noc":4,"vit":5,"atk":1,"def":0,"eq":"Clava","esp":""},{"n":"Galinha","com":1,"hab":2,"noc":1,"vit":1,"atk":0,"def":0,"eq":"","esp":""},{"n":"Nobre","com":2,"hab":2,"noc":3,"vit":2,"atk":3,"def":4,"eq":"Espada Especial e Peitoral Reforçado","esp":""},{"n":"Bode","com":5,"hab":3,"noc":3,"vit":2,"atk":0,"def":0,"eq":"","esp":"Escalador: Pode escalar qualquer coisa."},{"n":"Criança","com":2,"hab":2,"noc":2,"vit":2,"atk":0,"def":0,"eq":"Espada de Madeira","esp":""},{"n":"Vaca","com":3,"hab":1,"noc":2,"vit":8,"atk":0,"def":0,"eq":"","esp":""},{"n":"Aventureiro","com":5,"hab":4,"noc":4,"vit":4,"atk":2,"def":7,"eq":"Espada, Escudo, Peitoral e Elmo","esp":""},{"n":"Crocodilo","com":5,"hab":3,"noc":3,"vit":9,"atk":0,"def":0,"eq":"","esp":"Ataque Especial: Giro Mortal (se acertar o alvo, pode imediatamente girar o alvo que ficará preso e receberá 1 ferimento por turno)."},{"n":"Grande Mago","com":2,"hab":3,"noc":5,"vit":4,"atk":0,"def":0,"eq":"","esp":"Magia: Todas as magias, mas pode controlar o resultado removendo hits depois que rolar."},{"n":"Esqueleto (Humano)","com":2,"hab":3,"noc":null,"vit":1,"atk":1,"def":1,"eq":"Espada Enferrujada e Escudo","esp":""},{"n":"Esqueleto (Goblin)","com":1,"hab":2,"noc":null,"vit":1,"atk":1,"def":0,"eq":"Adaga","esp":""},{"n":"Zumbi (Humano)","com":2,"hab":1,"noc":null,"vit":2,"atk":0,"def":0,"eq":"","esp":"Infecção: Se causar ferimento, o alvo se tornará um zumbi depois de morrer."},{"n":"Zumbi (Goblin)","com":1,"hab":0,"noc":null,"vit":1,"atk":0,"def":0,"eq":"","esp":"Infecção: Se causar ferimento, o alvo se tornará um zumbi depois de morrer."},{"n":"Golem de Cocô","com":4,"hab":2,"noc":null,"vit":6,"atk":0,"def":0,"eq":"","esp":"Gosmento: Aquele que atacar com arma corporal deve vencer um teste ou ficará com a arma presa."},{"n":"Fantasma","com":3,"hab":4,"noc":2,"vit":3,"atk":1,"def":0,"eq":"Correntes","esp":"Etéreo: Ataques ignoram proteção do goblin alvo."},{"n":"Golem de Madeira","com":5,"hab":3,"noc":null,"vit":8,"atk":0,"def":0,"eq":"","esp":"Vulnerabilidade: Recebe o dobro de ferimentos por fogo."},{"n":"Vampiro","com":5,"hab":5,"noc":5,"vit":7,"atk":3,"def":3,"eq":"Espadão e Peitoral","esp":"Mordida: Remove todos os próprios ferimentos ao causar dano."},{"n":"Golem de Metal","com":6,"hab":1,"noc":null,"vit":12,"atk":0,"def":0,"eq":"","esp":""},{"n":"Lich","com":4,"hab":2,"noc":6,"vit":12,"atk":1,"def":0,"eq":"","esp":"Magia: Todas as magias, mas pode controlar o resultado removendo hits depois que rolar."},{"n":"Golem de Pedra","com":6,"hab":2,"noc":null,"vit":15,"atk":0,"def":0,"eq":"","esp":""},{"n":"Cubo Gosmento","com":2,"hab":2,"noc":1,"vit":20,"atk":0,"def":0,"eq":"","esp":"Gosmento: Aquele que atacar com arma corporal deve vencer um teste ou ficará com a arma presa."},{"n":"Goblin Comum","com":2,"hab":2,"noc":2,"vit":2,"atk":1,"def":0,"eq":"Adaga","esp":""},{"n":"Aranha Gigante","com":5,"hab":4,"noc":3,"vit":9,"atk":0,"def":0,"eq":"","esp":"Teia: Ataque à distância; não causa ferimento se acertar, mas paralisa o alvo por 1d6 turnos."},{"n":"Aracnogoblin","com":2,"hab":4,"noc":2,"vit":3,"atk":0,"def":0,"eq":"","esp":"Teia: Ataque à distância; não causa ferimento se acertar, mas paralisa o alvo por 1d6 turnos."},{"n":"Ogro","com":5,"hab":2,"noc":2,"vit":12,"atk":3,"def":0,"eq":"Clava Gigante","esp":""},{"n":"Goblin Abominação","com":5,"hab":3,"noc":1,"vit":5,"atk":0,"def":0,"eq":"","esp":""},{"n":"Troll","com":6,"hab":3,"noc":2,"vit":20,"atk":0,"def":0,"eq":"","esp":"Regeneração: No turno do Troll, remova 1d6-1 ferimentos."},{"n":"Berroldinho","com":5,"hab":4,"noc":6,"vit":30,"atk":0,"def":0,"eq":"","esp":"Magia: Todas as magias, mas pode controlar o resultado removendo hits depois que rolar."},{"n":"Besta Indescritível","com":null,"hab":null,"noc":null,"vit":null,"atk":0,"def":0,"eq":"","esp":"Ataque Especial: Alguma coisa acontece..."},{"n":"Dragão","com":9,"hab":9,"noc":9,"vit":50,"atk":0,"def":0,"eq":"","esp":"Baforada: Todos são alvo. Causa dano por fogo. Imunidade: Não recebe ferimentos de fogo."}],"RIVAL":{"d":"O bando rival é um grupo de goblins exatamente igual ao grupo dos jogadores, porém com algumas características diferentes. Para cada goblin, role na tabela abaixo:","tabela":[["2","Exatamente igual!"],["3","Tem uma marca de nascença numa nádega."],["4","Gosta de usar chapéu (se o goblin do jogador gosta, este não gosta)."],["5","Tem característica invertida."],["6","Tem um cavanhaque."],["7","Cores das roupas invertidas."],["8","Outro gênero."],["9","Característica ainda mais acentuada."],["10","Mais bonito (se é que um goblin pode ser bonito)."],["11","É canhoto (se o goblin é canhoto, esse rival é destro)."],["12","Gosta de comidas diferentes."]]},"MAGIC_ITEMS":[{"n":"Adaga Matadora","tipo":"Especial","d":"Esta adaga parece com uma adaga normal, mas sua lâmina é esverdeada.","ef":"Exala um cheiro estranho quando acerta um goblin. Role +2 dados se o alvo for um goblin."},{"n":"Anel Mágico","tipo":"Especial","d":"Anel dourado coberto por escritas estranhas (só pode ser élfico).","ef":"Quando você colocar o anel no dedo, role na tabela abaixo. 1 — Seu dedo fica roxo. Se não tirar o anel em 2 horas, seu dedo cai. 2 — Você se transforma em uma galinha. 3 — Fica com a pele em chamas (pode queimar coisas) e fica imune a fogo. 4 — Você consegue falar com os animais. 5 — Você fica invisível, mas sempre que tirar vai ficar obcecado pelo anel. 6 — Você fica mais bronzeado, mais forte e fica temporariamente com +1 de Combate."},{"n":"Bracelete Mágico","tipo":"Especial","d":"Bracelete de couro com um desenho de um dragão com olhos de joias.","ef":"Aquele que estiver vestindo fica com Habilidade +1 temporariamente."},{"n":"Carteira de Vacinação Falsa","tipo":null,"d":"Pedaço de papel escrito por um goblin engomadinho de topete.","ef":"O teu chefe agora pode entrar no reino do norte."},{"n":"Cinto que Cai pra Cima","tipo":"Estranho","d":"Cinto de couro com fivelas cobertas por runas estranhas que brilham.","ef":"A criatura que usar este cinto terá a gravidade invertida e cairá pra cima!"},{"n":"Corda-Serpente","tipo":"Estranho","d":"Aparentemente é uma corda comum. Olhando detalhadamente será possível notar que é feita de fios diferentes.","ef":"Se você disser “Sobe”, a corda magicamente se erguerá até o teto e ficará firme assim. Se disser “Prende”, a ponta dela se prenderá em qualquer lugar possível."},{"n":"Coroa do Rei Feiticeiro","tipo":"Artefato","d":"Uma bela e incrível coroa dourada cravejada de joias coloridas.","ef":"Ao vestir esta coroa, você fica com +1 de Noção."},{"n":"Dentes Postiços","tipo":"Porcaria","d":"Dentes feitos de madeira ou ossos.","ef":"Se você colocar estes dentes na boca, parecerá bonito para outros goblins. Mas apenas goblins."},{"n":"Elmo-Cadeira","tipo":"Porcaria","d":"É um elmo que parece ter um pequeno assento sobre ele (com encosto e tudo).","ef":"Se usado por um goblin, além de dar +1 de Proteção, poderá fazer esquivas enquanto estiver com outro goblin na cabeça. O elmo também ejeta quem estiver sentado para dar um salto de até 10 metros."},{"n":"Escudo Falante","tipo":"Estranho","d":"Um escudo comum de ferro com um rosto em alto-relevo na frente.","ef":"Se alguém virar o escudo para si e falar “Oi!”, “Hey!” ou “Olá!”, o escudo abrirá seus olhos e começará a falar com você. Ele é muito tagarela e incomodará você para sempre. Ele costuma ficar fazendo perguntas o tempo todo."},{"n":"Espada Brilhante","tipo":"Especial","d":"Esta espada parece ter sido feita pelos elfos e uma luz esverdeada emana de sua lâmina.","ef":"Na verdade, a lâmina só se ilumina quando há goblins por perto."},{"n":"Espada da Justiçeira","tipo":null,"d":"Uma espada bonita e cheia de pontas. No centro dela há uma pedra vermelha com o desenho de um leão em preto.","ef":"Se olhar por dentro da guarda da espada, você verá as coisas bem mais de perto, como se fosse um binóculo. Além disso, se você levantar a espada e gritar “Hooooo” pro céu, um raio cai na sua cabeça te matando."},{"n":"Espada Destruidora de Mundos","tipo":"Artefato","d":"Uma espada muito bem forjada coberta por runas demoníacas e um pequeno rubi brilhante no cabo.","ef":"É como uma espada comum, porém, se alguém falar a palavra “FIM” (ou der um espirro), uma fenda no espaço se abre e um vórtice absorve tudo e todos!"},{"n":"Estatueta do Deus Serpente","tipo":"Artefato","d":"Uma pequena estatueta de uma serpente furiosa.","ef":"Se apontar a estatueta para uma criatura, uma imensa serpente desce do céu, devora o alvo e depois desaparece no ar."},{"n":"Joias Auditas","tipo":null,"d":"Joias muito bonitas e incrivelmente caras.","ef":"Você pode usá-las para subornos e negociações. Basta não declarar."},{"n":"Latinhas sem Fio","tipo":"Estranho","d":"Duas latinhas de metal com enfeites dourados.","ef":"Se você falar em uma latinha, o som sairá na outra. Não importa a distância que elas estiverem uma da outra."},{"n":"Maçã Cheirosa","tipo":"Porcaria","d":"Uma maçã vermelha e brilhante que exala um cheiro muito agradável.","ef":"Se comer, você remove todos os ferimentos e ainda fica feliz e satisfeito."},{"n":"Maçã Malcheirosa","tipo":null,"d":"Uma maçã vermelha e brilhante que exala um cheiro horrível.","ef":"Se você arrmessá-la em algum lugar, ela explodirá causando 1 ferimento a todos na sua volta."},{"n":"Martelo do Poder","tipo":"Artefato","d":"Um martelo de guerra realmente impressionante. Possui inscrições mágicas em todas as partes, seu cabo é de uma madeira escura e a parte de cima é feita de um metal dourado. Parece ter esculpido o desenho de um cometa estranho.","ef":"Um martelão que emite um incrível brilho quando bate em algo. Causa 1 ferimento automaticamente em alvos que não sejam humanos."},{"n":"Necronomicon","tipo":"Artefato","d":"Livro velho, empoeirado e fedorento. Sua capa parece ser feita de pele de humanos (ou elfos). As páginas parecem ter sido escritas com sangue. É realmente muito nojento este livro.","ef":"Qualquer goblin pode conjurar a magia Morte. Além de que, se alguém morrer com este livro em mãos, poderá retornar como morto-vivo."},{"n":"Ombreiras do Lorde Anão","tipo":"Artefato","d":"Par de ombreiras largas e quadradas com runas anãs.","ef":"Cada ombreira possui durabilidade 2. Se usada em par, terá durabilidade 5."},{"n":"Peteca","tipo":"Porcaria","d":"Saquinho de tecido cheio de areia com penas coloridas.","ef":"Você pode jogar com um ou mais amigos. Se vocês fizerem essa atividade, role um dado no final do dia. Se cair 6, todos os goblins envolvidos na brincadeira terão Habilidade +1 durante o próximo dia."},{"n":"Piranha Empalhada","tipo":"Estranho","d":"Uma piranha empalhada.","ef":"Se alguém gritar “Ah! Uma piranha!”, a piranha ganha vida e morde essa pessoa, ficando presa nela até ganhar vida novamente."},{"n":"Poção","tipo":"Especial","d":"Um frasco contendo um líquido de uma cor distinta. Role uma cor na tabela abaixo.","ef":"Goblins acham que todas as poções são iguais, só muda a cor e o sabor. Se beber, role um efeito abaixo."},{"n":"Relógio Tic-Ploc","tipo":"Estranho","d":"Parece com um relógio de bolso. Tem inscrições mágicas de um lado e um monte de nomes atrás.","ef":"Aquele que deixá-lo cair no chão, sumirá da existência e seu nome ficará escrito atrás do relógio."},{"n":"Sandália da Vayanna","tipo":"Porcaria","d":"Um par de sandálias resistentes e bonitas.","ef":"Possui durabilidade 2."},{"n":"Tocha Mágica","tipo":"Especial","d":"Um pedaço de madeira coberto por textos em élfico.","ef":"Não se acende com fogo, e sim com água. Cria um fogo mágico que só se extingue ao dizer a palavra “Xaluf”."},{"n":"Torta Deliciosa","tipo":"Porcaria","d":"Uma deliciosa torta de amoras que exala um cheiro de dar água na boca.","ef":"É uma torta ilusória. Não tem como comer, mas todo goblin precisa fazer um teste de Noção quando tentar comer para perceber que é uma ilusão."}],"MAGIC_TABLES":{"tipo":[["1","Artefato"],["2 ou 3","Especial"],["4 ou 5","Estranho"],["6","Porcaria"]],"artefato":["Espada Destruidora de Mundos","Martelo do Poder","Coroa do Rei Feiticeiro","Estatueta do Deus Serpente","Ombreiras do Lorde Anão","Necronomicon"],"especial":["Poção","Bracelete Mágico","Tocha Mágica","Espada Brilhante","Adaga Matadora","Anel Mágico"],"estranho":["Latinhas sem Fio","Piranha Empalhada","Escudo Falante","Corda-Serpente","Cinto que Cai pra Cima","Relógio Tic-Ploc"],"porcaria":["Torta Deliciosa","Maçã Cheirosa","Elmo-Cadeira","Dentes Postiços","Sandália da Vayanna","Peteca"]},"POCAO_TABELA":[["1","Amarelo","Explode!"],["2","Laranja","Penas surgem no seu corpo"],["3","Vermelho","Sua língua fica colorida"],["4","Roxo","+1 dado no próximo teste"],["5","Azul","Remove todos os ferimentos"],["6","Verde","Aumenta um atributo em +1"]],"DUNGEON":{"tipos":[{"n":"Templo Esquecido","d":"Este foi um antigo templo de um deus esquecido. Há desenhos e símbolos religiosos nas paredes."},{"n":"Cidadela Abandonada","d":"Este local já foi uma grande cidadela dos anões. Há marcas de batalha por toda a parte e a arquitetura inigualável dos anões."},{"n":"Antigo Laboratório","d":"Este foi no passado um laboratório de algum alquimista. Há círculos de magia em todos os locais."},{"n":"Calabouço Arruinado","d":"Este foi o local onde um antigo rei aprisionava seus criminosos e traidores."},{"n":"Cripta Assombrada","d":"Um grande mago ou rei foi enterrado aqui. Esqueletos de seus súditos estão por todos os locais."},{"n":"Caverna Comum","d":"É um simples complexo de cavernas. Estalactites, estalagmites e muitas pedras."}],"segmentos":[["1","Corredor longo (1x6) com duas portas."],["2","Sala média (4x4) com duas portas."],["3","Corredor (1x5) com três portas."],["4","Sala pequena (3x3) com uma porta."],["5","Sala larga (3x5) com duas portas."],["6","Corredor (1x5) com uma porta."],["7","Sala média (4x4) sem portas."],["8","Corredor curto (1x4) com uma porta."],["9","Sala grande (5x5) sem portas."],["10","Sala média (4x4) com uma porta."],["11","Corredor longo (1x6) com duas portas."],["12+","Salão (5x7) sem portas."]],"corredor":[["1","Nada"],["2","Nada"],["3","Nada"],["4","Armadilha (1d6-1 ferimentos)"],["5","1 Cubo Gosmento"],["6","1d6 Goblins"]],"salas":{"Templo Esquecido":[["1","Altar coberto por velas"],["2","Estátua de um deus antigo"],["3","2 Golens de Madeira"],["4","1d6 Goblins Abominação"],["5","Ogro em um trono e 1d6 Goblins"],["6","1d6 Crocodilos em um fosso"]],"Cidadela Abandonada":[["1","Sala de Tesouros"],["2","Estandartes e troféus de guerra"],["3","Centenas de armas enferrujadas"],["4","2d6 Esqueletos"],["5","1d6 Goblins"],["6","Golem de Pedra"]],"Antigo Laboratório":[["1","Estante coberta por livros"],["2","Estante coberta por frascos"],["3","Mesa com 1d6 Poções"],["4","1d6 Goblins Abominação"],["5","1 Troll e 1d6 Goblins Abominação"],["6","1 Lich e 1d6 Esqueletos"]],"Calabouço Arruinado":[["1","Armas enferrujadas e correntes"],["2","Cama de tortura e correntes"],["3","Celas com grades enferrujadas"],["4","2d6 Esqueletos"],["5","1d6 Aranhas Gigantes"],["6","2 Ogros com 1d6 Lobos"]],"Cripta Assombrada":[["1","Vampiro em um trono"],["2","1d6 Fantasmas"],["3","1d6 Zumbis"],["4","1d6 Esqueletos"],["5","Paredes de ossos"],["6","Grande sarcófago"]],"Caverna Comum":[["1","Teto alto cheio de morcegos"],["2","Teto baixo e claustrofóbico"],["3","Rio atravessa o local"],["4","1d6 Goblins"],["5","Golem de Pedra"],["6","Dragão dormindo sobre ouro"]]}},"ADVENTURES":{"tipos":[{"n":"Saquear Viajante","d":"Este é o tipo de aventura mais comum para os goblins, já que eles não precisam fazer nada. O seu bando vai ficar parado na beira da estrada só esperando alguém passar. Role dois dados, some os resultados e confira na tabela abaixo para saber o que apareceu na estrada: O bando pode tentar pedir os pertences do viajante ou simplesmente atacar para pegar suas coisas. Se optar por negociar, veja primeiro se o viajante tem mais Combate que o goblin mais forte do grupo. Se sim, ele não negociará e atacará primeiro o bando. Se não, pode rolar uma nogociação. Em uma negociação, um dos goblins do bando será definido como o negociador e fará um teste de Noção. A vítima fará o mesmo e, se o bando tiver mais hits, a vítima entrega tudo. Se tiver a mesma quantidade de hits, a negociação continua. Se a vítima conseguir mais, os goblins ficam confusos e entregam todos seus pertences à vítima que sairá dali feliz e com vida."},{"n":"Sequestrar Pessoa Importante","d":"A ideia de pegar alguém importante e pedir dinheiro em troca parece interessante para os goblins, o problema é que eles não são tão espertos assim pra fazer isso dar certo. O grupo pode escolher um alvo, mas possivelmente a escolha será aleatória: Depois de escolher, eles terão que procurar a tal vítima. Se algum dos goblins conseguir 2 hits em um teste de Noção, saberá aonde ir. Se não, eles vão para um lugar aleatório (veja Saquear Casa Humana). O pedido de resgate pode ser qualquer coisa:"},{"n":"Saquear Casa Humana","d":"Goblins não planejam tanto, então eles vão andando em direção a uma cidade até encontrar a primeira casa para roubar. Nem sempre é uma casa, pode ser uma série de coisas. Role um dado e veja o que o bando encontrou: Veja adiante como é cada um desses locais e o que o bando pode encontrar lá."},{"n":"Proteger Masmorra","d":"Alguém está entrando no lar dos goblins. O bando deverá estar preparado para enfrentar qualquer coisa:"},{"n":"Invadir Vizinhos","d":"Talvez a rixa com seus vizinhos chegou a um ponto que não dá para esperar mais. O negócio agora é resolver na mão isso! Chegando lá, o bando vai encontrar:"}],"viajante":[["2","Um Dragão"],["3","Um grupo de aventureiros"],["4","Uma carruagem nobre"],["5","Um Ogro"],["6","Um mercador"],["7","Uma carroça velha"],["8","Dois Guardas"],["9","Um Camponês qualquer"],["10","Um bando de 1d6 goblins"],["11","O Bando Rival"],["12","Um goblin aleatório explode!"]],"vitima":[["1","Uma princesa"],["2","Um aventureiro"],["3","Um camponês"],["4","Uma criança"],["5","Um barril de cerveja"],["6","Uma galinha"]],"recompensa":[["1","Um penico muito bonito"],["2","Um baú cheio de moedas brilhantes"],["3","Um título de nobreza"],["4","A mão da princesa (mas pode ser o pé)"],["5","Um covil melhor localizado"],["6","Um item mágico"]],"local":[["1","Celeiro"],["2","Casa Comum"],["3","Casa Nobre"],["4","Taverna"],["5","Castelo"],["6","Torre do Grande Mago"]],"bando":[["2","Um Dragão e 2d6 Goblins"],["3","1 Golem de Pedra e 1d6 Esqueletos"],["4","1d6 Aranhas Gigantes"],["5","1 Vampiro e 2d6 Zumbis"],["6","Bando de 2d6 goblins"],["7","O Bando Rival"],["8","1d6 Goblins Abominação"],["9","1d6 Goblins e 1 Troll"],["10","1d6 Ogros e 1d6 Goblins"],["11","Cubo Gosmento"],["12","Algo tão assustador que é indescritível"]],"invasores":[["2","Um Dragão"],["3","O Grande Mago e 1d6 Aventureiros"],["4","O Grande Mago e 2 Guardas"],["5","1d6 Aventureiros"],["6","2d6 Guardas"],["7","1d6 Guardas e 1d6 Cães"],["8","1d6 Camponeses furiosos"],["9","O Bando Rival"],["10","Bando de 1d6 goblins"],["11","1d6 Goblins e 1 Troll"],["12","Algo tão assustador que é indescritível"]],"locais":[{"n":"Celeiro","d":"Muitas pilhas de palha, pode ter 1d6+1 galinhas (um deles é um galo, mas goblins não sabem a diferença) e 1d6 animais grandes (cavalo ou vaca). Pode ter um humano no momento (50% de chance)."},{"n":"Casa Comum","d":"Apenas depois de entrar será possível saber que lá dentro há 1d6-2 pessoas (camponeses). Existe 1 chance em 6 de um deles ser um guarda. Metade (arredondado para cima) são crianças. Não dá pra achar muita coisa de valor ali, talvez um penico bonito que pode ser usado como “coroa” para impressionar os outros goblins da sua caverna."},{"n":"Taverna","d":"Definitivamente, um local bem perigoso para goblins, mas eles não sabem bem disso. Sempre terá um taverneiro e 1d6 camponeses. Além disso, 1d6-2 aventureiros e 1d6-2 guardas, os únicos que parecem ter algo de valor. A menos que você conte os vários barris de cerveja!"},{"n":"Casa Nobre","d":"O local é de difícil acesso. Será preciso escalar paredes e talvez fugir de 1d6-3 cães ferozes. Dentro da casa, sempre há ao menos um criado que, ao ver os goblins invadindo, gritará para chamar todos os guardas. Ao todo, há 1d6+1 guardas por volta do local, sendo que no mínimo 2 estarão de vigia. Há 1 chance em 6 do nobre estar no local e 1 chance em 6 do filho ou filha do nobre estar no local (será uma princesa?). Além disso, conte com muitas coisas de valor, ou seja, muitas coisas brilhantes e possivelmente 1d6 itens mágicos."},{"n":"Templo ou Santuário","d":"Este não é um local para goblins entrarem. Mas quem disse que os goblins sabem disso? Lá dentro não encontrarão muita coisa. Possivelmente, 1d6 camponeses e 1 ou 2 sacerdotes. Existe 1 chance em 6 de haver um item mágico escondido em algum lugar perto do altar."},{"n":"Castelo","d":"Muralhas altas (teste de Habilidade difícil; -1 dado na rolagem), 3d6 guardas espalhados pelos arredores. 1d6+5 criados espalhados dentro do castelo e 1d6 nobres da família real. Há 1 chance em 6 do Rei/Lorde estar no local, cercado por mais 1d6 guardas. Todo castelo tem uma sala secreta com 2d6 itens mágicos."},{"n":"Torre do Grande Mago","d":"A torre é alta (teste de Habilidade difícil; -1 dado na rolagem) e possui armadilhas explosivas mortais (teste de Habilidade). No primeiro piso há uma biblioteca e não há nada de valor (livro não tem valor pra goblins), mas é possível achar uma passagem secreta (teste de Noção) com 1d6-2 itens mágicos (veja adiante). No segundo piso há um Golem de Madeira ou Pedra (aleatório) e, em cima da mesa, um item mágico. E no terceiro piso há 1 chance em 6 do mago não estar. Se ele estiver, provavelmente estará lendo um livro velho e tomando chá, ou fazendo um ritual poderoso em que qualquer coisa poderá quebrar sua concentração. 1d6 itens mágicos estão espalhados pelo local."},{"n":"Masmorras","d":"Na página 28, você vai encontrar um Gerador de Masmorra. Use-o para criar suas aventuras nas masmorras ou para criar a base do seu bando goblin."}],"deuRuim":[["1","Algo pegou fogo!"],["2","Estragou algo importante."],["3","Da próxima vez, vai ser pior."],["4","Ficou preso em algo."],["5","Outro goblin vai sofrer por isso."],["6","Chamou atenção de alguém."]],"inspiracao":[["1","Explosões; Medo; Destruir"],["2","Madeira; Risada; Construir"],["3","Vento; Dança; Aparecer"],["4","Terra; Força; Atacar"],["5","Água; Tranquilidade; Mudar"],["6","Fogo; Amor; Resistir"]],"respostaMestre":[["1","Teu goblin explode! Faz outro aí."],["2","Definitivamente não!"],["3","Não."],["4","O que tu acha?"],["5","Sim."],["6","Definitivamente sim!"]],"aventuraAleatoria":[["1 ou 2","Saquear Viajantes"],["3","Sequestrar Pessoa Importante"],["4","Saquear Casa Humana"],["5","Proteger Masmorra"],["6","Invadir Vizinhos"]]},"ADAPTATIONS":{"cthulu":{"renomes":{"Mercenário":"Policial / Gangster","Caçador":"Caçador / Burguês","Gatuno":"Criminoso / Marujo","Líder":"Detetive / Padre / Freira","Incendiário":"Artista / Pintor","Bruxo":"Bibliotecário / Cultista"},"medo":"Todos os personagens podem receber Medo. Se receber mais Medo que seus pontos de Noção, você perde seu personagem para a loucura. Você pode eliminar todo seu Medo se queimar um livro especial ou achar um lugar sagrado para descansar.","livros":"Livros Especiais são livros que contêm magias. Pode ser qualquer magia do Bruxo ou mesmo a magia abaixo. Magia: Invocação — 0 hits: Você tem uma visão da realidade eterna. Receba 1 Medo. 1 hit: Você invoca um Horror, mas ele não vai te obedecer. 2 hits: Você invoca um Horror e ele vai cumprir um comando seu. 3+ hits: Você invoca um Horror e ele vai te obedecer até o final dos tempos. Alguns Horrores são mais difíceis de invocar. Shogoth e Crias reduzem 1 dado, e Cthulhu e Azathoth reduzem 2 dados da rolagem.","eventos":[["1","Alguém fica tão apavorado que explode!"],["2","O Horror aparece na cena!"],["3","Tentáculos por toda parte! (Personagens ganham 1 Medo)"],["4","Uma visão terrível do futuro."],["5","Uma pista do Horror."],["6","Vulto estranho passa no canto do olho."]],"horrores":[{"n":"Abissal (Deep one)","com":4,"hab":2,"noc":2,"vit":5,"esp":"Aquático: Pode viver embaixo da água. Nada extremamente rápido (*Habilidade +2)."},{"n":"Byakhee","com":4,"hab":4,"noc":1,"vit":7,"esp":"Voador: Pode voar."},{"n":"Cão de Tindalos","com":5,"hab":2,"noc":3,"vit":6,"esp":"Dimensional: Viaja pelas dimensões. Pode se teleportar."},{"n":"Cria de Shub-Niggurath","com":5,"hab":4,"noc":3,"vit":9,"esp":"Terror: Você recebe 1d6 Medo na hora que o vê."},{"n":"Shogoth","com":3,"hab":2,"noc":5,"vit":15,"esp":"Regeneração: Remove 3 ferimentos todo turno. Terror: Você recebe 1d6 Medo na hora que o vê."},{"n":"Cthulhu","com":50,"hab":50,"noc":50,"vit":1000,"esp":"Terror: Você recebe 2d6 Medo na hora que o vê."},{"n":"Azathoth","com":100,"hab":100,"noc":100,"vit":null,"esp":"Fim: O mundo acaba!"}]},"poke":{"bichos":[{"n":"Aranha","com":2,"hab":4,"noc":3,"vit":2},{"n":"Besouro","com":1,"hab":0,"noc":1,"vit":3},{"n":"Caranguejo","com":3,"hab":2,"noc":3,"vit":4},{"n":"Cobra","com":2,"hab":2,"noc":2,"vit":3},{"n":"Coelho","com":1,"hab":3,"noc":2,"vit":3},{"n":"Escorpião","com":2,"hab":4,"noc":3,"vit":2},{"n":"Esquilo","com":1,"hab":3,"noc":2,"vit":3},{"n":"Gato","com":2,"hab":4,"noc":3,"vit":4},{"n":"Galinha","com":2,"hab":1,"noc":0,"vit":3},{"n":"Lagartixa","com":1,"hab":2,"noc":1,"vit":1},{"n":"Morcego","com":2,"hab":4,"noc":3,"vit":3},{"n":"Peixe","com":0,"hab":1,"noc":1,"vit":2},{"n":"Pinscher","com":2,"hab":3,"noc":3,"vit":4},{"n":"Pomba","com":1,"hab":2,"noc":2,"vit":3},{"n":"Rato","com":1,"hab":1,"noc":1,"vit":2},{"n":"Sagui","com":1,"hab":3,"noc":2,"vit":3},{"n":"Sapo","com":0,"hab":2,"noc":1,"vit":2},{"n":"Tartaruga","com":1,"hab":1,"noc":2,"vit":5}],"elementos":[{"n":"Fogo","bonus":"Com+1","fraqueza":"Água"},{"n":"Água","bonus":"Hab+1","fraqueza":"Elétrico"},{"n":"Planta","bonus":"Com+1","fraqueza":"Fogo"},{"n":"Elétrico","bonus":"Hab+1","fraqueza":"Vento"},{"n":"Pedra","bonus":"Vit+1","fraqueza":"Planta"},{"n":"Vento","bonus":"Vit+1","fraqueza":"Pedra"},{"n":"Dragão","bonus":"Todos+1","fraqueza":"Fada"},{"n":"Trevoso","bonus":"Com+1; Hab+1","fraqueza":"Dragão"},{"n":"Metal","bonus":"Vit+2","fraqueza":"Psíquico"},{"n":"Fada","bonus":"Hab+1; Noç+1","fraqueza":"Metal"},{"n":"Psíquico","bonus":"Noç+2","fraqueza":"Fantasma"},{"n":"Fantasma","bonus":"Hab+1","fraqueza":"Trevoso"}],"tabelas":{"comum":["Rato","Lagartixa","Besouro","Sapo","Galinha","Peixe"],"incomum":["Pomba","Tartaruga","Cobra","Sagui","Esquilo","Coelho"],"raro":["Pinscher","Caranguejo","Gato","Morcego","Aranha","Escorpião"]},"procurando":[["1","Não encontrou nada"],["2","Encontrou uma PokéPraga comum"],["3","Encontrou uma PokéPraga comum"],["4","Encontrou uma PokéPraga comum"],["5","Encontrou uma PokéPraga incomum"],["6","Encontrou uma PokéPraga rara"]],"captura":"Você pode capturar arremessando uma PokéPedra. Faça um teste de Habilidade. Você captura se conseguir uma quantidade de hits dependendo da raridade. Comuns precisam de 1 hit, incomuns de 2 hits e raros de 3 hits. Capturando, você deve dar um nome para a criatura. O bicho se transforma em energia e é absorvido pela PokéPedra. Depois disso você poderá arremessar a pedra no chão e falar o nome da criatura para que ela saia e lute por você.","evolucao":"Toda PokéPraga que ganha uma PokéBatalha deve rolar um dado. Se cair 6, ela evolui. Quando evoluir, ela ganha Vitalidade +1 e um novo elemento (role na tabela acima). Some os bônus de atributo do elemento, mas ignore a fraqueza."},"w40k":{"turminhas":[{"n":"Marinheiros de Azul","equiv":"Caçador","d":"Essa é uma das maiores turminhas e todos usam armadura azul-bebê. Eram muito fiéis ao imperador."},{"n":"Marinheiros Sanguinários","equiv":"Mercenário","d":"Essa é uma turminha que decidiu brincar de ser vampiro. Sua armadura é toda vermelha e todos são bem emos."},{"n":"Guarda Pestilenta","equiv":"Líder","d":"Soldadinhos que abraçaram o demo das nojeiras. Fedem tanto que ninguém quer eles por perto."},{"n":"Legião Trevosa","equiv":"Incendiário","d":"Essa era a turma do próprio Honório. São trevosos e usam armadura preta cheia de correntes e caveiras. Ouvem black metal e tomam vinho em cemitérios."},{"n":"Mecânicos Doidos","equiv":"Gatuno","d":"Essa turma é a que fazia as máquinas. Eles fingem que as máquinas funcionam como magia, assim os outros goblins olham impressionado para eles."},{"n":"Freiras Porradeiras","equiv":"Bruxo","d":"Essa é a turma das goblinas que foram esquecidas pelas outras turmas. Elas usam armaduras pretas com véu branco na cabeça (ou uma peruca branca)."}],"aliens":[{"n":"Insetão Rouba-Genes","com":4,"hab":5,"noc":1,"vit":4,"esp":"Escalador: Pode escalar qualquer superfície."},{"n":"Insetão Armado","com":4,"hab":5,"noc":2,"vit":5,"esp":""},{"n":"Robô Exterminador","com":4,"hab":4,"noc":4,"vit":12,"esp":"Restauração: Depois de destruído, ele se reconstrói em 1d6 horas."},{"n":"Robô de Quatro Braços","com":4,"hab":4,"noc":4,"vit":15,"esp":"Multiataque: Pode fazer até 4 ataques corporais. Restauração: Depois de destruído, ele se reconstrói em 1d6 horas."},{"n":"Zelfo Soldado","com":4,"hab":5,"noc":3,"vit":2,"esp":""},{"n":"Zelfo Gótico","com":4,"hab":6,"noc":3,"vit":3,"esp":""}]},"high":{"reacoes":["Amigável","Neutro","Desconfiado","Hostil"],"conversa":[["1","Fala sobre o seu Assunto Favorito."],["2","Fala sobre seus Gostos."],["3","Fala sobre uma Matéria da escola."],["4","Fala sobre sua Reação com outro Estudante."],["5","Fala sobre o clima."],["6","Não fala nada. (Diminua a Reação)"]],"assuntos":["Explosões","Namoro","Nerdice","Esporte","Filmes","Escola"],"gostos":["Armas","Roupas","Livros","Gatinhos","Comidas","Perfumes"],"materias":["História","Línguas","Física","Química","Matemática","Biologia"],"segredos":["Quer explodir a escola!","Precisa de ajuda na Matéria","Odeia um Estudante","Já roubou algo de outro Estudante","Gosta de um outro Estudante","Gosta de você!"],"tePego":[["1","Fica te encarando o dia todo."],["2","Coloca alguma coisa no teu lanche."],["3","Rouba alguma coisa sua."],["4","Agride um amigo seu."],["5","Te derruba do nada."],["6","Começa uma Briga com você."]]},"vale":{"coleta":"Todo dia (no jogo, ou dia de verdade se quiser uma experiência mais longa), você pode coletar uma quantidade de recursos. Ovos e Leite: Para cada galinha e cada vaca, faça um teste de Habilidade. Cada hit corresponde a 1 ovo ou 1 litro de leite. Horta: Para cada metro quadrado de horta, faça um teste de Noção. Cada hit corresponde a 1 do produto plantado (veja mais adiante). Pedras: Você precisa de uma Picareta (veja adiante). Para cada mina que tiver na montanha, faça um teste de Combate. Cada hit corresponde a 1 bloco de pedra. Madeira: Você precisa de um Machado (veja adiante). Para cada bosque, faça um teste de Combate. Cada hit corresponde a 1 tábua de madeira.","construcoes":[{"n":"Picareta","custo":"1 Espada e 1 Madeira"},{"n":"Enxada","custo":"1 Pedra e 1 Madeira"},{"n":"Vara de Pescar","custo":"1 Madeira"},{"n":"Celeiro","custo":"2 Pedras e 8 Madeiras"},{"n":"Fazenda","custo":"10 Pedras e 12 Madeiras"},{"n":"Restaurante","custo":"12 Pedras e 7 Madeiras"}],"receitas":[{"n":"Ensopado de Peixe","hits":1,"ing":"400g de Peixe, 1 Cenoura e 1 Batata"},{"n":"Salada Mista","hits":1,"ing":"1 Alface, 1 Tomate, 1 Cenoura e 1 Brócolis"},{"n":"Batata Frita","hits":1,"ing":"1 Batata"},{"n":"Prato Feito","hits":2,"ing":"1 Arroz, 1 Ovo, 1 Batata e 600g de Peixe"},{"n":"Omeletão","hits":2,"ing":"1 Ovo, 1 Leite e 600g de Peixe"},{"n":"Sorvete","hits":2,"ing":"1 Leite e 1 Fruta qualquer"},{"n":"Sanduíche","hits":2,"ing":"1 Trigo, 1 Leite e 200g de Peixe Franzino"},{"n":"Sushi","hits":3,"ing":"1 Arroz e 600g de Peixe (Soneca ou Arco-íris)"},{"n":"Bolo","hits":3,"ing":"1 Leite, 1 Ovo e 2 Trigos"}],"peixes":{"rio":["Franzino","Peixe-Goblin","Piranha","Cabeçudo","Espinhento","Dourado"],"lago":["Franzino","Soneca","Pintas-Roxas","Pedregoso","Crista Punk","Arco-íris"]},"pesos":[["2 dados iguais","400g"],["3 dados iguais","600g"],["4 dados iguais","1kg"],["5 dados iguais","3kg"]]}}};
+const MG_AT = [['com', 'Combate'], ['hab', 'Habilidade'], ['noc', 'Noção'], ['vit', 'Vitalidade']];
+const MG_STEPS = ['Nome', 'Ocupação', 'Característica', 'Equipamento', 'Magias', 'Ficha'];
+const MG_TABS = ['Principal', 'Técnicas', 'Magias', 'Equipamento', 'Inimigos', 'Itens Mágicos', 'Masmorra', 'Regras'];
+const MG_ADAPTS = ['', 'cthulu', 'poke', 'w40k', 'high', 'vale'];
+const MG_ADAPT_N = { '': 'Nenhuma', cthulu: 'Chamado de Cthulin', poke: 'PokéPragas', w40k: 'WarGoblin 40k', high: 'Goblin High', vale: 'Vale dos Goblins' };
+const D = { sys: 'mg', id: '', nome: '', seg: '', ocu: '', desc: '', cars: [], supAt: '', fazAt: '', lvl: 1, fer: 0, medo: 0, eq: [], mag: [], poke: [], notas: '', adapt: '', done: 0, step: 0, tab: 0, log: [], mgq: '', mgenq: '', mgtab: 'arma', dung: null, magicRoll: null };
+const CHAR_TABLE = [
+  ['Bomba-relógio', 'Minicabeça', 'Apêndice extra', 'Poros fedidos', 'Verdura', 'Role 2 vezes'],
+  ['Cinzento', 'Cabeção', 'Orelha extra', 'Pintas', 'Minion', 'Fosforescente'],
+  ['Amaldiçoado', 'Linguão', 'Nariz extra', 'Listras', 'Galináceo', 'Colorido'],
+  ['Tom bélico', 'Olho gigante', 'Olhos extras', 'Pompom', 'Peixoso', 'Amarelo'],
+  ['Flutulência', 'Pés gigantes', 'Braço extra', 'Chifre', 'Felino', 'Azul'],
+  ['Role 2 vezes', 'Mão gigante', 'Cabeça extra', 'Cicatrizes', 'Aracnídeo', 'Vermelho']
+];
+let S = JSON.parse(JSON.stringify(D)), FWZ = false;
+const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const d1 = n => 1 + Math.floor(Math.random() * n);
+const save = () => { try { if (!S.id) S.id = 'c' + Date.now().toString(36); S.sys = 'mg'; const i = chars.findIndex(x => x && x.id === S.id); if (i >= 0) chars[i] = S; else chars.push(S); __mesaSave(); } catch (e) { } };
+function occOf(c) { return MGC.OCCUPATIONS.find(o => o.n === c.ocu) || null; }
+function descOf(c) { return MGC.DESCRIPTORS.find(x => x.n === c.desc) || null; }
+// Atributos: base 2 + ocupação (+1) + descritor (-1, 0, ou +1 no atributo escolhido).
+function calcAt(c) {
+  const a = { com: 2, hab: 2, noc: 2, vit: 2 };
+  const o = occOf(c);
+  if (o) {
+    if (o.at === 'hab/noc') { if (c.fazAt === 'hab' || c.fazAt === 'noc') a[c.fazAt]++; }
+    else if (a[o.at] !== undefined) a[o.at]++;
+  }
+  const d = descOf(c);
+  if (d) {
+    if (d.at === 'escolha') { if (c.supAt && a[c.supAt] !== undefined) a[c.supAt]++; }
+    else if (d.at && a[d.at] !== undefined) a[d.at] += d.mod;
+  }
+  return a;
+}
+function tecsOf(c) { const o = occOf(c); return o ? o.tec.filter(t => t.lv <= (c.lvl || 1)) : []; }
+function hasConductor(c) { return (c.eq || []).some(e => ['Cajado', 'Varinha', 'Vassoura'].includes(e.n)); }
+function normMg(c) {
+  if (!c.at || typeof c.at !== 'object') c.at = {};
+  if (typeof c.car === 'string' && c.car) { c.cars = [c.car]; delete c.car; }
+  if (!Array.isArray(c.cars)) c.cars = [];
+  if (!Array.isArray(c.eq)) c.eq = [];
+  if (!Array.isArray(c.mag)) c.mag = [];
+  if (!Array.isArray(c.poke)) c.poke = [];
+  if (!Array.isArray(c.log)) c.log = [];
+  if (typeof c.lvl !== 'number' || c.lvl < 1) c.lvl = 1;
+  if (typeof c.fer !== 'number' || c.fer < 0) c.fer = 0;
+  if (typeof c.medo !== 'number' || c.medo < 0) c.medo = 0;
+  if (typeof c.step !== 'number') c.step = 0;
+  if (typeof c.tab !== 'number') c.tab = 0;
+  if (typeof c.done !== 'number') c.done = 0;
+  return c;
+}
+function blankMg() { const b = JSON.parse(JSON.stringify(D)); b.id = 'c' + Date.now().toString(36); b.sys = 'mg'; return b; }
+function loadMg(c) { S = normMg(c); for (const k of Object.keys(D)) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(D[k])); S.sys = 'mg'; if (!S.id) S.id = 'c' + Date.now().toString(36); }
+function openMg(c, criar) { loadMg(c); FWZ = !!criar; if (criar) S.step = 0; render(); }
+function labMg(c) { if (!c) return ''; return (c.ocu || 'Ocupação indefinida') + ' · Nível ' + (c.lvl || 1); }
+// ================= Rolagem de dados (d6, hits em 4+, 6 explode) =================
+function rollPool(n) {
+  let dice = [], hits = 0, pool = Math.max(0, n | 0), guard = 0;
+  while (pool > 0 && guard++ < 60) { const v = d1(6); dice.push(v); if (v >= 4) hits++; if (v === 6) pool++; pool--; }
+  const allOne = dice.length > 0 && dice.every(v => v === 1);
+  return { dice, hits, allOne };
+}
+function hitsText(h) { return h === 0 ? 'Falhou!' : h === 1 ? 'Conseguiu, mas deu ruim…' : h === 2 ? 'Conseguiu!' : 'Conseguiu e foi épico!'; }
+function logRoll(label, res, crit) {
+  S.log.unshift({ label, res, crit: crit || '' });
+  if (S.log.length > 10) S.log.length = 10;
+}
+function doRoll(n, label) {
+  const r = rollPool(n);
+  const res = 'd6(' + r.dice.join(', ') + ') = ' + r.hits + (r.hits === 1 ? ' hit' : ' hits') + ' — ' + hitsText(r.hits);
+  logRoll(label, res, r.allOne ? '💥 Seu goblin explodiu!' : '');
+  save(); render();
+  if (r.allOne) toast('💥 Todos os dados caíram 1 — seu goblin explodiu!');
+  return r;
+}
+function doAtk(wi) {
+  const w = (S.eq || [])[wi];
+  if (!w) return;
+  const at = calcAt(S);
+  const bonus = w.bonus || 0;
+  const r = rollPool(at.com + bonus);
+  const res = 'd6(' + r.dice.join(', ') + ') = ' + r.hits + ' hits → ' + r.hits + (r.hits === 1 ? ' ferimento' : ' ferimentos') + ' — ' + hitsText(r.hits);
+  logRoll('Ataque com ' + w.n, res, r.allOne ? '💥 Seu goblin explodiu!' : '');
+  save(); render();
+  if (r.allOne) toast('💥 Todos os dados caíram 1 — seu goblin explodiu!');
+}
+function doCast(sp) {
+  const at = calcAt(S);
+  let n = at.noc;
+  const cond = S.lvl >= 2 && occOf(S) && occOf(S).n === 'Bruxo' && hasConductor(S);
+  if (cond) n++;
+  const r = rollPool(n);
+  const key = r.hits >= 3 ? '3' : String(r.hits);
+  const out = sp.hits[key] || '';
+  const res = 'd6(' + r.dice.join(', ') + ') = ' + r.hits + ' hits' + (cond ? ' (+1 dado: Condutor Mágico)' : '') + ' → ' + out;
+  logRoll('Magia: ' + sp.n, res, r.allOne ? '💥 Seu goblin explodiu!' : '');
+  save(); render();
+  if (r.allOne) toast('💥 Todos os dados caíram 1 — seu goblin explodiu!');
+}
+function lvlRoll() {
+  const v = d1(6);
+  if (v === 6) {
+    S.lvl = Math.min(4, (S.lvl || 1) + 1);
+    logRoll('Subir de nível', 'd6(' + v + ') — ganhou 1 nível! Agora nível ' + S.lvl + (S.lvl >= 4 ? ' — seu goblin explode de alegria!' : ''), S.lvl >= 4 ? '💥 Nível 4: explodiu de alegria!' : '');
+    toast(S.lvl >= 4 ? '💥 Nível 4! Seu goblin explode de alegria!' : 'Subiu para o nível ' + S.lvl + '!');
+  } else {
+    logRoll('Subir de nível', 'd6(' + v + ') — sem nível desta vez.', '');
+  }
+  save(); render();
+}
+function rst() { const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'mg'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
+function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
+function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+function fin() { FWZ = false; S.done = 1; save(); render(); scrollTo(0, 0); }
+function edt() { S.done = 0; S.step = 5; save(); render(); scrollTo(0, 0); }
+function setF(k, v) { S[k] = v; save(); render(); }
+function setOcu(n) { S.ocu = n; const o = occOf(S); if (o && o.adapt) S.adapt = o.adapt; save(); render(); }
+function setDesc(n) { S.desc = n; if (n !== 'Supimpa') S.supAt = ''; save(); render(); }
+function rollName(second) {
+  const col = d1(6), row = d1(6);
+  const nm = MGC.NAMES[row - 1][col - 1];
+  if (second) S.seg = nm; else S.nome = nm;
+  save(); render();
+}
+function rollOcu() { const base = MGC.OCCUPATIONS.filter(o => !o.adapt); setOcu(base[d1(base.length) - 1].n); }
+function rollDesc() { setDesc(MGC.DESCRIPTORS[d1(6) - 1].n); }
+function rollCar() {
+  const col = d1(6), row = d1(6);
+  const cell = CHAR_TABLE[row - 1][col - 1];
+  if (cell === 'Role 2 vezes') { addCarRoll(); addCarRoll(); return; }
+  if (cell && !(S.cars || []).includes(cell)) S.cars.push(cell);
+  save(); render();
+}
+function addCarRoll() {
+  const col = d1(6), row = d1(6);
+  const cell = CHAR_TABLE[row - 1][col - 1];
+  if (cell === 'Role 2 vezes') { addCarRoll(); return; }
+  if (cell && !(S.cars || []).includes(cell)) S.cars.push(cell);
+}
+function toggleCar(n) {
+  const i = (S.cars || []).indexOf(n);
+  if (i >= 0) S.cars.splice(i, 1); else S.cars.push(n);
+  save(); render();
+}
+function pickEq(idx) {
+  const o = occOf(S); if (!o) return;
+  const opt = o.eq[idx]; if (!opt) return;
+  S.eq = [];
+  for (const n of opt) addEqItem(n, 1, true);
+  save(); render();
+}
+function eqEntry(n) {
+  const w = MGC.WEAPONS.find(x => x.n === n);
+  if (w) return { n, t: 'arma', q: 1, bonus: w.bonus, mun: /Munição \[(\d+)\]/.test(w.esp || '') ? +((w.esp || '').match(/Munição \[(\d+)\]/)[1]) : null, dur: null };
+  const p = MGC.PROTECTION.find(x => x.n === n);
+  if (p) return { n, t: 'prot', q: 1, bonus: 0, mun: null, dur: p.dur };
+  const m = (MGR.MAGIC_ITEMS || []).find(x => x.n === n);
+  if (m) return { n, t: 'mag', q: 1, bonus: 0, mun: null, dur: null };
+  return { n, t: 'ger', q: 1, bonus: 0, mun: null, dur: null };
+}
+function addEqItem(n, q, silent) {
+  const ex = (S.eq || []).find(e => e.n === n && e.t !== 'prot');
+  if (ex) { ex.q = (ex.q || 1) + (q || 1); }
+  else S.eq.push(eqEntry(n));
+  if (!silent) { save(); render(); }
+}
+function rmEq(i) { S.eq.splice(i, 1); save(); render(); }
+function adjFer(d) { S.fer = Math.max(0, (S.fer || 0) + d); save(); render(); }
+function adjMedo(d) { S.medo = Math.max(0, (S.medo || 0) + d); save(); render(); }
+function adjEq(i, field, d) {
+  const e = S.eq[i]; if (!e) return;
+  if (field === 'q') e.q = Math.max(0, (e.q || 1) + d);
+  if (field === 'dur') e.dur = Math.max(0, (e.dur || 0) + d);
+  if (field === 'mun') e.mun = Math.max(0, (e.mun || 0) + d);
+  if (e.q === 0) S.eq.splice(i, 1);
+  save(); render();
+}
+function toggleMag(n) {
+  const i = (S.mag || []).indexOf(n);
+  if (i >= 0) S.mag.splice(i, 1);
+  else if ((S.mag || []).length < 3) S.mag.push(n);
+  save(); render();
+}
+function addPoke(bicho, el) {
+  const b = (MGR.ADAPTATIONS.poke.bichos || []).find(x => x.n === bicho);
+  const e = (MGR.ADAPTATIONS.poke.elementos || []).find(x => x.n === el);
+  if (!b || !e) return;
+  S.poke.push({ nome: '', bicho, el, fer: 0 });
+  save(); render();
+}
+function rmPoke(i) { S.poke.splice(i, 1); save(); render(); }
+function adjPokeFer(i, d) { const p = S.poke[i]; if (!p) return; p.fer = Math.max(0, (p.fer || 0) + d); save(); render(); }
+function rollDungeon() {
+  const tipo = MGR.DUNGEON.tipos[d1(6) - 1];
+  let segs = [], total = 0, open = 1;
+  while (open > 0 && segs.length < 12) {
+    const r = d1(6) + total;
+    const seg = MGR.DUNGEON.segmentos.find(s => +s[0] === Math.min(r, 12)) || MGR.DUNGEON.segmentos[MGR.DUNGEON.segmentos.length - 1];
+    total++;
+    const portas = /sem portas/.test(seg[1]) ? 0 : (/uma porta/.test(seg[1]) ? 1 : (/duas portas/.test(seg[1]) ? 2 : (/três portas/.test(seg[1]) ? 3 : 0)));
+    const isSala = /Sala|Salão/.test(seg[1]);
+    let conteudo = '—';
+    if (isSala) { const t = MGR.DUNGEON.salas[tipo.n]; const c = t ? t[d1(6) - 1] : null; conteudo = c ? c[1] : '—'; }
+    else { const c = MGR.DUNGEON.corredor[d1(6) - 1]; conteudo = c ? c[1] : '—'; }
+    segs.push({ seg: seg[1], portas, conteudo });
+    open = open - 1 + portas;
+  }
+  S.dung = { tipo: tipo.n, segs };
+  save(); render();
+}
+function rollMagicItem() {
+  const t = d1(6);
+  const tipo = t === 1 ? 'artefato' : t <= 3 ? 'especial' : t <= 5 ? 'estranho' : 'porcaria';
+  const lista = MGR.MAGIC_TABLES[tipo];
+  const nome = lista[d1(6) - 1];
+  S.magicRoll = { tipo, nome };
+  save(); render();
+}
+
+// ================= Wizard =================
+function wstepName() {
+  return `<div class="card"><h3>1. Nome</h3><p class="m">Invente ou role dois dados na tabela: o primeiro dado é a coluna e o segundo é a linha. Você pode dar um segundo nome para seu goblin ser de família.</p>
+  <div class="row"><label style="flex:1">Nome<input value="${esc(S.nome)}" onchange="MG.setF('nome',this.value)" placeholder="Ex.: Plaft"></label><label style="flex:1">Segundo nome<input value="${esc(S.seg)}" onchange="MG.setF('seg',this.value)" placeholder="De família"></label></div>
+  <div class="bar" style="margin-top:8px"><button class="btn" onclick="MG.rollName(false)">🎲 Rolar nome</button><button class="btn ghost" onclick="MG.rollName(true)">🎲 Rolar segundo nome</button></div>
+  <p class="m">Tabela de nomes (2d6 — coluna, linha): ${MGC.NAMES.map(r => r.join(' · ')).join(' | ')}</p></div>`;
+}
+function wstepOcu() {
+  const at = calcAt(S);
+  const o = occOf(S);
+  const cards = MGC.OCCUPATIONS.map(x => `<button class="choice ${S.ocu === x.n ? 'on' : ''}" style="text-align:left" onclick="MG.setOcu('${esc(x.n)}')"><b>${esc(x.n)}${x.adapt ? ' <span class="chip">Adaptação: ' + esc(MG_ADAPT_N[x.adapt] || x.adapt) + '</span>' : ''}</b><span>${esc(x.at === 'hab/noc' ? 'Habilidade ou Noção +1' : MG_AT.find(a => a[0] === x.at)[1] + ' +1')} · Técnicas: ${x.tec.map(t => esc(t.n)).join(', ')}</span></button>`).join('');
+  const descs = MGC.DESCRIPTORS.map(x => `<button class="choice ${S.desc === x.n ? 'on' : ''}" style="text-align:left" onclick="MG.setDesc('${esc(x.n)}')"><b>${esc(x.n)}</b><span>${x.at === 'escolha' ? 'Escolha um atributo para ganhar +1' : x.at ? MG_AT.find(a => a[0] === x.at)[1] + ' ' + (x.mod > 0 ? '+' : '') + x.mod : 'Não altera nada'}</span></button>`).join('');
+  const supPick = S.desc === 'Supimpa' ? `<div class="card"><h3>Supimpa: escolha o atributo +1</h3><div class="row">${MG_AT.map(a => `<button class="btn ${S.supAt === a[0] ? 'on' : 'ghost'}" onclick="MG.setF('supAt','${a[0]}')">${a[1]}</button>`).join('')}</div></div>` : '';
+  const fazPick = S.ocu === 'Fazendeiro' ? `<div class="card"><h3>Fazendeiro: escolha o atributo +1</h3><div class="row"><button class="btn ${S.fazAt === 'hab' ? 'on' : 'ghost'}" onclick="MG.setF('fazAt','hab')">Habilidade</button><button class="btn ${S.fazAt === 'noc' ? 'on' : 'ghost'}" onclick="MG.setF('fazAt','noc')">Noção</button></div></div>` : '';
+  const atHtml = `<div class="card"><h3>Atributos (base 2 em cada)</h3><div class="mg-at">${MG_AT.map(a => `<div class="mg-box"><b>${a[1]}</b><div class="mg-big">${at[a[0]]}</div></div>`).join('')}</div><p class="m">Todo goblin começa com 2 em cada atributo, modificando de acordo com a Ocupação e o Descritor.</p></div>`;
+  return `<div class="card"><h3>2. Ocupação</h3><p class="m">Role dois dados ou escolha: a ocupação é o que seu goblin faz de bom (ou nem isso). Cada ocupação tem uma habilidade especial.</p><div class="bar"><button class="btn" onclick="MG.rollOcu()">🎲 Rolar ocupação</button></div><p class="m">Tabela do livro (1d6 para a ocupação, 1d6 para o descritor): 1 Mercenário / Covarde · 2 Caçador / Atrapalhado · 3 Gatuno / Tapado · 4 Líder / Fracote · 5 Incendiário / Medíocre · 6 Bruxo / Supimpa</p><div class="choices">${cards}</div></div>
+  <div class="card"><h3>Descritor</h3><p class="m">Cada ocupação tem um descritor que afetará seus atributos. Apenas isso.</p><div class="bar"><button class="btn" onclick="MG.rollDesc()">🎲 Rolar descritor</button></div><div class="choices">${descs}</div></div>
+  ${supPick}${fazPick}${o ? atHtml : ''}`;
+}
+function wstepCar() {
+  const list = MGC.CHARACTERISTICS.map(c => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(c.n)}</b>${(S.cars || []).includes(c.n) ? ' <span class="chip ok">escolhida</span>' : ''}<div class="m">${esc(c.d)}</div></div><button class="btn ghost sm" onclick="MG.toggleCar('${esc(c.n)}')">${(S.cars || []).includes(c.n) ? 'Remover' : 'Escolher'}</button></div>`).join('');
+  return `<div class="card"><h3>3. Característica</h3><p class="m">Role dois dados na tabela (coluna, linha) e veja a característica distinta do seu goblin. Se cair "Role 2 vezes", role duas vezes.</p><div class="bar"><button class="btn" onclick="MG.rollCar()">🎲 Rolar característica</button></div><p class="m">Escolhidas: ${(S.cars || []).join(', ') || 'nenhuma'}</p>${list}</div>`;
+}
+function wstepEq() {
+  const o = occOf(S);
+  if (!o) return `<div class="card"><h3>4. Equipamento</h3><p class="m">Escolha primeiro uma ocupação no passo 2.</p></div>`;
+  const opts = o.eq.map((opt, i) => `<button class="choice" style="text-align:left" onclick="MG.pickEq(${i})"><b>Opção ${i + 1}</b><span>${opt.map(esc).join(' + ')}</span></button>`).join('');
+  const cur = (S.eq || []).map(e => `<p style="margin:4px 0">• ${esc(e.n)}${e.q > 1 ? ' ×' + e.q : ''}</p>`).join('') || '<p class="m">Nenhum equipamento ainda.</p>';
+  return `<div class="card"><h3>4. Equipamento — ${esc(o.n)}</h3><p class="m">Escolha uma das opções de equipamento da ocupação. Você pode adicionar mais itens depois, na aba Equipamento.</p><div class="choices">${opts}</div><h3>Na ficha agora</h3>${cur}</div>`;
+}
+function wstepMag() {
+  const o = occOf(S);
+  if (!o || o.n !== 'Bruxo') return `<div class="card"><h3>5. Magias</h3><p class="m">Apenas o Bruxo tem acesso a magias. Ele pode escolher 3 magias na criação e usá-las livremente. Seu goblin é ${esc(o ? o.n : 'sem ocupação')} — este passo não se aplica. Avance para a ficha.</p></div>`;
+  const list = MGC.SPELLS.map(s => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(s.n)}</b>${s.adapt ? ' <span class="chip">Adaptação</span>' : ''}<div class="m">0 hits: ${esc(s.hits['0'])}<br>2 hits: ${esc(s.hits['2'])}</div></div><button class="btn ${((S.mag || []).includes(s.n)) ? 'on' : 'ghost'} sm" onclick="MG.toggleMag('${esc(s.n)}')">${(S.mag || []).includes(s.n) ? 'Escolhida ✓' : 'Escolher'}</button></div>`).join('');
+  return `<div class="card"><h3>5. Magias — escolha 3</h3><p class="m">Para conjurar, faça um teste de Noção. Cada dado que cair em 4, 5 ou 6 é 1 hit. Escolhidas: ${(S.mag || []).length}/3</p>${list}</div>`;
+}
+function wstepFicha() {
+  const at = calcAt(S);
+  const o = occOf(S);
+  return `<div class="card"><h3>6. Ficha — revisão</h3>
+  <p><b>Nome:</b> ${esc(S.nome) || 'Sem nome'}${S.seg ? ' ' + esc(S.seg) : ''}</p>
+  <p><b>Ocupação:</b> ${esc(S.ocu) || '—'} · <b>Descritor:</b> ${esc(S.desc) || '—'}</p>
+  <p><b>Característica:</b> ${esc((S.cars || []).join(', ')) || '—'}</p>
+  <p><b>Atributos:</b> ${MG_AT.map(a => a[1] + ' ' + at[a[0]]).join(' · ')}</p>
+  <p><b>Nível:</b> 1 · <b>Ferimentos:</b> 0/${at.vit} (morre com mais ferimentos que a Vitalidade)</p>
+  <p><b>Equipamento:</b> ${(S.eq || []).map(e => esc(e.n) + (e.q > 1 ? ' ×' + e.q : '')).join(', ') || '—'}</p>
+  ${S.mag.length ? `<p><b>Magias:</b> ${S.mag.map(esc).join(', ')}</p>` : ''}
+  <p class="m">Lembre-se: goblins morrem rápido! Quando um goblin morre, um irmão, filho, tio, sobrinho ou cunhado vem se vingar em questão de minutos — faça um novo goblin de nível 1 e continue jogando.</p>
+  <div class="bar"><button class="btn" onclick="MG.fin()">Concluir ficha ✓</button></div></div>`;
+}
+function wview() {
+  const s = S.step;
+  const body = [wstepName, wstepOcu, wstepCar, wstepEq, wstepMag, wstepFicha][s]();
+  return `<div class="top"><h1>Criador de fichas</h1><button onclick="MG.rst()">Nova ficha</button></div>
+  <nav>${MG_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="MG.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
+  <div class="row" style="margin-top:8px"><button onclick="MG.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="MG.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+}
+function render() {
+  if (S.done && !FWZ) return renderSheet();
+  document.getElementById('app').innerHTML = `${crumbs([['Malditos Goblins', '#malditosgoblins'], ['Criar ficha']])}` + wview();
+}
+// ================= Ficha =================
+function atBox(a, at) {
+  return `<div class="mg-box"><b>${a[1]}</b><div class="mg-big">${at[a[0]]}</div><button class="btn ghost sm" style="margin-top:4px" onclick="MG.doRoll(${at[a[0]]},'Teste de ${a[1]}')">🎲 Rolar</button></div>`;
+}
+function logHtml() {
+  if (!(S.log || []).length) return '';
+  return `<details class="card noprint" style="margin:10px 0" open><summary><b>🎲 Últimas rolagens</b></summary>${S.log.map(r => `<p style="margin:4px 0">${esc(r.label)}: <b>${esc(r.res)}</b>${r.crit ? ` <span class="chip ok">${esc(r.crit)}</span>` : ''}</p>`).join('')}</details>`;
+}
+function tabPrincipal() {
+  const at = calcAt(S);
+  const o = occOf(S);
+  const dead = (S.fer || 0) > at.vit;
+  const boom4 = (S.lvl || 1) >= 4;
+  const tecs = tecsOf(S);
+  const weaps = (S.eq || []).map((e, i) => e.t === 'arma' ? `<button class="btn ghost sm" onclick="MG.doAtk(${i})">⚔️ ${esc(e.n)} (+${e.bonus || 0}d)</button>` : '').join('');
+  return `<div class="card"><h3>${esc(S.nome) || 'Sem nome'}${S.seg ? ' ' + esc(S.seg) : ''} <span class="chip">Nível ${S.lvl}</span></h3>
+  <p class="m">${esc(S.ocu) || 'Sem ocupação'}${S.desc ? ' · ' + esc(S.desc) : ''}${(S.cars || []).length ? ' · ' + esc(S.cars.join(', ')) : ''}</p>
+  ${dead ? `<p class="chip over">💀 Seu goblin morreu (ferimentos ${S.fer} &gt; Vitalidade ${at.vit})! Um parente vem se vingar — <button class="btn sm" onclick="MG.rst()">fazer um novo goblin</button></p>` : ''}
+  ${boom4 ? `<p class="chip over">💥 Nível 4! Seu goblin fica tão feliz que explode de alegria. <button class="btn sm" onclick="MG.rst()">Fazer um novo goblin</button></p>` : ''}
+  <div class="mg-at">${MG_AT.map(a => atBox(a, at)).join('')}</div>
+  <p class="m">Teste: role tantos d6 quanto o atributo. Cada 4, 5 ou 6 é 1 hit. 0 hits: falhou! · 1 hit: conseguiu, mas deu ruim… · 2 hits: conseguiu! · 3+ hits: conseguiu e foi épico! Um dado 6 explode (role mais um dado). Se todos os dados caírem 1, seu goblin explode.</p>
+  <div class="row"><span><b>Ferimentos:</b> ${S.fer}/${at.vit}</span><button class="btn ghost sm" onclick="MG.adjFer(-1)">−1</button><button class="btn ghost sm" onclick="MG.adjFer(1)">+1</button><button class="btn ghost sm" onclick="MG.adjFer(-99)" title="Descanso: cada noite remove 1 ferimento">🌙 Descansar</button></div>
+  ${S.adapt === 'cthulu' ? `<div class="row" style="margin-top:6px"><span><b>Medo:</b> ${S.medo} (perde o personagem se passar da Noção ${at.noc})</span><button class="btn ghost sm" onclick="MG.adjMedo(-1)">−1</button><button class="btn ghost sm" onclick="MG.adjMedo(1)">+1</button></div>` : ''}
+  <div class="bar" style="margin-top:8px"><button class="btn" onclick="MG.lvlRoll()">⬆ Subir de nível</button></div>
+  <p class="m">Ao derrotar um oponente, role um dado: se cair 6, ganha 1 nível e aprende uma nova Técnica da ocupação.</p>
+  ${weaps ? `<h3>Atacar</h3><div class="bar">${weaps}</div><p class="m">Um ataque é um teste de Combate (+ dados da arma). Os hits são os ferimentos causados no alvo.</p>` : ''}
+  <h3>Técnicas (nível ${S.lvl})</h3>${tecs.length ? tecs.map(t => `<p style="margin:4px 0"><b>${esc(t.n)}</b> (nível ${t.lv}) — ${esc(t.d)}</p>`).join('') : '<p class="m">Nenhuma técnica neste nível.</p>'}
+  </div>${logHtml()}`;
+}
+function tabTecnicas() {
+  const o = occOf(S);
+  if (!o) return `<div class="card"><p class="m">Escolha uma ocupação para ver as técnicas.</p></div>`;
+  const mine = o.tec.map(t => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(t.n)}</b> <span class="chip ${t.lv <= S.lvl ? 'ok' : ''}">nível ${t.lv}${t.lv <= S.lvl ? ' · aprendida' : ''}</span><div class="m">${esc(t.d)}</div></div></div>`).join('');
+  const others = MGC.OCCUPATIONS.filter(x => x.n !== o.n).map(x => `<details><summary><b>${esc(x.n)}</b></summary>${x.tec.map(t => `<p style="margin:4px 0"><b>${esc(t.n)}</b> (nível ${t.lv}) — ${esc(t.d)}</p>`).join('')}</details>`).join('');
+  return `<div class="card"><h3>Técnicas — ${esc(o.n)}</h3>${mine}<h3>Outras ocupações</h3>${others}</div>`;
+}
+function tabMagias() {
+  const o = occOf(S);
+  const isBruxo = o && o.n === 'Bruxo';
+  const cond = isBruxo && S.lvl >= 2 && hasConductor(S);
+  const mine = (S.mag || []).map(n => {
+    const sp = MGC.SPELLS.find(s => s.n === n);
+    if (!sp) return '';
+    return `<div class="card"><h3>${esc(sp.n)}${sp.adapt ? ' <span class="chip">Adaptação</span>' : ''}</h3>${['0', '1', '2', '3'].map(k => `<p style="margin:4px 0"><b>${k === '3' ? '3+' : k} hit${k === '1' ? '' : 's'}:</b> ${esc(sp.hits[k])}</p>`).join('')}<button class="btn" onclick="MG.doCastByName('${esc(sp.n)}')">🎲 Conjurar (Noção${cond ? ' +1 dado: Condutor Mágico' : ''})</button></div>`;
+  }).join('');
+  const all = MGC.SPELLS.map(s => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(s.n)}</b>${s.adapt ? ' <span class="chip">Adaptação</span>' : ''}<div class="m">2 hits: ${esc(s.hits['2'])}</div></div><button class="btn ghost sm" onclick="MG.toggleMag('${esc(s.n)}')">${(S.mag || []).includes(s.n) ? 'Remover' : 'Adicionar'}</button></div>`).join('');
+  return `<div class="card"><h3>Magias</h3>${isBruxo ? `<p class="m">O Bruxo escolhe 3 magias e pode usá-las livremente. Para conjurar, faça um teste de Noção. Com zero hits, normalmente uma coisa muito ruim acontece. Com 2 hits, o efeito mais esperado acontece. Com 3 ou mais hits, pode acontecer algo até exagerado.</p>${mine || '<p class="m">Nenhuma magia escolhida ainda.</p>'}` : `<p class="m">Apenas o Bruxo tem acesso a magias. ${S.adapt === 'cthulu' ? 'Na adaptação Chamado de Cthulin, qualquer goblin pode conjurar Invocação através de um Livro Especial.' : ''}</p>`}<h3>Todas as magias</h3>${all}</div>`;
+}
+function doCastByName(n) { const sp = MGC.SPELLS.find(s => s.n === n); if (sp) doCast(sp); }
+function tabEquip() {
+  const cats = [['arma', 'Armas'], ['prot', 'Proteções'], ['ger', 'Equipamento'], ['mag', 'Itens Mágicos']];
+  const inv = (S.eq || []).map((e, i) => {
+    const w = e.t === 'arma' ? MGC.WEAPONS.find(x => x.n === e.n) : null;
+    const p = e.t === 'prot' ? MGC.PROTECTION.find(x => x.n === e.n) : null;
+    const extra = w ? ` · ${esc(w.uso)} · ${esc(w.atk)} · +${w.bonus}d${w.esp ? ' · ' + esc(w.esp) : ''}` : p ? ` · ${esc(p.uso)} · Durabilidade ${e.dur ?? p.dur}${p.esp ? ' · ' + esc(p.esp) : ''}` : '';
+    const ctrls = [];
+    if (e.t === 'prot') ctrls.push(`<button class="btn ghost sm" onclick="MG.adjEq(${i},'dur',-1)" title="Bloquear: cada ferimento reduz 1 de durabilidade">Dur −1</button><button class="btn ghost sm" onclick="MG.adjEq(${i},'dur',1)">Dur +1</button>`);
+    if (e.mun !== null && e.mun !== undefined) ctrls.push(`<span class="chip">Munição: ${e.mun}</span><button class="btn ghost sm" onclick="MG.adjEq(${i},'mun',-1)">−1</button><button class="btn ghost sm" onclick="MG.adjEq(${i},'mun',1)">+1</button>`);
+    ctrls.push(`<button class="btn ghost sm" onclick="MG.adjEq(${i},'q',-1)">−</button><span>×${e.q || 1}</span><button class="btn ghost sm" onclick="MG.adjEq(${i},'q',1)">+</button><button class="btn ghost sm" onclick="MG.rmEq(${i})">Remover</button>`);
+    return `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(e.n)}</b><div class="m">${extra}</div></div><div class="row">${ctrls.join('')}</div></div>`;
+  }).join('') || '<p class="m">Inventário vazio.</p>';
+  return `<div class="card"><h3>Inventário</h3>${inv}
+  <h3>Catálogo</h3><div class="row"><label style="flex:1">Buscar<input value="${esc(S.mgq)}" oninput="MG.setQ('mgq',this.value,'mgcat')" placeholder="Nome do item"></label></div>
+  <div class="bar" style="margin-top:6px">${cats.map(c => `<button class="btn ${S.mgtab === c[0] ? 'on' : 'ghost'} sm" onclick="MG.setF('mgtab','${c[0]}')">${c[1]}</button>`).join('')}</div>
+  <div id="mgcat">${catHtml()}</div></div>`;
+}
+
+// ================= Abas de referência =================
+function setQ(k, v, id) { S[k] = v; const el = document.getElementById(id); if (el) el.innerHTML = id === 'mgcat' ? catHtml() : enHtml(); }
+function catHtml() {
+  const q = (S.mgq || '').toLowerCase().trim();
+  const catList = (MGC.WEAPONS || []).filter(w => (!q || w.n.toLowerCase().includes(q)) && (S.mgtab === 'arma'))
+    .map(w => `<div class="at" style="padding:4px 0"><div class="n"><b>${esc(w.n)}</b><div class="m">${esc(w.uso)} · ${esc(w.atk)} · +${w.bonus}d${w.esp ? ' · ' + esc(w.esp) : ''}</div></div><button class="btn ghost sm" onclick="MG.addEqItem('${esc(w.n)}',1)">+ Inv.</button></div>`).join('');
+  const protList = (MGC.PROTECTION || []).filter(p => (!q || p.n.toLowerCase().includes(q)) && (S.mgtab === 'prot'))
+    .map(p => `<div class="at" style="padding:4px 0"><div class="n"><b>${esc(p.n)}</b><div class="m">${esc(p.uso)} · Durabilidade ${p.dur}${p.esp ? ' · ' + esc(p.esp) : ''}</div></div><button class="btn ghost sm" onclick="MG.addEqItem('${esc(p.n)}',1)">+ Inv.</button></div>`).join('');
+  const gerList = (MGC.EQUIPMENT || []).filter(g => (!q || g.n.toLowerCase().includes(q)) && (S.mgtab === 'ger'))
+    .map(g => `<div class="at" style="padding:4px 0"><div class="n"><b>${esc(g.n)}</b><div class="m">${esc(g.d)}</div></div><button class="btn ghost sm" onclick="MG.addEqItem('${esc(g.n)}',1)">+ Inv.</button></div>`).join('');
+  const magList = (MGR.MAGIC_ITEMS || []).filter(m => (!q || m.n.toLowerCase().includes(q)) && (S.mgtab === 'mag'))
+    .map(m => `<div class="at" style="padding:4px 0"><div class="n"><b>${esc(m.n)}</b>${m.tipo ? ` <span class="chip">${esc(m.tipo)}</span>` : ''}<div class="m">${esc(m.ef)}</div></div><button class="btn ghost sm" onclick="MG.addEqItem('${esc(m.n)}',1)">+ Inv.</button></div>`).join('');
+  return catList + protList + gerList + magList;
+}
+function enHtml() {
+  const q = (S.mgenq || '').toLowerCase().trim();
+  return (MGR.ENEMIES || []).filter(e => !q || e.n.toLowerCase().includes(q) || (e.esp || '').toLowerCase().includes(q))
+    .map(e => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(e.n)}</b><div class="m">Combate ${esc(e.com ?? '?')} · Habilidade ${esc(e.hab ?? '?')} · Noção ${esc(e.noc ?? '?')} · Vitalidade ${esc(e.vit ?? '?')}${e.atk ? ` · Ataque +${esc(e.atk)}` : ''}${e.def ? ` · Defesa +${esc(e.def)}` : ''}${e.eq ? ` · ${esc(e.eq)}` : ''}${e.esp ? `<br><b>Especial:</b> ${esc(e.esp)}` : ''}</div></div></div>`).join('');
+}
+function tabInimigos() {
+  const rival = MGR.RIVAL ? `<p><b>Bando Rival:</b> ${esc(MGR.RIVAL.d || '')}</p>` : '';
+  return `<div class="card"><h3>Inimigos</h3><p class="m">Ataque e Defesa são bônus: bônus de ataque e durabilidade total de proteção.</p><div class="row"><label style="flex:1">Buscar<input value="${esc(S.mgenq)}" oninput="MG.setQ('mgenq',this.value,'mgen')" placeholder="Nome ou habilidade"></label></div>${rival}<div id="mgen">${enHtml()}</div></div>`;
+}
+function tabMagicos() {
+  const roll = S.magicRoll ? `<p><b>Sorteio:</b> ${esc(S.magicRoll.tipo)} → <b>${esc(S.magicRoll.nome)}</b></p>` : '';
+  const tipoRoll = (MGR.MAGIC_TABLES.tipo || []).map(p => `<p style="margin:2px 0"><b>${esc(p[0])}:</b> ${esc(p[1])}</p>`).join('');
+  const tables = Object.entries(MGR.MAGIC_TABLES || {}).filter(([t]) => t !== 'tipo').map(([t, arr]) => `<details><summary><b>${esc(t[0].toUpperCase() + t.slice(1))}</b> (role 1d6)</summary>${arr.map((n, i) => `<p style="margin:2px 0">${i + 1}. ${esc(n)}</p>`).join('')}</details>`).join('');
+  const items = (MGR.MAGIC_ITEMS || []).map(m => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(m.n)}</b>${m.tipo ? ` <span class="chip">${esc(m.tipo)}</span>` : ''}<div class="m">${esc(m.d || '')}${m.ef ? `<br>${esc(m.ef)}` : ''}</div></div></div>`).join('');
+  const pocao = MGR.POCAO_TABELA ? `<details><summary><b>Poção: cor e efeito</b></summary>${MGR.POCAO_TABELA.map(p => `<p style="margin:2px 0"><b>${esc(p[0])}. ${esc(p[1])}:</b> ${esc(p[2])}</p>`).join('')}</details>` : '';
+  return `<div class="card"><h3>Itens Mágicos</h3><p class="m">Role 1d6 para o tipo, depois 1d6 na tabela do tipo.</p>${tipoRoll}<div class="bar"><button class="btn" onclick="MG.rollMagicItem()">🎲 Sortear item mágico</button></div>${roll}${pocao}<h3>Tabelas</h3>${tables}<h3>Todos os itens</h3>${items}</div>`;
+}
+function tabMasmorra() {
+  const d = S.dung;
+  const gen = d ? `<div class="card"><h3>Masmorra gerada — ${esc(d.tipo)}</h3>${d.segs.map((s, i) => `<p style="margin:4px 0"><b>${i + 1}.</b> ${esc(s.seg)}${s.portas ? ` (${s.portas} porta${s.portas > 1 ? 's' : ''})` : ''}<br><span class="m">${esc(s.conteudo)}</span></p>`).join('')}</div>` : '';
+  const tipos = (MGR.DUNGEON.tipos || []).map((t, i) => `<p style="margin:4px 0"><b>${i + 1}. ${esc(t.n)}</b> — ${esc(t.d || '')}</p>`).join('');
+  const segs = (MGR.DUNGEON.segmentos || []).map(s => `<p style="margin:2px 0"><b>${esc(s[0])}:</b> ${esc(s[1])}</p>`).join('');
+  const corr = (MGR.DUNGEON.corredor || []).map((c, i) => `<p style="margin:2px 0"><b>${i + 1}.</b> ${esc(c[1] || c)}</p>`).join('');
+  const salas = Object.entries(MGR.DUNGEON.salas || {}).map(([t, arr]) => `<details><summary><b>Salas — ${esc(t)}</b></summary>${arr.map((c, i) => `<p style="margin:2px 0"><b>${i + 1}.</b> ${esc(c[1] || c)}</p>`).join('')}</details>`).join('');
+  return `<div class="card"><h3>Gerador de Masmorra</h3><p class="m">Role 1d6 para o tipo de masmorra. Depois, para cada segmento, role 1d6 e some 1 a cada segmento novo (1–12+). Cada segmento pode ter portas que levam a novos segmentos. Salas têm conteúdo da tabela do tipo; corredores, da tabela de corredor.</p><div class="bar"><button class="btn" onclick="MG.rollDungeon()">🎲 Gerar masmorra</button></div></div>${gen}
+  <div class="card"><h3>Tipos de masmorra</h3>${tipos}<h3>Segmentos (1d6 +1 por segmento)</h3>${segs}<h3>Conteúdo de corredor</h3>${corr}<h3>Conteúdo de sala por tipo</h3>${salas}</div>`;
+}
+function advTable(t, arr) {
+  if (!arr) return '';
+  return `<details><summary><b>${esc(t)}</b></summary>${arr.map((c, i) => `<p style="margin:2px 0"><b>${esc(Array.isArray(c) ? c[0] : (i + 1))}.</b> ${esc(Array.isArray(c) ? c[1] : c)}</p>`).join('')}</details>`;
+}
+function adaptDetail(k, v) {
+  if (!v) return '';
+  let h = `<details><summary><b>${esc(MG_ADAPT_N[k] || k)}</b></summary>`;
+  if (k === 'cthulu') {
+    h += `<p><b>Ocupações renomeadas:</b></p>${Object.entries(v.renomes || {}).map(([o, r]) => `<p style="margin:2px 0"><b>${esc(o)}:</b> ${esc(r)}</p>`).join('')}`;
+    h += `<p><b>Medo:</b> ${esc(v.medo || '')}</p><p><b>Livros Especiais:</b> ${esc(v.livros || '')}</p>`;
+    h += advTable('Eventos Sobrenaturais', v.eventos);
+    h += `<p><b>Horrores:</b></p>${(v.horrores || []).map(x => `<p style="margin:4px 0"><b>${esc(x.n)}</b> — Combate ${esc(x.com ?? '?')} · Habilidade ${esc(x.hab ?? '?')} · Noção ${esc(x.noc ?? '?')} · Vitalidade ${esc(x.vit ?? '?')}${x.esp ? `<br>${esc(x.esp)}` : ''}</p>`).join('')}`;
+  }
+  if (k === 'poke') {
+    h += `<p><b>PokéPragas (18):</b></p>${(v.bichos || []).map(b => `<p style="margin:2px 0"><b>${esc(b.n)}</b> — Combate ${b.com} · Habilidade ${b.hab} · Noção ${b.noc} · Vitalidade ${b.vit}</p>`).join('')}`;
+    h += `<p><b>Elementos (12):</b></p>${(v.elementos || []).map(e => `<p style="margin:2px 0"><b>${esc(e.n)}</b> — bônus: ${esc(e.bonus)} · fraqueza: ${esc(e.fraqueza)}</p>`).join('')}`;
+    h += Object.entries(v.tabelas || {}).map(([t, arr]) => advTable('PokéPragas ' + t, arr.map((n, i) => [String(i + 1), n]))).join('');
+    h += advTable('Procurando PokéPragas', v.procurando);
+    h += `<p><b>Captura:</b> ${esc(v.captura || '')}</p><p><b>Evolução:</b> ${esc(v.evolucao || '')}</p>`;
+  }
+  if (k === 'w40k') {
+    h += `<p><b>Turminhas:</b></p>${(v.turminhas || []).map(t => `<p style="margin:4px 0"><b>${esc(t.n)}</b> (= ${esc(t.equiv)}) — ${esc(t.d || '')}</p>`).join('')}`;
+    h += `<p><b>Alienígenas:</b></p>${(v.aliens || []).map(x => `<p style="margin:4px 0"><b>${esc(x.n)}</b> — Combate ${esc(x.com ?? '?')} · Habilidade ${esc(x.hab ?? '?')} · Noção ${esc(x.noc ?? '?')} · Vitalidade ${esc(x.vit ?? '?')}${x.esp ? `<br>${esc(x.esp)}` : ''}</p>`).join('')}`;
+  }
+  if (k === 'high') {
+    h += advTable('Reações', (v.reacoes || []).map((n, i) => [String(i + 1), n]));
+    h += advTable('Conversa', v.conversa);
+    h += advTable('Assuntos favoritos', (v.assuntos || []).map((n, i) => [String(i + 1), n]));
+    h += advTable('Gostos', (v.gostos || []).map((n, i) => [String(i + 1), n]));
+    h += advTable('Matérias', (v.materias || []).map((n, i) => [String(i + 1), n]));
+    h += advTable('Segredos', (v.segredos || []).map((n, i) => [String(i + 1), n]));
+    h += advTable('Te pegou!', v.tePego);
+  }
+  if (k === 'vale') {
+    h += `<p><b>Coleta:</b> ${esc(v.coleta || '')}</p>`;
+    h += `<p><b>Construções:</b></p>${(v.construcoes || []).map(c => `<p style="margin:2px 0"><b>${esc(c.n)}:</b> ${esc(c.custo)}</p>`).join('')}`;
+    h += `<p><b>Receitas:</b></p>${(v.receitas || []).map(r => `<p style="margin:2px 0"><b>${esc(r.n)}</b> (${r.hits} hit${r.hits > 1 ? 's' : ''}) — ${esc(r.ing)}</p>`).join('')}`;
+    h += Object.entries(v.peixes || {}).map(([loc, arr]) => advTable('Peixes — ' + loc, arr.map((n, i) => [String(i + 1), n]))).join('');
+    h += advTable('Peso do peixe', (v.pesos || []).map(p => [p[0], p[1]]));
+  }
+  return h + '</details>';
+}
+function tabRegras() {
+  const adv = MGR.ADVENTURES || {};
+  const advTipos = (adv.tipos || []).map(a => `<p style="margin:4px 0"><b>${esc(a.n)}</b> — ${esc(a.d || '')}</p>`).join('');
+  const advTabs = advTable('Viajante aleatório (2d6)', adv.viajante) + advTable('Vítima aleatória', adv.vitima) + advTable('Recompensa', adv.recompensa) + advTable('Local aleatório', adv.local) + advTable('Bando inimigo (2d6)', adv.bando) + advTable('Invasores (2d6)', adv.invasores) + advTable('Mas deu ruim…', adv.deuRuim) + advTable('Inspiração', adv.inspiracao) + advTable('Resposta do Mestre', adv.respostaMestre) + advTable('Aventura aleatória', adv.aventuraAleatoria);
+  const locais = (adv.locais || []).map(l => `<p style="margin:4px 0"><b>${esc(l.n)}</b> — ${esc(l.d || '')}</p>`).join('');
+  const ad = MGR.ADAPTATIONS || {};
+  const adaptHtml = Object.entries(ad).map(([k, v]) => adaptDetail(k, v)).join('');
+  return `<div class="card"><h3>Regras básicas</h3>
+  <p><b>Testes:</b> role tantos dados quanto o atributo. Cada dado que cair em 4, 5 ou 6 é 1 hit. Com 0 hits você falhou! Com 1 hit você conseguiu, mas deu ruim… Com 2 hits você conseguiu! Com 3 hits ou mais, conseguiu e foi épico!</p>
+  <p><b>Dificuldade:</b> testes fáceis rolam 1 dado a mais; testes difíceis, 1 dado a menos.</p>
+  <p><b>Explosão de dado:</b> sempre que um dado cair em 6, além de ser 1 hit, você pode rolar mais um dado.</p>
+  <p><b>Explosão de goblin:</b> sempre que rolar os dados e todos caírem em 1, seu goblin explodirá — faça um novo goblin.</p>
+  <p><b>Combate:</b> turnos; para atacar, faça um teste de Combate — os hits são os ferimentos causados. Armas acrescentam dados.</p>
+  <p><b>Esquivar:</b> teste de Combate — cada hit reduz os hits do atacante. Quem esquiva não pode atacar no próximo turno.</p>
+  <p><b>Bloquear:</b> cada ferimento reduz 1 de Durabilidade da proteção. Com durabilidade zero, não pode bloquear.</p>
+  <p><b>Magias:</b> só o Bruxo. Para conjurar, faça um teste de Noção. Com zero hits, normalmente uma coisa muito ruim acontece.</p>
+  <p><b>Ferimentos e morte:</b> morre se os ferimentos forem maiores que a Vitalidade. Cada noite de descanso remove 1 ferimento.</p>
+  <p><b>Níveis:</b> ao derrotar um oponente, role 1 dado — se cair 6, ganha 1 nível e aprende a nova Técnica da ocupação. No nível 4, o goblin explode de alegria (morre). Regra opcional "Níveis Épicos": se chegou ao nível 4 e os outros jogadores acreditarem, pode escolher outra ocupação e ganhar níveis nela.</p>
+  <p><b>Regras opcionais:</b> Esquivar, Bloquear, Defesa (o defensor testa Combate e cada hit reduz os hits do atacante), Manobras de combate e Níveis Épicos — veja as regras completas no livro.</p>
+  <h3>Aventuras</h3>${advTipos}${advTabs}${locais ? `<h3>Locais</h3>${locais}` : ''}
+  <h3>Adaptações</h3><p class="m">O livro traz adaptações que mudam o jogo. Escolha a adaptação na ficha (aba Principal) para ativar as regras correspondentes.</p>${adaptHtml}</div>`;
+}
+function renderSheet() {
+  const t = S.tab;
+  const body = [tabPrincipal, tabTecnicas, tabMagias, tabEquip, tabInimigos, tabMagicos, tabMasmorra, tabRegras][t]();
+  const at = calcAt(S);
+  document.getElementById('app').innerHTML = `${crumbs([['Malditos Goblins', '#malditosgoblins'], ['Fichas', '#malditosgoblins/ficha'], S.nome || 'Nova ficha'])}
+  <div class="card noprint" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'}${S.seg ? ' ' + esc(S.seg) : ''} <span class="chip">Nível ${S.lvl}</span> <span class="chip">${esc(S.ocu) || 'Sem ocupação'}</span></h3>
+  <p class="m">${esc(S.desc) || ''}${(S.cars || []).length ? ' · ' + esc(S.cars.join(', ')) : ''} · Ferimentos ${S.fer}/${at.vit}</p>
+  <div class="row"><label style="flex:1">Adaptação<select onchange="MG.setF('adapt',this.value)">${MG_ADAPTS.map(a => `<option value="${a}" ${S.adapt === a ? 'selected' : ''}>${esc(MG_ADAPT_N[a])}</option>`).join('')}</select></label><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="MG.setF('notas',this.value)" placeholder="Anotações"></label></div>
+  <div class="bar" style="margin-top:8px"><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="del">Excluir</button></div></div>
+  <nav class="noprint">${MG_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="MG.goTab(${i})">${n}</button>`).join('')}</nav>${body}`;
+}
+// ================= Hub (lista de fichas) =================
+function mgview() {
+  const h = location.hash.slice(1).split('/');
+  const app = document.getElementById('app');
+  if (!h[1]) {
+    app.innerHTML = `${crumbs([['Malditos Goblins']])}<h1>Malditos Goblins</h1><p class="lead">Um RPG de goblins burrinhos que morrem o tempo todo — e voltam. O que você quer fazer?</p><div class="choices"><a class="choice main" href="#malditosgoblins/ficha"><b>Ficha</b><span>Crie seu goblin passo a passo.</span></a><div class="choice off"><b>Campanha</b><span>Em breve.</span></div></div>`;
+    document.title = 'Malditos Goblins — Mesa de RPG';
+    return;
+  }
+  if (h[1] === 'ficha' && !h[2]) { mglist(); return; }
+  cur = chars.find(c => c.id === h[2] && c.sys === 'mg');
+  if (!cur) { location.hash = '#malditosgoblins/ficha'; return; }
+  sheet();
+}
+function mglist() {
+  const rl = chars.filter(c => c.sys === 'mg');
+  const lqq = (lq || '').toLowerCase().trim();
+  const list = rl.filter(c => !lqq || ((c.nome || '') + ' ' + (c.ocu || '') + ' ' + (c.desc || '')).toLowerCase().includes(lqq));
+  const sortd = [...list].sort((a, b) => lsort === 'level' ? (b.lvl || 1) - (a.lvl || 1) : lsort === 'new' ? (b.id || '').localeCompare(a.id || '') : (a.nome || '').localeCompare(b.nome || ''));
+  const rows = sortd.map(c => `<div class="crow"><a class="choice" href="#malditosgoblins/ficha/${c.id}${c.done ? '' : '/criar'}" style="flex:1"><span><b>${esc(c.nome) || 'Sem nome'}${c.seg ? ' ' + esc(c.seg) : ''}</b><span>${esc(labMg(c))}</span></span></a><button class="btn ghost" data-act="delc" data-id="${c.id}" data-i="${chars.indexOf(c)}">${delp === c.id || delp === 'ix' + chars.indexOf(c) ? 'Toque para confirmar' : 'Excluir'}</button></div>`).join('');
+  const bk = +localStorage.getItem('mesa-backup') || 0;
+  const bkMsg = !bk ? 'Nenhum backup ainda: use “Exportar todas” para baixar suas fichas em arquivo.' : ((Date.now() - bk) > 30 * 864e5 ? 'Último backup há mais de 30 dias — use “Exportar todas” para baixar suas fichas novamente.' : 'Último backup: ' + new Date(bk).toLocaleDateString('pt-BR') + '.');
+  document.getElementById('app').innerHTML = `${crumbs([['Malditos Goblins', '#malditosgoblins'], ['Fichas']])}<h1>Suas fichas</h1><div class="bar"><button class="btn" data-act="newmg">Novo personagem</button><button class="btn ghost" data-act="import">Importar</button><button class="btn ghost" data-act="exportallmg">Exportar todas</button></div><div class="row" style="margin:10px 0"><label style="flex:1">Buscar<input value="${esc(lqq)}" oninput="lq=this.value;MG.mgview()" placeholder="Nome, ocupação…"></label><label>Ordenar<select onchange="lsort=this.value;MG.mgview()"><option value="name"${lsort === 'name' ? ' selected' : ''}>Nome</option><option value="level"${lsort === 'level' ? ' selected' : ''}>Nível</option><option value="new"${lsort === 'new' ? ' selected' : ''}>Mais recentes</option></select></label></div><div class="chlist">${rows || '<p class="m">Nenhuma ficha de goblin ainda. Crie a primeira!</p>'}</div><p class="lead">${bkMsg}</p>`;
+  document.title = 'Malditos Goblins — Mesa de RPG';
+}
+return {
+  blank: blankMg, norm: normMg, load: loadMg, open: openMg, lab: labMg,
+  setF, setOcu, setDesc, rollName, rollCar, rollOcu, rollDesc, toggleCar, pickEq, addEqItem, rmEq, adjFer, adjMedo, adjEq, toggleMag,
+  setQ, catHtml, enHtml, doRoll, doAtk, doCast, doCastByName, lvlRoll, rst, go, goTab, fin, edt, render, mgview, mglist, renderSheet,
+  addPoke, rmPoke, adjPokeFer, rollDungeon, rollMagicItem, save,
+  calcAt, tecsOf, occOf, descOf, getS: () => S, setS: c => { S = c; },
+  MGC: () => MGC, MGR: () => MGR, MG_AT, MG_STEPS, MG_TABS
+};
+})();
+const mgblank=()=>MG.blank();
+function mgview(){MG.mgview();}
 
 addEventListener('hashchange',view);view();
 </script>
