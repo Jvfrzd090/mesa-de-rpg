@@ -366,6 +366,9 @@ input,select{min-height:44px}
 :root[data-sys="fm"][data-fmexp="1"]{--bg:#f7f1e3;--pn:#fffdf4;--ink:#241a12;--mut:#7a6a55;--ln:#e0cfa8;--fm:#c8102e;--rs:#fbe7e4;--ok:#c8102e;--hero-acc:#c8102e;--panel:#fffdf4;--line:#e0cfa8;--mute:#7a6a55;--blood:#c8102e;--blood2:#c8102e;--link:#c8102e}
 :root[data-sys="fm"][data-fmexp="1"][data-theme="dark"]{--bg:#171310;--pn:#201914;--ink:#f3e9dc;--mut:#b8a894;--ln:#4a3a28;--fm:#ff6b5e;--rs:#3a1a16;--ok:#ff6b5e;--hero-acc:#ff6b5e;--panel:#201914;--line:#4a3a28;--mute:#b8a894;--blood:#ff6b5e;--blood2:#ff6b5e;--link:#ff6b5e;--onacc:#1a1a1a}
 @media (prefers-color-scheme:dark){:root[data-sys="fm"][data-fmexp="1"]:not([data-theme="light"]){--bg:#171310;--pn:#201914;--ink:#f3e9dc;--mut:#b8a894;--ln:#4a3a28;--fm:#ff6b5e;--rs:#3a1a16;--ok:#ff6b5e;--hero-acc:#ff6b5e;--panel:#201914;--line:#4a3a28;--mute:#b8a894;--blood:#ff6b5e;--blood2:#ff6b5e;--link:#ff6b5e;--onacc:#1a1a1a}}
+:root[data-sys="fm"] .choice.mestre{border-color:#c8102e}
+:root[data-sys="fm"][data-theme="dark"] .choice.mestre{border-color:#ff6b5e}
+@media (prefers-color-scheme:dark){:root[data-sys="fm"] .choice.mestre:not([data-theme="light"]){border-color:#ff6b5e}}
 /* ===== fim Feiticeiros & Maldições ===== */
 /* ===== Alien RPG — escopo :root[data-sys="alien"] ===== */
 :root[data-sys="alien"]{--bg:#e9efe6;--pn:#fbfdf7;--ink:#1c2416;--mut:#55684c;--ln:#c9d8bf;--alien:#2e5e1e;--rs:#d8e8cd;--ok:#2e5e1e}
@@ -7708,7 +7711,7 @@ const NAI = {}; for (const k in NAF) NAI[NAF[k]] = k;
 const QT = [2, 2, 3, 3, 4];
 const SAVES = { 'Astúcia': 'INT', 'Fortitude': 'CON', 'Integridade': 'CON', 'Reflexos': 'DES', 'Vontade': 'SAB' };
 const GRADE_QUOTA = [{ 1: 2 }, { 1: 3, 2: 1 }, { 1: 3, 2: 2, 3: 1 }, { 1: 3, 2: 3, 3: 2, 4: 1 }, { 1: Infinity, 2: 4, 3: 3, 4: 2 }];
-const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {}, hb: [] };
+const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {}, hb: [], onis: [] };
 let S = JSON.parse(JSON.stringify(D)), FWZ = false;
 // ================= Expansão Caçadores & Demônios 0.1c =================
 // Origens da expansão no formato de FMC.ORI: Caçador de Oni é um '21' com
@@ -7893,6 +7896,7 @@ function normFm(c) {
   if (!c.kek || typeof c.kek !== 'object') c.kek = { n: '', d: '' };
   if (!c.treinos || typeof c.treinos !== 'object') c.treinos = {};
   if (!Array.isArray(c.hb)) c.hb = [];
+  if (!Array.isArray(c.onis)) c.onis = [];
   if (typeof c.dvUsados !== 'number' || c.dvUsados < 0) c.dvUsados = 0;
   if (typeof c.lv !== 'number' || c.lv < 1) c.lv = 1;
   if (c.lv > 20) c.lv = 20;
@@ -8280,6 +8284,271 @@ function hbModal() {
 ${fields}
 <div class="bar"><button class="btn" onclick="FM.hbSave()">Salvar homebrew</button><button class="btn ghost" onclick="FM.hbClose()">Cancelar</button></div>
 </div></div>`;
+}
+// ================= Criador de Onis (ferramenta do mestre, expansão 0.1c) =================
+// Pedido do João (2026-12-09): ele está estruturando a mesa de F&M com a
+// expansão e precisa estruturar a ficha dos Onis antagonistas (NPCs) — não
+// as fichas de jogador (a origem Oni já existe no wizard). Regras literais
+// do capítulo "Criação de Criaturas" da 0.1c (Passos 3 e 4 + 3 tabelas):
+// os números base vêm das tabelas por tipo (Lacaio ND 1–7, Comum ND 1–15,
+// Desafio ND 5–23) e podem ser ajustados livremente — o site não trava.
+// O Criador de Onis fica na visão de Mestre (cartão "Mestre" no hub de
+// F&M), não dentro de uma ficha: o João não o encontrou enterrado na 7ª
+// aba e pediu que ficasse na aba inicial. O bestiário é da campanha, não
+// da ficha: os Onis ficam em localStorage['fm-bestiario'], compartilhado
+// — o mestre não depende de uma ficha específica para ver os Onis. O
+// Kekkijutsu é campo livre: a 0.1c não traz catálogo de Kekkijutsu (buraco
+// conhecido, confirmado pelo João). Os Passos 1 e 2 da criação seguem o
+// Grimório das Maldições 0.6v, referenciado pela expansão mas não
+// transcrito nela — por isso atributos, TRs, perícias e afins são campos
+// livres no formulário.
+// Migração: na abertura da visão de Mestre, os Onis que ainda estiverem
+// em S.onis de fichas de F&M são movidos para o bestiário da campanha (e
+// apagados das fichas). A migração é idempotente (dedupe por id) e roda a
+// cada abertura, para alcançar também fichas importadas depois da
+// primeira migração; a flag 'fm-bestiario-migrado' marca a primeira vez
+// (e evita repetir o aviso). Fichas antigas continuam importando com
+// onis: [] (normFm) por compatibilidade — o criador não escreve mais lá.
+const BEST_KEY = 'fm-bestiario', BEST_FLAG = 'fm-bestiario-migrado';
+function getBest() { try { const v = JSON.parse(localStorage.getItem(BEST_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function bestSave(list) { try { localStorage.setItem(BEST_KEY, JSON.stringify(list || getBest())); } catch (e) { } }
+function bestJson() { return JSON.stringify(getBest()); }
+function migrateOnis() {
+  const first = !localStorage.getItem(BEST_FLAG);
+  const best = getBest();
+  const have = new Set(best.map(o => o && o.id));
+  let moved = 0, touched = false;
+  (chars || []).forEach(c => {
+    if (!c || c.sys !== 'fm' || !Array.isArray(c.onis) || !c.onis.length) return;
+    c.onis.forEach(o => { if (o && o.n && o.id && !have.has(o.id)) { best.push(o); have.add(o.id); moved++; } });
+    c.onis = []; touched = true;
+  });
+  if (moved) bestSave(best);
+  if (touched) { try { __mesaSave(); } catch (e) { } }
+  if (first) { try { localStorage.setItem(BEST_FLAG, '1'); } catch (e) { } }
+  if (moved && first) toast(moved + (moved === 1 ? ' Oni migrado' : ' Onis migrados') + ' para o bestiário da campanha.');
+  return moved;
+}
+function bestExport() { try { dl('mesa-rpg-fm-bestiario.json', bestJson()); try { localStorage.setItem('mesa-backup', String(Date.now())); } catch (e) { } toast('Bestiário exportado.'); } catch (e) { toast('Não foi possível exportar o bestiário.'); } }
+function bestImportJson(txt) {
+  let arr; try { arr = JSON.parse(txt); } catch (e) { toast('Arquivo de bestiário inválido.'); return 0; }
+  if (!Array.isArray(arr)) arr = [arr];
+  const best = getBest(); const have = new Set(best.map(o => o && o.id)); let n = 0;
+  arr.forEach(o => { if (o && o.n && o.id && !have.has(o.id)) { best.push(o); have.add(o.id); n++; } });
+  if (n) bestSave(best);
+  toast(n ? n + (n === 1 ? ' Oni importado para o bestiário.' : ' Onis importados para o bestiário.') : 'Nenhum Oni novo para importar.');
+  return n;
+}
+function bestImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { bestImportJson(String(r.result || '')); mestreView(); }; r.readAsText(f); } catch (e) { } }
+const ONI_TIPOS = {
+  lacaios: { n: 'Lacaio', ndMin: 1, ndMax: 7, regen: 1 },
+  comum: { n: 'Comum', ndMin: 1, ndMax: 15, regen: 2 },
+  desafio: { n: 'Desafio', ndMin: 5, ndMax: 23, regen: 3 },
+};
+const ONI_ATR = ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE'];
+function criaRow(tipo, nd) {
+  const t = ((FMX.criacaoCriaturas || {}).tabelas || {})[tipo];
+  const L = (t || {}).linhas || [];
+  if (!L.length) return null;
+  const n = Math.max(L[0].nd, Math.min(L[L.length - 1].nd, +nd || L[0].nd));
+  return L.find(r => r.nd === n) || L[0];
+}
+// Equivalências de ND do Passo 3 (literais da 0.1c).
+function postoND(nd) {
+  nd = +nd || 1;
+  if (nd <= 2) return 'Oni recentemente transformado';
+  if (nd <= 4) return 'Oni transformado há alguns meses';
+  if (nd <= 6) return 'Oni transformado há alguns anos';
+  if (nd <= 8) return 'Lua Inferior 6 a 4';
+  if (nd <= 13) return 'Luas Inferiores 3 a 1';
+  if (nd <= 19) return 'Luas Superiores 6 a 4';
+  if (nd <= 25) return 'Luas Superiores 3 a 1';
+  if (nd <= 29) return 'Oni extremamente poderoso, a caminho de se tornar um Rei Demônio';
+  if (nd === 30) return 'Rei Demônio';
+  if (nd <= 34) return 'Rei Demônio que conquistou o sol';
+  return 'Yoriichi';
+}
+// Passo 4: uma Característica Demoníaca no ND 1 e mais uma nos NDs 4, 8 e 12.
+function oniMaxCar(nd) { nd = +nd || 1; return 1 + (nd >= 4 ? 1 : 0) + (nd >= 8 ? 1 : 0) + (nd >= 12 ? 1 : 0); }
+// Passo 4: movimento base 9 m, +1,5 m por ponto de modificador de Destreza.
+function oniMov(des) { return 9 + 1.5 * md(+des || 10); }
+function oniCarDesc(n) {
+  const c = ((FMX.carDemon || {}).comuns || []).concat((FMX.carDemon || {}).lendarias || []).find(x => x.n === n);
+  return c ? c.d : '';
+}
+let ONI = { open: false, edit: null, draft: null, postoEdit: false };
+function oniNewDraft() {
+  return { id: '', n: '', intro: '', tipo: 'comum', nd: 1, posto: '', tamanho: '', acerto: '', dano: '', defesa: '', resF: '', resM: '', resFr: '', pv: '', cd: '', gf: '', regen: '', pe: '', rd: '', atr: { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, PRE: 10 }, ini: '', ate: '', trs: '', per: '', sede: '', cardem: [], kek: { n: '', d: '' }, desp: [], acoes: [], carac: [], notas: '', melhorado: false };
+}
+// Preenche os números base da linha da tabela (tipo + ND) e os derivados
+// das notas das tabelas: regeneração (Lacaio ND, Comum 2×ND, Desafio 3×ND;
+// Comum melhorado/"Incomum": 3×ND, RD ND/2 e PV dobrado), PE do Desafio
+// (4 por ND) e RD do Desafio (metade do ND, só contra dano físico).
+function oniApplyTable(d) {
+  const row = criaRow(d.tipo, d.nd), T = ONI_TIPOS[d.tipo];
+  if (!row || !T) return d;
+  d.acerto = row.acerto; d.dano = String(row.dano); d.defesa = String(row.defesa);
+  d.resF = row.resForte; d.resM = row.resMedia; d.resFr = row.resFraca;
+  d.pv = String(d.tipo === 'comum' && d.melhorado ? row.pv * 2 : row.pv);
+  d.cd = String(row.cd);
+  d.regen = String((d.tipo === 'comum' && d.melhorado ? 3 : T.regen) * d.nd);
+  d.pe = d.tipo === 'desafio' ? String(4 * d.nd) : '';
+  d.rd = (d.tipo === 'desafio' || (d.tipo === 'comum' && d.melhorado)) ? 'RD ' + Math.floor(d.nd / 2) + ' a Dano Físico' : '';
+  return d;
+}
+function oniOpen(edit) {
+  ONI.edit = edit == null ? null : edit;
+  if (ONI.edit != null && getBest()[ONI.edit]) ONI.draft = JSON.parse(JSON.stringify(getBest()[ONI.edit]));
+  else { ONI.draft = oniNewDraft(); oniApplyTable(ONI.draft); ONI.draft.posto = postoND(ONI.draft.nd); }
+  ONI.postoEdit = false; ONI.open = true; mestreView();
+}
+function oniClose() { ONI.open = false; ONI.draft = null; ONI.edit = null; mestreView(); }
+function oniSet(k, v) {
+  if (!ONI.draft) return;
+  if (k === 'posto') ONI.postoEdit = true;
+  if (k.indexOf('atr.') === 0) { ONI.draft.atr[k.slice(4)] = +v || 0; return; }
+  if (k === 'kek.n') { ONI.draft.kek.n = v; return; }
+  if (k === 'kek.d') { ONI.draft.kek.d = v; return; }
+  ONI.draft[k] = v;
+}
+function oniSetR(k, v) { oniSet(k, v); mestreView(); }
+function oniSetTipo(v) {
+  if (!ONI.draft || !ONI_TIPOS[v]) return;
+  ONI.draft.tipo = v;
+  const T = ONI_TIPOS[v];
+  ONI.draft.nd = Math.max(T.ndMin, Math.min(T.ndMax, +ONI.draft.nd || T.ndMin));
+  oniApplyTable(ONI.draft);
+  if (!ONI.postoEdit) ONI.draft.posto = postoND(ONI.draft.nd);
+  mestreView();
+}
+function oniSetND(v) {
+  if (!ONI.draft) return;
+  const T = ONI_TIPOS[ONI.draft.tipo];
+  ONI.draft.nd = Math.max(T.ndMin, Math.min(T.ndMax, +v || T.ndMin));
+  oniApplyTable(ONI.draft);
+  if (!ONI.postoEdit) ONI.draft.posto = postoND(ONI.draft.nd);
+  mestreView();
+}
+function oniToggleMelhorado() { if (!ONI.draft) return; ONI.draft.melhorado = !ONI.draft.melhorado; oniApplyTable(ONI.draft); mestreView(); }
+function oniToggleCar(n) { if (!ONI.draft) return; const i = ONI.draft.cardem.indexOf(n); if (i >= 0) ONI.draft.cardem.splice(i, 1); else ONI.draft.cardem.push(n); mestreView(); }
+function oniToggleDesp(n) { if (!ONI.draft) return; const i = ONI.draft.desp.indexOf(n); if (i >= 0) ONI.draft.desp.splice(i, 1); else ONI.draft.desp.push(n); mestreView(); }
+function oniAddAcao() { if (!ONI.draft) return; ONI.draft.acoes.push({ n: '', tipo: 'Ação', custo: '', d: '' }); mestreView(); }
+function oniRmAcao(i) { if (!ONI.draft) return; ONI.draft.acoes.splice(i, 1); mestreView(); }
+function oniSetAcao(i, k, v) { if (ONI.draft && ONI.draft.acoes[i]) ONI.draft.acoes[i][k] = v; }
+function oniAddCarac() { if (!ONI.draft) return; ONI.draft.carac.push({ n: '', d: '' }); mestreView(); }
+function oniRmCarac(i) { if (!ONI.draft) return; ONI.draft.carac.splice(i, 1); mestreView(); }
+function oniSetCarac(i, k, v) { if (ONI.draft && ONI.draft.carac[i]) ONI.draft.carac[i][k] = v; }
+function oniSave() {
+  const d = ONI.draft;
+  if (!d || !String(d.n || '').trim()) { toast('Dê um nome ao Oni.'); return; }
+  d.n = d.n.trim(); d.nd = +d.nd || 1;
+  if (!d.id) d.id = 'oni' + Date.now().toString(36);
+  const list = getBest();
+  if (ONI.edit != null && list[ONI.edit]) list[ONI.edit] = d;
+  else list.push(d);
+  bestSave(list);
+  toast(d.n + ' salvo no bestiário da mesa.');
+  ONI.open = false; ONI.draft = null; ONI.edit = null;
+  mestreView();
+}
+function oniRm(i) { const list = getBest(); list.splice(i, 1); bestSave(list); mestreView(); }
+function oniForm() {
+  const d = ONI.draft; if (!d) return '';
+  const T = ONI_TIPOS[d.tipo];
+  const comuns = ((FMX.carDemon || {}).comuns || []);
+  const lend = ((FMX.carDemon || {}).lendarias || []);
+  const mxCar = oniMaxCar(d.nd);
+  const sede = (FMX.sede || []).find(s => s.n === d.sede);
+  const desp = (FMX.despertares || {}).lista || [];
+  const mov = oniMov(d.atr.DES);
+  const num = (k, lbl, ph) => `<label style="flex:1">${lbl}<input type="number" value="${esc(d[k])}" oninput="FM.oniSet('${k}',this.value)" placeholder="${ph || ''}"></label>`;
+  const txt = (k, lbl, ph) => `<label style="flex:1">${lbl}<input value="${esc(d[k])}" oninput="FM.oniSet('${k}',this.value)" placeholder="${ph || ''}"></label>`;
+  return `<div class="card" style="border:2px solid var(--hero-acc)"><h3>${ONI.edit != null ? 'Editar Oni' : 'Novo Oni'}</h3>
+  <p class="m">Os números base vêm das tabelas do capítulo Criação de Criaturas (Passos 3 e 4 da 0.1c) e são preenchidos ao escolher o tipo e o ND — ajuste qualquer um livremente, o site não trava. Os Passos 1 e 2 seguem o Grimório das Maldições 0.6v, referenciado pela expansão mas não transcrito nela: preencha os atributos e os demais campos à vontade.</p>
+  <label>Nome<input value="${esc(d.n)}" oninput="FM.oniSet('n',this.value)" placeholder="Ex.: Oni do Pântano"></label>
+  <label>Descrição / apresentação<textarea oninput="FM.oniSet('intro',this.value)" placeholder="Como o Oni aparece, o que os caçadores sabem dele...">${esc(d.intro)}</textarea></label>
+  <div class="row"><label style="flex:1">Tipo / patamar<select onchange="FM.oniSetTipo(this.value)">${Object.keys(ONI_TIPOS).map(k => `<option value="${k}"${k === d.tipo ? ' selected' : ''}>${ONI_TIPOS[k].n} (ND ${ONI_TIPOS[k].ndMin}–${ONI_TIPOS[k].ndMax})</option>`).join('')}</select></label>
+  <label style="flex:1">ND<input type="number" min="${T.ndMin}" max="${T.ndMax}" value="${d.nd}" onchange="FM.oniSetND(this.value)"></label>
+  <label style="flex:2">Posto<input value="${esc(d.posto)}" oninput="FM.oniSet('posto',this.value)" placeholder="Ex.: Lua Inferior 6"></label></div>
+  <p class="m">Posto sugerido pelo ND (Passo 3): ${esc(postoND(d.nd))} — edite à vontade.</p>
+  ${d.tipo === 'comum' ? `<label class="at"><input type="checkbox" ${d.melhorado ? 'checked' : ''} onclick="FM.oniToggleMelhorado()"> <span style="flex:1"><b>Comum melhorado (“Incomum”)</b><br><span class="m">Versão mais forte de um Comum (nota da tabela): regeneração vira o triplo do ND, ganha RD igual à metade do ND e a vida dobra.</span></span></label>` : ''}
+  ${d.tipo === 'desafio' ? `<p class="m">Desafios (nota da tabela): no máximo 3 Ações e 2 Ações Rápidas; no máximo 2 Artes ou Formas por rodada; não recebem nenhum tipo de Resistência Amaldiçoada; Guarda Firme com vida temporária de 2 × ND.</p>` : ''}
+  <h3>Números base (tabela)</h3>
+  <div class="row">${txt('acerto', 'Acerto', '+13')}${num('dano', 'Dano')}${num('defesa', 'Defesa')}</div>
+  <div class="row">${txt('resF', 'Res. forte', '+11')}${txt('resM', 'Res. média', '+7')}${txt('resFr', 'Res. fraca', '+4')}</div>
+  <div class="row">${num('pv', 'PV')}${num('cd', 'CD (efeitos)')}${num('gf', 'Golpe Final (CD)', '36')}</div>
+  <div class="row">${num('regen', 'Regeneração (PV/turno)')}${num('pe', 'PE', d.tipo === 'desafio' ? '4 por ND' : '—')}${txt('rd', 'RD', 'RD 6 a Dano Físico')}</div>
+  <p class="m">Regeneração (notas das tabelas): Lacaio igual ao ND, Comum o dobro do ND, Desafio o triplo do ND. PE: a 0.1c só define PE para Desafios (4 por ND). RD: Desafios recebem redução de dano físico igual à metade do ND.</p>
+  <h3>Atributos e movimento</h3>
+  <div class="row">${ONI_ATR.slice(0, 3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.oniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
+  <div class="row">${ONI_ATR.slice(3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.oniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
+  <p class="m">Movimento: <b>${mov} m</b> (base 9 m + 1,5 m por ponto de modificador de Destreza — Passo 4). O livro usa DEX (Destreza) e CAR (Presença) no bestiário.</p>
+  <div class="row">${txt('tamanho', 'Tamanho', 'Médio')}${num('ini', 'Iniciativa')}${num('ate', 'Atenção')}</div>
+  <label>Testes de resistência (TRs)<input value="${esc(d.trs)}" oninput="FM.oniSet('trs',this.value)" placeholder="Ex.: Astúcia +13; Fortitude +13; Reflexos +22; Vontade +15"></label>
+  <label>Perícias<input value="${esc(d.per)}" oninput="FM.oniSet('per',this.value)" placeholder="Ex.: Persuasão +23; Enganação +23"></label>
+  <h3>Sede de Sangue</h3>
+  <label>Sede<select onchange="FM.oniSetR('sede',this.value)"><option value="">—</option>${(FMX.sede || []).map(s => `<option value="${esc(s.n)}"${s.n === d.sede ? ' selected' : ''}>${esc(s.n)}${s.opcional ? ' (opcional)' : ''}</option>`).join('')}</select></label>
+  ${sede ? `<p class="m">${tx(sede.d)}</p>` : ''}
+  <p class="m">A Sede é escolhida apenas narrativamente e não garante nenhum benefício direto (Passo 4); as Características Demoníacas lendárias dependem dela.</p>
+  <h3>Características Demoníacas</h3>
+  <p class="m">Uma no ND 1 e mais uma nos NDs 4, 8 e 12 (agora: <b>${Math.min(mxCar, d.cardem.length)} de ${mxCar}</b>).${d.cardem.length > mxCar ? ' <span class="chip over">Mais do que o ND permite — combine com o Narrador.</span>' : ''}</p>
+  ${comuns.map(x => `<label class="at"><input type="checkbox" ${d.cardem.includes(x.n) ? 'checked' : ''} onclick="FM.oniToggleCar('${esc(x.n)}')"> <span style="flex:1"><b>${esc(x.n)}</b><br><span class="m">${tx(x.d)}</span></span></label>`).join('')}
+  <p class="m">Lendárias:</p>
+  ${lend.map(x => `<label class="at"><input type="checkbox" ${d.cardem.includes(x.n) ? 'checked' : ''} onclick="FM.oniToggleCar('${esc(x.n)}')"> <span style="flex:1"><b>${esc(x.n)}</b> <span class="fm-tag">lendária</span><br><span class="m">${tx(x.d)}</span></span></label>`).join('')}
+  <p class="m">A Característica Demoníaca “Carne Assimiladora” só aparece na ficha de Enmu no Bestiário, não na lista do capítulo — para usá-la, adicione-a em Características abaixo.</p>
+  <h3>Kekkijutsu</h3>
+  <label>Nome<input value="${esc(d.kek.n)}" oninput="FM.oniSet('kek.n',this.value)" placeholder="Ex.: Manipulação de Sono"></label>
+  <label>Descrição<textarea oninput="FM.oniSet('kek.d',this.value)" placeholder="O que o Kekkijutsu faz...">${esc(d.kek.d)}</textarea></label>
+  <p class="m">A 0.1c não traz um catálogo de Kekkijutsu — preencha livremente (mesmo espírito do Homebrew).</p>
+  <h3>Despertares</h3>
+  ${desp.map(x => `<label class="at"><input type="checkbox" ${d.desp.includes(x.n) ? 'checked' : ''} onclick="FM.oniToggleDesp('${esc(x.n)}')"> <span style="flex:1"><b>${esc(x.n)}</b>${x.pr ? `<br><span class="m">Pré-requisito: ${esc(x.pr)}</span>` : ''}</span></label>`).join('')}
+  <h3>Ações</h3>
+  ${d.acoes.map((a, i) => `<div class="card" style="margin:8px 0"><div class="row"><label style="flex:2">Nome<input value="${esc(a.n)}" oninput="FM.oniSetAcao(${i},'n',this.value)" placeholder="Ex.: Ataque Desarmado"></label><label style="flex:1">Tipo<select onchange="FM.oniSetAcao(${i},'tipo',this.value)">${['Ação', 'Ação Rápida', 'Reação', 'Livre'].map(t => `<option${t === a.tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label style="flex:1">Custo<input value="${esc(a.custo)}" oninput="FM.oniSetAcao(${i},'custo',this.value)" placeholder="Ex.: 2 PE"></label></div><label>Descrição<textarea oninput="FM.oniSetAcao(${i},'d',this.value)">${esc(a.d)}</textarea></label><div class="bar"><button class="btn ghost sm" onclick="FM.oniRmAcao(${i})">Remover ação</button></div></div>`).join('')}
+  <div class="bar"><button class="btn ghost" onclick="FM.oniAddAcao()">＋ Adicionar ação</button></div>
+  <h3>Características</h3>
+  ${d.carac.map((a, i) => `<div class="card" style="margin:8px 0"><label>Nome<input value="${esc(a.n)}" oninput="FM.oniSetCarac(${i},'n',this.value)" placeholder="Ex.: Mundo dos Sonhos"></label><label>Descrição<textarea oninput="FM.oniSetCarac(${i},'d',this.value)">${esc(a.d)}</textarea></label><div class="bar"><button class="btn ghost sm" onclick="FM.oniRmCarac(${i})">Remover característica</button></div></div>`).join('')}
+  <div class="bar"><button class="btn ghost" onclick="FM.oniAddCarac()">＋ Adicionar característica</button></div>
+  <label>Notas do mestre<textarea oninput="FM.oniSet('notas',this.value)" placeholder="Táticas, fraquezas, ganchos...">${esc(d.notas)}</textarea></label>
+  <div class="bar"><button class="btn" onclick="FM.oniSave()">${ONI.edit != null ? 'Salvar alterações' : 'Salvar Oni no bestiário'}</button><button class="btn ghost" onclick="FM.oniClose()">Cancelar</button></div>
+  </div>`;
+}
+function oniCreatorHtml() {
+  let h = `<div class="card"><h2>Criador de Onis <span class="fm-tag">ferramenta do mestre</span></h2><p class="m">Estruture os Onis antagonistas da sua campanha seguindo o capítulo Criação de Criaturas da expansão (Passos 3 e 4 + tabelas acima). Ao salvar, o Oni entra no Bestiário da mesa, logo abaixo — e fica salvo no bestiário da campanha, não em uma ficha.</p>`;
+  if (!ONI.open) h += `<div class="bar"><button class="btn" onclick="FM.oniOpen()">＋ Criar Oni</button></div>`;
+  else h += oniForm();
+  return h + `</div>`;
+}
+function oniCard(o, i) {
+  const T = ONI_TIPOS[o.tipo] || ONI_TIPOS.comum;
+  const sede = (FMX.sede || []).find(s => s.n === o.sede);
+  const atr = ONI_ATR.map(a => a + ' ' + (+((o.atr || {})[a]) || 10)).join('; ');
+  const mov = oniMov((o.atr || {}).DES);
+  return `<details><summary><b>${esc(o.n)}</b> <span class="fm-tag">${esc(T.n)} · ND ${o.nd}</span> <span class="fm-tag">bestiário da mesa</span>${o.posto ? ` <span class="m">${esc(o.posto)}</span>` : ''}</summary>
+  <p><b>${esc(T.n)} (ND ${o.nd}${o.posto ? ' — ' + esc(o.posto) : ''})</b> · Pontos de Vida: ${esc(o.pv)} · Defesa: ${esc(o.defesa)} · PE: ${esc(o.pe) || '—'} · Tamanho: ${esc(o.tamanho) || '—'} · Movimento: ${mov} m · Atributos: ${esc(atr)}${o.ini !== '' && o.ini != null ? ' · Iniciativa: ' + esc(o.ini) : ''}${o.ate !== '' && o.ate != null ? ' · Atenção: ' + esc(o.ate) : ''} · Golpe Final: ${esc(o.gf) || '—'}</p>
+  ${o.intro ? `<p>${tx(o.intro)}</p>` : ''}
+  <p class="m">Acerto ${esc(o.acerto)} · Dano ${esc(o.dano)} · Resistências: forte ${esc(o.resF)} · média ${esc(o.resM)} · fraca ${esc(o.resFr)} · CD: ${esc(o.cd)}${o.rd ? ' · ' + esc(o.rd) : ''} · Regeneração: ${esc(o.regen)} PV por turno</p>
+  ${o.trs ? `<p class="m">TRs: ${esc(o.trs)}</p>` : ''}${o.per ? `<p class="m">Perícias: ${esc(o.per)}</p>` : ''}
+  ${sede ? xdt('Sede de Sangue: ' + sede.n, 'sede', sede.d) : ''}
+  ${(o.cardem || []).length ? `<h3>Características Demoníacas</h3>` + o.cardem.map(n => xdt(n, 'característica demoníaca', oniCarDesc(n))).join('') : ''}
+  ${o.kek && o.kek.n ? xdt('Kekkijutsu: ' + o.kek.n, 'kekkijutsu', o.kek.d || 'Sem descrição.') : ''}
+  ${(o.desp || []).length ? `<p><b>Despertares:</b> ${esc(o.desp.join(', '))}</p>` : ''}
+  ${(o.acoes || []).length ? `<h3>Ações</h3>` + o.acoes.map(a => xdt(a.n + (a.custo ? ' [' + a.custo + ']' : ''), a.tipo || 'ação', a.d)).join('') : ''}
+  ${(o.carac || []).length ? `<h3>Características</h3>` + o.carac.map(a => xdt(a.n, 'característica', a.d)).join('') : ''}
+  ${o.notas ? `<p class="m"><b>Notas do mestre:</b> ${tx(o.notas)}</p>` : ''}
+  <div class="bar"><button class="btn ghost sm" onclick="FM.oniOpen(${i})">Editar</button><button class="btn ghost sm" onclick="FM.oniRm(${i})">Remover</button></div></details>`;
+}
+function oniBestiarioHtml() {
+  const list = getBest();
+  let h = `<div class="card"><h2>Bestiário da mesa <span class="fm-tag">${list.length} ${list.length === 1 ? 'Oni criado' : 'Onis criados'}</span></h2><p class="m">Onis criados com o Criador de Onis, salvos no bestiário da campanha (neste navegador) — use “Exportar bestiário” para baixar uma cópia. O bestiário do livro (Enmu) está no cartão abaixo.</p>`;
+  if (!list.length) h += `<p class="m">Nenhum Oni criado ainda. Use o botão “Criar Oni” acima.</p>`;
+  h += list.map((o, i) => oniCard(o, i)).join('');
+  return h + `</div>`;
+}
+// Bestiário do livro (Enmu) — referência da 0.1c; aparece na aba da
+// expansão e na visão de Mestre (o Enmu é o exemplo do livro).
+function bestiarioLivroHtml() {
+  const bs = FMX.bestiario || {};
+  return `<div class="card"><h2>Bestiário</h2><p class="m">${tx(bs.intro || '')}</p><p class="m">${tx(bs.onisAdaptadosIntro || '')}</p>` + ((bs.criaturas || []).map(cr => `<details open><summary><b>${esc(cr.n)}</b> <span class="fm-tag">bestiário</span></summary><p class="m">${tx(cr.intro || '')}</p><p>${tx(cr.bloco || '')}</p><h3>Ações</h3>${(cr.acoes || []).map(a => xdt(a.n, 'ação', a.d)).join('')}<h3>Características</h3>${(cr.caracteristicas || []).map(a => xdt(a.n, 'característica', a.d)).join('')}<h3>Características Demoníacas</h3>${(cr.caracteristicasDemonicas || []).map(a => xdt(a.n, 'característica demoníaca', a.d)).join('')}</details>`).join('')) + `</div>`;
 }
 // ================= Wizard =================
 function opt(list, v, f) { return list.map(x => `<option value="${esc(x)}"${String(x) === String(v) ? ' selected' : ''}>${esc(f ? f(x) : x)}</option>`).join(''); }
@@ -8810,10 +9079,24 @@ function tabExp() {
   const cc = FMX.criacaoCriaturas || {};
   const tabCri = t => { const L = (t || {}).linhas || []; if (!L.length) return ''; return `<div style="overflow-x:auto"><table><thead><tr><th>ND</th><th>Acerto</th><th>Dano</th><th>Defesa</th><th>Res. forte</th><th>Res. média</th><th>Res. fraca</th><th>PV</th><th>CD</th></tr></thead><tbody>${L.map(r => `<tr><td>${r.nd}</td><td>${esc(r.acerto)}</td><td>${r.dano}</td><td>${r.defesa}</td><td>${esc(r.resForte)}</td><td>${esc(r.resMedia)}</td><td>${esc(r.resFraca)}</td><td>${r.pv}</td><td>${r.cd}</td></tr>`).join('')}</tbody></table></div><p class="m">${tx(t.nota || '')}</p>`; };
   h += `<div class="card"><h2>Criação de criaturas</h2><p class="m">${tx(cc.intro || '')}</p>${xdt('Passo 3', 'criação', cc.passo3 || '')}${xdt('Passo 4', 'criação', cc.passo4 || '')}<h3>Lacaios (ND 1–7)</h3><p class="m">${tx(((cc.tabelas || {}).lacaios || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).lacaios)}<h3>Comum (ND 1–15)</h3><p class="m">${tx(((cc.tabelas || {}).comum || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).comum)}<h3>Desafio (ND 5–23)</h3><p class="m">${tx(((cc.tabelas || {}).desafio || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).desafio)}</div>`;
-  const bs = FMX.bestiario || {};
-  h += `<div class="card"><h2>Bestiário</h2><p class="m">${tx(bs.intro || '')}</p><p class="m">${tx(bs.onisAdaptadosIntro || '')}</p>` + ((bs.criaturas || []).map(cr => `<details open><summary><b>${esc(cr.n)}</b> <span class="fm-tag">bestiário</span></summary><p class="m">${tx(cr.intro || '')}</p><p>${tx(cr.bloco || '')}</p><h3>Ações</h3>${(cr.acoes || []).map(a => xdt(a.n, 'ação', a.d)).join('')}<h3>Características</h3>${(cr.caracteristicas || []).map(a => xdt(a.n, 'característica', a.d)).join('')}<h3>Características Demoníacas</h3>${(cr.caracteristicasDemonicas || []).map(a => xdt(a.n, 'característica demoníaca', a.d)).join('')}</details>`).join('')) + `</div>`;
+  h += `<div class="card"><h2>Criador de Onis <span class="fm-tag">ferramenta do mestre</span></h2><p class="m">O Criador de Onis e o bestiário da mesa agora ficam no cartão “Mestre” da tela inicial de Feiticeiros &amp; Maldições — a ferramenta é da campanha, não desta ficha.</p><div class="bar"><a class="btn" href="#feiticeirosemaldicoes/mestre">Abrir o Criador de Onis</a></div></div>`;
+  h += bestiarioLivroHtml();
   h += `<div class="card"><h2>Avisos da versão 0.1c</h2><p class="m">Limitações declaradas no próprio livro da expansão:</p>${(FMX.avisos || []).map(a => `<p>• ${esc(a)}</p>`).join('')}</div>`;
   return h;
+}
+// ================= Visão de Mestre (Criador de Onis, expansão) =================
+// O Criador de Onis é ferramenta do mestre, não recurso de ficha: fica no
+// cartão "Mestre" do hub de F&M (o João não o encontrou dentro da 7ª aba).
+// A visão é sempre da expansão — por isso o tema Taisho fica ligado aqui
+// (syncExpTheme(true) + wrapper .fm-exp), sem depender de uma ficha.
+function mestreView() {
+  migrateOnis();
+  syncExpTheme(true);
+  document.getElementById('app').innerHTML = `<div class="fm-exp">${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Mestre']])}${expHero()}
+  <div class="card"><h2>Mestre — Caçadores &amp; Demônios</h2><p class="m">Ferramenta do mestre da expansão Caçadores &amp; Demônios (0.1c): crie os Onis antagonistas da campanha seguindo o capítulo Criação de Criaturas e gerencie o bestiário da mesa. O bestiário da campanha fica salvo neste navegador — use “Exportar bestiário” para baixar uma cópia.</p>
+  <div class="bar"><button class="btn" onclick="FM.bestExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="FM.bestImportFile(this)"></label></div></div>
+  ${oniCreatorHtml()}${oniBestiarioHtml()}${bestiarioLivroHtml()}</div>`;
+  document.title = 'Mestre — Feiticeiros & Maldições — Mesa de RPG';
 }
 // ================= Hub (lista de fichas) =================
 function fmview() {
@@ -8821,11 +9104,12 @@ function fmview() {
   const h = location.hash.slice(1).split('/');
   const app = document.getElementById('app');
   if (!h[1]) {
-    app.innerHTML = `${crumbs([['Feiticeiros & Maldições']])}<div class="hero"><div class="hero-tx"><span class="hero-kicker">Mesa de RPG</span><h1>Feiticeiros & Maldições</h1><p class="hero-sub">Jujutsu Kaisen — feiticeiros, maldições e energia amaldiçoada.</p></div></div><div class="choices"><a class="choice main" href="#feiticeirosemaldicoes/ficha"><b>Ficha</b><span>Crie seu feiticeiro passo a passo.</span></a><div class="choice off"><b>Campanha</b><span>Em breve.</span></div></div>`;
+    app.innerHTML = `${crumbs([['Feiticeiros & Maldições']])}<div class="hero"><div class="hero-tx"><span class="hero-kicker">Mesa de RPG</span><h1>Feiticeiros & Maldições</h1><p class="hero-sub">Jujutsu Kaisen — feiticeiros, maldições e energia amaldiçoada.</p></div></div><div class="choices"><a class="choice main" href="#feiticeirosemaldicoes/ficha"><b>Ficha</b><span>Crie seu feiticeiro passo a passo.</span></a><a class="choice main mestre" href="#feiticeirosemaldicoes/mestre"><b>Mestre</b><span>Crie Onis e gerencie o bestiário da mesa. <span class="fm-tag">Caçadores &amp; Demônios</span></span></a><div class="choice off"><b>Campanha</b><span>Em breve.</span></div></div>`;
     document.title = 'Feiticeiros & Maldições — Mesa de RPG';
     return;
   }
   if (h[1] === 'ficha' && !h[2]) { fmlist(); return; }
+  if (h[1] === 'mestre') { mestreView(); return; }
   cur = chars.find(c => c.id === h[2] && c.sys === 'fm');
   if (!cur) { location.hash = '#feiticeirosemaldicoes/ficha'; return; }
   sheet();
@@ -8852,6 +9136,10 @@ return {
   addSm, rmSm, dupSm, smIn, smOut, smHp, smTest, smDmg, addSmIt, rmSmIt,
   addApx, rmApx, addTax, rmTax,
   hbOpen, hbClose, hbSet, hbSetCat, hbSave, hbRm, hbRmInv, hbModal, hbCard,
+  oniOpen, oniClose, oniSet, oniSetR, oniSetTipo, oniSetND, oniToggleMelhorado, oniToggleCar, oniToggleDesp,
+  oniAddAcao, oniRmAcao, oniSetAcao, oniAddCarac, oniRmCarac, oniSetCarac, oniSave, oniRm,
+  oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniCarDesc, ONI_TIPOS,
+  getONI: () => ONI, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
   calc, bon, fxs, NA, hasA, aef, eqx, smx, cursm, fc, dados, owned, chk, mkc, prt,
   costOf, quotaUsed, trainedSave, saveOpts,
