@@ -336,6 +336,7 @@ input,select{min-height:44px}
 :root[data-sys="fm"] .fm-bar{height:12px;background:var(--rs);border:1px solid var(--ln);border-radius:999px;overflow:hidden;margin-bottom:6px}
 :root[data-sys="fm"] .fm-bar i{display:block;height:100%}
 :root[data-sys="fm"] .fm-tag{display:inline-block;font-size:12px;background:var(--rs);color:var(--fm);border:1px solid var(--ln);border-radius:999px;padding:1px 8px;margin-left:4px}
+:root[data-sys="fm"] .fm-tag.hb{border-style:dashed;font-weight:700}
 :root[data-sys="fm"] .choice.on{border-color:var(--fm);background:var(--rs);box-shadow:0 0 0 2px var(--fm) inset}
 :root[data-sys="fm"] .btn.on{background:var(--fm);color:#fff;border-color:var(--fm)}
 :root[data-sys="fm"] .chip.over{background:#fbe9e7;color:#7f0000;border-color:#ef9a9a}
@@ -7707,7 +7708,7 @@ const NAI = {}; for (const k in NAF) NAI[NAF[k]] = k;
 const QT = [2, 2, 3, 3, 4];
 const SAVES = { 'Astúcia': 'INT', 'Fortitude': 'CON', 'Integridade': 'CON', 'Reflexos': 'DES', 'Vontade': 'SAB' };
 const GRADE_QUOTA = [{ 1: 2 }, { 1: 3, 2: 1 }, { 1: 3, 2: 2, 3: 1 }, { 1: 3, 2: 3, 3: 2, 4: 1 }, { 1: Infinity, 2: 4, 3: 3, 4: 2 }];
-const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {} };
+const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {}, hb: [] };
 let S = JSON.parse(JSON.stringify(D)), FWZ = false;
 // ================= Expansão Caçadores & Demônios 0.1c =================
 // Origens da expansão no formato de FMC.ORI: Caçador de Oni é um '21' com
@@ -7891,6 +7892,7 @@ function normFm(c) {
   if (!c.desp || typeof c.desp !== 'object') c.desp = {};
   if (!c.kek || typeof c.kek !== 'object') c.kek = { n: '', d: '' };
   if (!c.treinos || typeof c.treinos !== 'object') c.treinos = {};
+  if (!Array.isArray(c.hb)) c.hb = [];
   if (typeof c.dvUsados !== 'number' || c.dvUsados < 0) c.dvUsados = 0;
   if (typeof c.lv !== 'number' || c.lv < 1) c.lv = 1;
   if (c.lv > 20) c.lv = 20;
@@ -8191,6 +8193,94 @@ function addApx() { S.apx.push(''); save(); render(); }
 function rmApx(i) { S.apx.splice(i, 1); save(); render(); }
 function addTax() { S.tax.push(''); save(); render(); }
 function rmTax(i) { S.tax.splice(i, 1); save(); render(); }
+// ================= Homebrew =================
+// Conteúdo criado pela mesa (habilidades e itens fora do livro), pedido pelo
+// João em 2026-12-09: a mesa usa muitas habilidades e itens homebrew. O pop-up
+// segue o padrão de OP (overlay fixo, fecha ao clicar fora ou no ×).
+// O conteúdo é livre e só informativo: não alimenta fxs()/calc() nem o sistema
+// de pré-requisitos — mesmo espírito da "Nova Habilidade" livre de OP.
+// Habilidades ficam em S.hb (kind: habilidade/talento/aptidão); itens entram
+// em S.inv com hb:true (mesmo formato do catálogo, então rolagens de ataque,
+// cota de grau e carga continuam funcionando). Tudo vai junto no export/import.
+let HB = { open: false, mode: 'hab', edit: null, editInv: null, draft: null };
+function hbNewDraft(mode) {
+  return mode === 'item'
+    ? { n: '', cat: 'arma', g: 'Custo 1', es: 1, da: '', cr: '20', ak: 'FOR', bonus: '', d: '' }
+    : { kind: 'habilidade', n: '', d: '', custo: '', pr: '' };
+}
+function hbOpen(mode, edit, editInv) {
+  HB.mode = mode === 'item' ? 'item' : 'hab';
+  HB.edit = edit == null ? null : edit;
+  HB.editInv = editInv == null ? null : editInv;
+  if (HB.mode === 'item' && HB.editInv != null && S.inv[HB.editInv]) {
+    const x = S.inv[HB.editInv];
+    HB.draft = { n: x.n || '', cat: x.cat || 'arma', g: x.g || 'Custo 1', es: x.es || 1, da: x.da || '', cr: x.cr || '20', ak: x.ak || 'FOR', bonus: x.cat === 'uniforme' ? (x.bd || '') : x.cat === 'escudo' ? (x.rd || '') : '', d: x.d || '' };
+  } else if (HB.mode === 'hab' && HB.edit != null && S.hb[HB.edit]) {
+    HB.draft = Object.assign({}, S.hb[HB.edit]);
+  } else {
+    HB.draft = hbNewDraft(HB.mode);
+  }
+  HB.open = true;
+  render();
+}
+function hbClose() { HB.open = false; HB.draft = null; HB.edit = null; HB.editInv = null; render(); }
+function hbSet(k, v) { if (HB.draft) HB.draft[k] = v; }
+function hbSetCat(v) { if (HB.draft) { HB.draft.cat = v; render(); } }
+function hbSave() {
+  const d = HB.draft;
+  if (!d || !String(d.n || '').trim()) { toast('Dê um nome ao conteúdo homebrew.'); return; }
+  if (HB.mode === 'item') {
+    const x = { q: 1, e: false, cat: d.cat, es: Math.max(0, +d.es || 1), n: d.n.trim(), g: d.g, d: (d.d || '').trim(), da: '', cr: '', ak: 'FOR', ba: 0, bn: 0, tr: true, bd: 0, rd: 0, pn: '', hb: true };
+    if (d.cat === 'arma') { x.da = (d.da || '').trim(); x.cr = (d.cr || '').trim() || '20'; x.ak = d.ak || 'FOR'; }
+    if (d.cat === 'uniforme') x.bd = +d.bonus || 0;
+    if (d.cat === 'escudo') x.rd = +d.bonus || 0;
+    if (HB.editInv != null && S.inv[HB.editInv]) { const old = S.inv[HB.editInv]; S.inv[HB.editInv] = Object.assign({}, old, x, { q: old.q, e: old.e }); }
+    else S.inv.push(x);
+    toast(x.n + ' adicionado ao inventário (Homebrew).');
+  } else {
+    const a = { id: (HB.edit != null && S.hb[HB.edit]) ? S.hb[HB.edit].id : 'hb' + Date.now().toString(36), kind: d.kind || 'habilidade', n: d.n.trim(), d: (d.d || '').trim(), custo: (d.custo || '').trim(), pr: (d.pr || '').trim() };
+    if (HB.edit != null && S.hb[HB.edit]) S.hb[HB.edit] = a;
+    else S.hb.push(a);
+    toast(a.n + ' adicionado (Homebrew).');
+  }
+  HB.open = false; HB.draft = null; HB.edit = null; HB.editInv = null;
+  save(); render();
+}
+function hbRm(i) { S.hb.splice(i, 1); save(); render(); }
+function hbRmInv(i) { S.inv.splice(i, 1); save(); render(); }
+function hbCard(x, i) {
+  const tag = x.kind === 'talento' ? 'talento homebrew' : x.kind === 'aptidão' ? 'aptidão homebrew' : 'habilidade homebrew';
+  return `<details><summary>${esc(x.n)} <span class="fm-tag hb">Homebrew</span></summary><p>${esc(x.d) || 'Sem descrição.'}</p>${x.custo ? `<p class="m">Custo: ${esc(x.custo)}</p>` : ''}${x.pr ? `<p class="m">Pré-requisito: ${esc(x.pr)}</p>` : ''}<div class="bar"><button class="btn ghost sm" onclick="FM.hbOpen('hab',${i})">Editar</button><button class="btn ghost sm" onclick="FM.hbRm(${i})">Remover</button></div></details>`;
+}
+function hbModal() {
+  if (!HB.open || !HB.draft) return '';
+  const d = HB.draft, isItem = HB.mode === 'item';
+  const editing = HB.edit != null || HB.editInv != null;
+  const title = editing ? 'Editar homebrew' : isItem ? 'Novo item homebrew' : 'Nova habilidade homebrew';
+  let fields = '';
+  if (isItem) {
+    fields = `<label>Nome<input value="${esc(d.n)}" oninput="FM.hbSet('n',this.value)" placeholder="Ex.: Katana Carmesim"></label>
+    <div class="row"><label style="flex:1">Categoria<select onchange="FM.hbSetCat(this.value)">${['arma', 'escudo', 'item', 'uniforme', 'kit', 'outro'].map(c => `<option value="${c}"${c === d.cat ? ' selected' : ''}>${{ arma: 'Arma', escudo: 'Escudo', item: 'Item especial', uniforme: 'Uniforme', kit: 'Kit', outro: 'Outro' }[c]}</option>`).join('')}</select></label>
+    <label style="flex:1">Custo<select onchange="FM.hbSet('g',this.value)">${['—', 'Inicial', 'Custo 1', 'Custo 2', 'Custo 3', 'Custo 4'].map(g => `<option${g === d.g ? ' selected' : ''}>${g}</option>`).join('')}</select></label>
+    <label style="flex:1">Espaços<input type="number" min="0" value="${esc(d.es)}" oninput="FM.hbSet('es',this.value)"></label></div>
+    ${d.cat === 'arma' ? `<div class="row"><label style="flex:1">Dano (dados)<input value="${esc(d.da)}" oninput="FM.hbSet('da',this.value)" placeholder="Ex.: 1d8"></label><label style="flex:1">Crítico<input value="${esc(d.cr)}" oninput="FM.hbSet('cr',this.value)"></label><label style="flex:1">Atributo de ataque<select onchange="FM.hbSet('ak',this.value)">${['FOR', 'DES'].map(a => `<option${a === d.ak ? ' selected' : ''}>${FMC.AN[a]}</option>`).join('')}</select></label></div>` : ''}
+    ${d.cat === 'escudo' || d.cat === 'uniforme' ? `<label>Bônus (Defesa se uniforme · redução de dano se escudo)<input type="number" value="${esc(d.bonus)}" oninput="FM.hbSet('bonus',this.value)"></label>` : ''}
+    <label>Descrição / efeito<textarea oninput="FM.hbSet('d',this.value)">${esc(d.d)}</textarea></label>`;
+  } else {
+    fields = `<label>Nome<input value="${esc(d.n)}" oninput="FM.hbSet('n',this.value)" placeholder="Ex.: Corte Sombrio"></label>
+    <div class="row"><label style="flex:1">Tipo<select onchange="FM.hbSet('kind',this.value)">${['habilidade', 'talento', 'aptidão'].map(k => `<option value="${k}"${k === d.kind ? ' selected' : ''}>${k === 'habilidade' ? 'Habilidade de especialização' : k === 'talento' ? 'Talento' : 'Aptidão amaldiçoada'}</option>`).join('')}</select></label>
+    <label style="flex:1">Custo em PE (opcional)<input value="${esc(d.custo)}" oninput="FM.hbSet('custo',this.value)" placeholder="Ex.: 2 PE"></label></div>
+    <label>Pré-requisito (opcional)<input value="${esc(d.pr)}" oninput="FM.hbSet('pr',this.value)" placeholder="Ex.: Nível 5"></label>
+    <label>Descrição / efeito<textarea oninput="FM.hbSet('d',this.value)">${esc(d.d)}</textarea></label>`;
+  }
+  return `<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;overflow:auto;padding:16px" onclick="if(event.target===this)FM.hbClose()">
+<div class="card" style="max-width:640px;margin:0 auto">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">${title}</h2><button onclick="FM.hbClose()">×</button></div>
+<p class="m">Conteúdo criado pela sua mesa, fora do livro — aparece com a marca <span class="fm-tag hb">Homebrew</span>. Nada aqui é regra oficial: habilidades homebrew não entram nos cálculos automáticos.</p>
+${fields}
+<div class="bar"><button class="btn" onclick="FM.hbSave()">Salvar homebrew</button><button class="btn ghost" onclick="FM.hbClose()">Cancelar</button></div>
+</div></div>`;
+}
 // ================= Wizard =================
 function opt(list, v, f) { return list.map(x => `<option value="${esc(x)}"${String(x) === String(v) ? ' selected' : ''}>${esc(f ? f(x) : x)}</option>`).join(''); }
 function wstepIdent() {
@@ -8282,13 +8372,14 @@ function wstepEq() {
   const quotaHtml = quota ? `<p class="m">Cota de equipamentos do grau (${esc(FMC.GR[+S.grau])}, livro p. 129): ${Object.entries(quota).map(([n, q]) => (q === Infinity ? 'ilimitado' : used[n] + '/' + q) + ' de custo ' + n).join(' · ')}</p>` : '<p class="m">Escolha o grau para ver a cota de equipamentos (livro p. 129).</p>';
   const uni = S.inv.find(x => x.cat === 'uniforme');
   const kit = S.inv.find(x => x.cat === 'kit');
-  const invList = (S.inv || []).map((x, i) => `<div class="at"><div class="n"><b>${esc(x.n)}</b><div class="m">${esc(x.g || '')}${x.d ? ' — ' + esc(x.d) : ''}</div></div><button class="btn ghost sm" onclick="FM.rmInv(${i})">Remover</button></div>`).join('') || '<p class="m">Nenhum item ainda.</p>';
+  const invList = (S.inv || []).map((x, i) => `<div class="at"><div class="n"><b>${esc(x.n)}</b>${x.hb ? ' <span class="fm-tag hb">Homebrew</span>' : ''}<div class="m">${esc(x.g || '')}${x.d ? ' — ' + esc(x.d) : ''}</div></div><button class="btn ghost sm" onclick="FM.rmInv(${i})">Remover</button></div>`).join('') || '<p class="m">Nenhum item ainda.</p>';
   return `<div class="card"><h3>4. Equipamentos</h3><p class="m">Um personagem inicia com dois equipamentos de custo 1 (arma, escudo ou item especial), um uniforme comum e um kit de ferramentas (livro p. 129). Quem já inicia com um grau recebe a cota maior da tabela abaixo.</p>
   <div class="row"><label style="flex:1">Grau<select onchange="FM.setF('grau',this.value)"><option value="">—</option>${FMC.GR.map((g, i) => `<option value="${i}"${String(i) === String(S.grau) ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label><button class="btn ghost" onclick="FM.suggestGrade()">Sugerir pelo nível</button></div>
   <p class="m">Referência do livro: nível 1–4 Quarto grau · 5–7 Terceiro · 8–13 Segundo · 14–18 Primeiro (a referência vai até o 18º nível).</p>${quotaHtml}
   <div class="row"><label style="flex:1">Adicionar do catálogo<select id="fmcat-sel">${catOpts()}</select></label><button class="btn" onclick="FM.addCat()">Adicionar</button></div>
   <div class="row"><label style="flex:1">Uniforme<select onchange="FM.pickUniform(this.value)"><option value="">—</option><option value="C0"${uni && uni.n === 'Uniforme comum' ? ' selected' : ''}>Uniforme comum</option>${FMG.U.map((u, i) => `<option value="U${i}"${uni && uni.n === 'Uniforme: ' + u[0] ? ' selected' : ''}>${esc(u[0])} (custo ${u[3]})</option>`).join('')}</select></label>
   <label style="flex:1">Kit de ferramentas<select onchange="FM.pickKit(this.value)"><option value="">—</option>${FMG.KIT.map((k, i) => `<option value="K${i}"${kit && kit.n === k.n ? ' selected' : ''}>${esc(k.n)}</option>`).join('')}</select></label></div>
+  <div class="bar"><button class="btn ghost" onclick="FM.hbOpen('item')">＋ Item homebrew</button></div>
   <h3>Na ficha agora</h3>${invList}</div>`;
 }
 function feiCard(f, i) {
@@ -8340,7 +8431,7 @@ function wstepFim() {
   <div class="card"><h3>Aptidões amaldiçoadas</h3><p class="m">${S.esp === 'restringido' ? 'Restringidos não recebem aptidões amaldiçoadas.' : 'Você recebe uma aptidão amaldiçoada a cada nível, escolhida na lista do nível, na aba Habilidades.'} Os níveis de aptidão sobem em um nos níveis pares, mais um nos níveis 10 e 20.</p>
   <p>Níveis de aptidão usados: <b class="${aptUsed > aptPts ? 'chip over' : ''}">${aptUsed}</b> de ${aptPts}</p>${na}
   <h3>Extras</h3><p class="m">Aptidões e talentos vindos da origem, de habilidades ou do Narrador.</p>${extras}${blkNote}
-  <div class="bar"><button class="btn ghost" onclick="FM.addApx()">Adicionar aptidão extra</button><button class="btn ghost" onclick="FM.addTax()">Adicionar talento extra</button></div></div>
+  <div class="bar"><button class="btn ghost" onclick="FM.addApx()">Adicionar aptidão extra</button><button class="btn ghost" onclick="FM.addTax()">Adicionar talento extra</button><button class="btn" onclick="FM.hbOpen('hab')">＋ Homebrew</button></div></div>
   <div class="card"><h3>Revisão</h3>
   <p><b>Nome:</b> ${esc(S.nome) || 'Sem nome'} · <b>Jogador:</b> ${esc(S.jogador) || '—'} · <b>Campanha:</b> ${esc(S.campanha) || '—'}</p>
   <p><b>Origem:</b> ${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''} · <b>Especialização:</b> ${esc(c.e.n)} · <b>Nível:</b> ${c.lv} · <b>Grau:</b> ${esc(gradeName())}</p>
@@ -8379,7 +8470,7 @@ function render() {
   syncExpTheme(S.exp);
   if (S.done && !FWZ) return renderSheet();
   const inner = `${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Criar ficha']])}` + wview();
-  document.getElementById('app').innerHTML = S.exp ? `<div class="fm-exp">${inner}</div>` : inner;
+  document.getElementById('app').innerHTML = S.exp ? `<div class="fm-exp">${inner}${hbModal()}</div>` : inner + hbModal();
 }
 // ================= Ficha =================
 function barHtml(label, x, y, color) {
@@ -8465,7 +8556,7 @@ function tabHab() {
     const p = d.pool.find(y => y.n === x) || {};
     return [x, 'escolhida no nível ' + n, (p.pr ? prt(p.pr) + '\n' : '') + (p.d || '')];
   }));
-  h += `</div><div class="card"><h2>Suas habilidades</h2>` + (mine.map(x => dt(x[0], x[1], x[2])).join('') || '<p class="m">Nenhuma ainda.</p>') + `</div>`;
+  h += `</div><div class="card"><h2>Suas habilidades</h2>` + ((mine.map(x => dt(x[0], x[1], x[2])).join('') + S.hb.map((x, i) => x.kind === 'habilidade' ? hbCard(x, i) : '').join('')) || '<p class="m">Nenhuma ainda.</p>') + `</div>`;
   const pts = Math.floor(c.lv / 2) + (c.lv >= 10) + (c.lv >= 20), us = Object.values(S.na).reduce((a, b) => a + b, 0), rs = S.esp === 'restringido';
   const mA = Object.keys(S.ap).filter(n => n <= c.lv && S.ap[n]).sort((a, b) => a - b).map(n => S.ap[n]).concat(S.apx.filter(Boolean)).map(n => FMC.APT.find(y => y.n === n)).filter(Boolean);
   const mT = Object.keys(S.hl).filter(n => n <= c.lv && S.hl[n].h === 'Talento' && S.hl[n].t).map(n => S.hl[n].t).concat(S.tax.filter(Boolean)).map(n => FMC.TAL.find(y => y.n === n)).filter(Boolean);
@@ -8474,9 +8565,9 @@ function tabHab() {
     + `<h3>Extras</h3><p class="m">Aptidões e talentos vindos da origem, de habilidades ou do Narrador.</p>`
     + S.apx.map((x, i) => `<div class="row"><select onchange="FM.setF('apx.${i}',this.value)" aria-label="Aptidão extra"><option value="">escolha a aptidão</option>${grpOpts(FMC.APT, x)}</select><button class="btn ghost sm" onclick="FM.rmApx(${i})">Remover</button></div>`).join('')
     + S.tax.map((x, i) => `<div class="row"><select onchange="FM.setF('tax.${i}',this.value)" aria-label="Talento extra"><option value="">escolha o talento</option>${grpOpts(TALX(), x)}</select><button class="btn ghost sm" onclick="FM.rmTax(${i})">Remover</button></div>${fxUI('x' + i, x)}`).join('')
-    + `<div class="bar"><button class="btn ghost" onclick="FM.addApx()">Adicionar aptidão extra</button><button class="btn ghost" onclick="FM.addTax()">Adicionar talento extra</button></div><h3>Suas aptidões</h3>`
-    + (mA.map(a => dt(a.n, a.g, (a.pr ? prt(a.pr) + '\n' : '') + a.d)).join('') || '<p class="m">Nenhuma ainda.</p>')
-    + `<h3>Seus talentos</h3>` + (mT.map(a => dt(a.n, a.g, (a.pr ? prt(a.pr) + '\n' : '') + talText(a))).join('') || '<p class="m">Nenhum ainda.</p>') + `</div>`;
+    + `<div class="bar"><button class="btn ghost" onclick="FM.addApx()">Adicionar aptidão extra</button><button class="btn ghost" onclick="FM.addTax()">Adicionar talento extra</button><button class="btn" onclick="FM.hbOpen('hab')">＋ Homebrew</button></div><h3>Suas aptidões</h3>`
+    + ((mA.map(a => dt(a.n, a.g, (a.pr ? prt(a.pr) + '\n' : '') + a.d)).join('') + S.hb.map((x, i) => x.kind === 'aptidão' ? hbCard(x, i) : '').join('')) || '<p class="m">Nenhuma ainda.</p>')
+    + `<h3>Seus talentos</h3>` + ((mT.map(a => dt(a.n, a.g, (a.pr ? prt(a.pr) + '\n' : '') + talText(a))).join('') + S.hb.map((x, i) => x.kind === 'talento' ? hbCard(x, i) : '').join('')) || '<p class="m">Nenhum ainda.</p>') + `</div>`;
   h += `<div class="card"><h2>Biblioteca de habilidades, talentos e aptidões</h2><div class="row"><select onchange="FM.setF('ls',this.value)" aria-label="Especialização" style="max-width:220px">${opt(Object.keys(FMC.DB), S.ls || S.esp, x => FMC.ESP[x].n)}<option value="_tal"${S.ls === '_tal' ? ' selected' : ''}>Talentos</option><option value="_apt"${S.ls === '_apt' ? ' selected' : ''}>Aptidões amaldiçoadas</option></select><input type="text" value="${esc(S.q || '')}" oninput="FM.setQ('q',this.value,'fmlib')" placeholder="Buscar por nome ou texto" aria-label="Buscar habilidade" style="flex:1;min-width:160px"></div><div id="fmlib">${libHtml()}</div></div>`;
   return h;
 }
@@ -8562,13 +8653,15 @@ function tabInv() {
   const c = calc(), q = c.eq;
   const inv = (S.inv || []).map((x, i) => {
     const w = x.cat === 'arma';
-    return `<div class="at"><div class="n"><b>${esc(x.n)}</b> <span class="fm-tag">${esc(x.g || x.cat)}</span><div class="m">${esc(x.d || '')}${x.da ? ` · Dano ${esc(x.da)} · crítico ${esc(x.cr)}` : ''}${x.cat === 'uniforme' && x.bd ? ` · Defesa +${x.bd}` : ''}${x.cat === 'escudo' && x.rd ? ` · RD ${x.rd}` : ''}${x.pn ? ` · penalidade ${esc(x.pn)}` : ''} · ${x.es} espaço(s) cada</div></div>
+    return `<div class="at"><div class="n"><b>${esc(x.n)}</b>${x.hb ? ' <span class="fm-tag hb">Homebrew</span>' : ''} <span class="fm-tag">${esc(x.g || x.cat)}</span><div class="m">${esc(x.d || '')}${x.da ? ` · Dano ${esc(x.da)} · crítico ${esc(x.cr)}` : ''}${x.cat === 'uniforme' && x.bd ? ` · Defesa +${x.bd}` : ''}${x.cat === 'escudo' && x.rd ? ` · RD ${x.rd}` : ''}${x.pn ? ` · penalidade ${esc(x.pn)}` : ''} · ${x.es} espaço(s) cada</div></div>
     <div class="row"><label><input type="checkbox" ${x.e ? ' checked' : ''} onchange="FM.toggleEquip(${i})"> Equipado</label>
     ${w ? `<button class="btn ghost sm" onclick="FM.rollAtk(${i})">⚔️ Atacar (${sg(c.m[x.ak || 'FOR'] + (x.tr ? c.bt : 0) + (+x.ba || 0))})</button><button class="btn ghost sm" onclick="FM.rollDmg(${i})">Rolar dano</button>` : ''}
+    ${x.hb ? `<button class="btn ghost sm" onclick="FM.hbOpen('item',null,${i})">Editar</button>` : ''}
     <button class="btn ghost sm" onclick="FM.adjInv(${i},'q',-1)">−</button><span>×${x.q || 1}</span><button class="btn ghost sm" onclick="FM.adjInv(${i},'q',1)">+</button><button class="btn ghost sm" onclick="FM.rmInv(${i})">Remover</button></div></div>`;
   }).join('') || '<p class="m">Inventário vazio.</p>';
   return `<div class="card"><h2>Inventário</h2><p class="m">Equipamento inicial: dois itens de custo 1 (arma, escudo ou item especial), um uniforme comum e um kit de ferramentas. O limite de carga é 8 espaços mais o dobro do modificador de Força, e o uniforme equipado soma na Defesa.</p>
   <p>Espaços usados: <b class="${q.over ? 'chip over' : ''}">${q.used}</b> de ${q.cap}${q.imp ? '. Acima do dobro do limite: impossível carregar.' : q.over ? '. Sobrecarregado: Defesa −5 e deslocamento −4,5 m.' : ''}</p>
+  <div class="bar"><button class="btn ghost" onclick="FM.hbOpen('item')">＋ Item homebrew</button></div>
   ${inv}
   <h3>Catálogo</h3><div class="row"><label style="flex:1">Buscar<input value="${esc(S.fmq)}" oninput="FM.setQ('fmq',this.value,'fmcat')" placeholder="Nome do item"></label></div>
   <div class="bar">${[['arma', 'Armas'], ['uni', 'Uniformes'], ['esc', 'Escudos'], ['item', 'Itens especiais'], ['kit', 'Kits']].map(([k, n]) => `<button class="btn ${(S.fmtab || 'arma') === k ? 'on' : 'ghost'} sm" onclick="FM.setF('fmtab','${k}')">${n}</button>`).join('')}</div>
@@ -8606,7 +8699,7 @@ function renderSheet() {
   <p class="m">${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''}${esc(S.campanha) ? ' · ' + esc(S.campanha) : ''} · PV ${curV('pv')}/${c.pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${curV('pe')}/${S.esp === 'restringido' ? c.est : c.pe}</p>
   <div class="bar" style="margin-top:8px"><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="del">Excluir</button></div></div>
   <nav class="noprint">${tabs.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="FM.goTab(${i})">${n}</button>`).join('')}</nav>${body}`;
-  document.getElementById('app').innerHTML = S.exp ? `<div class="fm-exp">${inner}</div>` : inner;
+  document.getElementById('app').innerHTML = S.exp ? `<div class="fm-exp">${inner}${hbModal()}</div>` : inner + hbModal();
 }
 // ================= Expansão Caçadores & Demônios (aba da ficha) =================
 function expHero() {
@@ -8758,6 +8851,7 @@ return {
   addFei, rmFei, dupFei, useFei, rollFei, sugFei, addMec, rmMec, addCt, rmCt, adjCt,
   addSm, rmSm, dupSm, smIn, smOut, smHp, smTest, smDmg, addSmIt, rmSmIt,
   addApx, rmApx, addTax, rmTax,
+  hbOpen, hbClose, hbSet, hbSetCat, hbSave, hbRm, hbRmInv, hbModal, hbCard,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
   calc, bon, fxs, NA, hasA, aef, eqx, smx, cursm, fc, dados, owned, chk, mkc, prt,
   costOf, quotaUsed, trainedSave, saveOpts,
