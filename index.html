@@ -8202,7 +8202,7 @@ function wstepIdent() {
   <label>Ligações<textarea onchange="FM.setF('asp.li',this.value)">${esc(S.asp.li)}</textarea></label>
   <label>Complicações<textarea onchange="FM.setF('asp.co',this.value)">${esc(S.asp.co)}</textarea></label>
   <label>Domínio inato<textarea onchange="FM.setF('asp.dm',this.value)" placeholder="O domínio inato do personagem (se houver)">${esc(S.asp.dm)}</textarea></label>
-  <div class="fm-exp-toggle"><label class="at"><input type="checkbox" ${S.exp ? 'checked' : ''} onchange="FM.setF('exp',this.checked)"> <span style="flex:1"><b>Expansão: Caçadores &amp; Demônios</b> <span class="fm-tag">Demon Slayer · era Taisho</span><br><span class="m">Ativa as origens Caçador de Oni e Oni, os Dons Únicos, as Respirações com suas formas, os Despertares, as Nichirins e as regras da expansão (0.1c). A estética da ficha muda para o Japão da era Taisho. Opt-in por ficha: desligada, a ficha continua exatamente como antes.</span></span></label></div></div>`;
+  <div class="fm-exp-toggle"><label class="at"><input type="checkbox" ${S.exp ? 'checked' : ''} onchange="FM.setF('exp',this.checked)"> <span style="flex:1"><b>Expansão: Caçadores &amp; Demônios</b> <span class="fm-tag">Demon Slayer · era Taisho</span><br><span class="m">Ativa as origens Caçador de Oni e Oni, os Dons Únicos, as Respirações com suas formas, os Despertares, as Nichirins e as regras da expansão (0.1c). Com a expansão ativa, só as origens e especializações da expansão aparecem nas escolhas da criação. A estética da ficha muda para o Japão da era Taisho. Opt-in por ficha: desligada, a ficha continua exatamente como antes.</span></span></label></div></div>`;
 }
 function wstepAtrOri() {
   const c = calc(), o = c.o;
@@ -8219,8 +8219,9 @@ function wstepAtrOri() {
       return `<div class="row"><span>${FMC.AN[a]}</span><span><button class="btn ghost sm" onclick="FM.setF('base.${a}',${v - 1})" ${v <= 8 ? 'disabled' : ''}>−</button> <b>${v}</b> (custo ${FMC.C[v]}) <button class="btn ghost sm" onclick="FM.setF('base.${a}',${v + 1})" ${v >= 15 || FMC.C[v + 1] - FMC.C[v] > r ? 'disabled' : ''}>+</button></span></div>`;
     }).join('');
   }
-  const oriKeys = S.exp ? Object.keys(FMC.ORI).concat(Object.keys(FMXORI)) : Object.keys(FMC.ORI);
-  let ori = `<h3>Origem</h3><label>Origem<select onchange="FM.setOri(this.value)">${opt(oriKeys, S.ori, k => ORIx(k).n)}</select></label><p class="m">${esc(o.x)}</p>`;
+  const oriKeys = S.exp ? Object.keys(FMXORI) : Object.keys(FMC.ORI);
+  const baseOri = S.exp && !FMXORI[S.ori] ? (ORIx(S.ori) || null) : null;
+  let ori = `<h3>Origem</h3>${baseOri ? `<p class="chip over">Sua origem atual é <b>${esc(baseOri.n)}</b> (livro base) e não faz parte da expansão. Escolha uma origem da expansão abaixo — a origem só muda quando você escolher.</p>` : ''}<label>Origem<select onchange="FM.setOri(this.value)">${baseOri ? `<option value="${esc(S.ori)}" selected disabled>${esc(baseOri.n)} — livro base (fora da expansão)</option>` : ''}${opt(oriKeys, S.ori, k => ORIx(k).n)}</select></label><p class="m">${esc(o.x)}</p>`;
   if (o.t === 'cla') ori += `<label class="row"><span>Clã</span><select onchange="FM.setF('cla',this.value)">${opt(Object.keys(FMC.CLAS), S.cla, k => FMC.CLAS[k].n)}</select></label>`;
   if (o.t === '21' || o.t === 'cla') {
     const l = o.t === 'cla' ? (FMC.CLAS[S.cla] || { o: FMC.A }).o : FMC.A;
@@ -8255,7 +8256,9 @@ function wstepAtrOri() {
 }
 function wstepEsp() {
   const c = calc();
-  const cards = Object.keys(FMC.ESP).map(k => {
+  const espKeys = S.exp ? Object.keys(FMXESP) : Object.keys(FMC.ESP);
+  const baseEsp = S.exp && !FMXESP[S.esp] ? FMC.ESP[S.esp] : null;
+  const cards = espKeys.map(k => {
     const e = FMC.ESP[k];
     const dis = k === 'restringido' && S.ori !== 'restringido';
     return `<button class="choice ${S.esp === k ? 'on' : ''}" style="text-align:left" ${dis ? 'disabled' : ''} onclick="FM.setEsp('${k}')"><b>${esc(e.n)}</b><span>PV ${e.pv} + CON · DV 1d${e.dv} · PE ${e.pe}${e.pm ? ' + atributo da CD' : ''} por nível · ${esc(e.rs)}</span><span>${esc(e.ar)} · Perícias: ${esc(e.fx)}</span></button>`;
@@ -8267,7 +8270,7 @@ function wstepEsp() {
   const tab = d.tab.map(t => `<p style="margin:2px 0"><b>${t.lv}º:</b> ${esc(t.g)}</p>`).join('');
   const mx = S.exp ? FMXESP[S.esp] : null;
   const mxHtml = mx ? `<details><summary><b>Mudanças da expansão Caçadores &amp; Demônios</b> <span class="fm-tag">expansão 0.1c</span></summary><p>${esc(mx.d)}</p>${mx.removidas && mx.removidas.length ? `<p><b>Habilidades removidas nesta expansão:</b> ${esc(mx.removidas.join(', '))}.</p>` : ''}${(mx.novas || []).map(n => dt(n.n, 'habilidade nova da expansão', n.d)).join('')}</details>` : '';
-  return `<div class="card"><h3>3. Especialização</h3><p class="m">A especialização Restringido só está disponível para quem tem a origem Restringido.</p><div class="choices">${cards}</div></div>
+  return `<div class="card"><h3>3. Especialização</h3>${S.exp ? `<p class="m">Com a expansão ativa, só as especializações que ela modifica aparecem: Lutador, Especialista em Combate e Suporte.</p>${baseEsp ? `<p class="chip over">Sua especialização atual é <b>${esc(baseEsp.n)}</b> (livro base) e não faz parte da expansão. Escolha uma especialização da expansão abaixo — a especialização só muda quando você escolher.</p>` : ''}` : `<p class="m">A especialização Restringido só está disponível para quem tem a origem Restringido.</p>`}<div class="choices">${cards}</div></div>
   <div class="card"><h3>${esc(e.n)}</h3><p class="m">${esc(d.car)}</p>${chave}${saves}
   <div class="fm-at"><div class="fm-box"><b>Vida inicial</b><div class="fm-big">${e.pv} + CON</div></div><div class="fm-box"><b>Dado de vida</b><div class="fm-big">1d${e.dv}</div></div><div class="fm-box"><b>Energia</b><div class="fm-big">${S.esp === 'restringido' ? 'Estamina 4' : e.pe + (e.pm ? ' + CD' : '')}</div></div><div class="fm-box"><b>Bônus de treino</b><div class="fm-big">${sg(c.bt)}</div></div></div>
   <h3>Habilidades base</h3>${base}${mxHtml}
@@ -8671,7 +8674,7 @@ function tabExp() {
     }
     h += `</div>`;
   } else {
-    h += `<div class="card"><h2>Origem da expansão</h2><p class="m">A expansão está ativa, mas a origem é do livro base. As origens Caçador de Oni e Oni são escolhidas no passo 2 da criação (botão “Passo a passo” acima).</p></div>`;
+    h += `<div class="card"><h2>Origem da expansão</h2><p class="m">A expansão está ativa, mas a origem é do livro base. As origens Caçador de Oni e Oni são escolhidas no passo 2 da criação (botão “Passo a passo” acima).${S.esp && !FMXESP[S.esp] && FMC.ESP[S.esp] ? ` A especialização atual, ${esc(FMC.ESP[S.esp].n)}, também é do livro base — as especializações da expansão (Lutador, Especialista em Combate e Suporte) são escolhidas no passo 3.` : ''}</p></div>`;
   }
   const est = FMXEST();
   const eiP = est.findIndex(e => e.n === S.resp), eiS = est.findIndex(e => e.n === S.resp2);
