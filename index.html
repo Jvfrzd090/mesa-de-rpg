@@ -9623,8 +9623,8 @@ const NAI = {}; for (const k in NAF) NAI[NAF[k]] = k;
 const QT = [2, 2, 3, 3, 4];
 const SAVES = { 'Astúcia': 'INT', 'Fortitude': 'CON', 'Integridade': 'CON', 'Reflexos': 'DES', 'Vontade': 'SAB' };
 const GRADE_QUOTA = [{ 1: 2 }, { 1: 3, 2: 1 }, { 1: 3, 2: 2, 3: 1 }, { 1: 3, 2: 3, 3: 2, 4: 1 }, { 1: Infinity, 2: 4, 3: 3, 4: 2 }];
-const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {}, hb: [], onis: [], formaAtiva: '', tmpPE: 0, tmpPV: 0 };
-let S = JSON.parse(JSON.stringify(D)), FWZ = false;
+const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, pvMax: '', peMax: '', q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '' }, treinos: {}, hb: [], onis: [], formaAtiva: '', tmpPE: 0, tmpPV: 0 };
+let S = JSON.parse(JSON.stringify(D)), FWZ = false, FEDIT = false;
 // ================= Expansão Caçadores & Demônios 0.1c =================
 // Origens da expansão no formato de FMC.ORI: Caçador de Oni é um '21' com
 // +2 restrito a atributo físico e +1 restrito a mental (l2/l1); Oni é um
@@ -9865,7 +9865,10 @@ function saveOpts() {
   if (e.rs.includes(' ou ')) return e.rs.split(' ou ');
   return [e.rs];
 }
-const cap = () => { const c = calc(); return { pv: c.pv, pe: S.esp === 'restringido' ? c.est : c.pe }; };
+// PV/PE máximos: calculados, com override manual opcional (S.pvMax/S.peMax,
+// '' = usar o calculado) — regra de João (2026-12-11): todo valor da ficha
+// pronta deve poder ser alterado a qualquer momento.
+const cap = () => { const c = calc(); const ov = (v, d) => (v === '' || v == null || isNaN(+v)) ? d : Math.max(0, +v); return { pv: ov(S.pvMax, c.pv), pe: ov(S.peMax, S.esp === 'restringido' ? c.est : c.pe) }; };
 const curV = k => { const M = cap()[k]; return Math.max(0, Math.min(M, S[k] == null ? M : S[k])); };
 const fc = f => f.c === '' || f.c == null ? (FMC.CST[f.nv] ?? 0) : +f.c;
 function dados(s) {
@@ -9957,6 +9960,8 @@ function normFm(c) {
   if (!Array.isArray(c.hb)) c.hb = [];
   if (!Array.isArray(c.onis)) c.onis = [];
   if (typeof c.dvUsados !== 'number' || c.dvUsados < 0) c.dvUsados = 0;
+  if (c.pvMax == null || (typeof c.pvMax !== 'number' && typeof c.pvMax !== 'string')) c.pvMax = '';
+  if (c.peMax == null || (typeof c.peMax !== 'number' && typeof c.peMax !== 'string')) c.peMax = '';
   if (typeof c.lv !== 'number' || c.lv < 1) c.lv = 1;
   if (c.lv > treinoBonus(c).lvMax) c.lv = treinoBonus(c).lvMax; // Hashira concluído: máx. 25
   if (typeof c.step !== 'number') c.step = 0;
@@ -9966,7 +9971,7 @@ function normFm(c) {
   return c;
 }
 function blankFm() { const b = JSON.parse(JSON.stringify(D)); b.id = 'c' + Date.now().toString(36); b.sys = 'fm'; return b; }
-function loadFm(c) { S = normFm(c); for (const k of Object.keys(D)) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(D[k])); S.sys = 'fm'; if (!S.id) S.id = 'c' + Date.now().toString(36); }
+function loadFm(c) { FEDIT = false; S = normFm(c); for (const k of Object.keys(D)) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(D[k])); S.sys = 'fm'; if (!S.id) S.id = 'c' + Date.now().toString(36); }
 function openFm(c, criar) { loadFm(c); FWZ = !!criar; if (criar) S.step = 0; render(); }
 function labFm(c) { if (!c) return ''; const e = FMC.ESP[c.esp]; return (e ? e.n : 'Especialização indefinida') + ' · Nível ' + (c.lv || 1) + (c.grau !== '' && c.grau != null && FMC.GR[+c.grau] ? ' · ' + FMC.GR[+c.grau] : '') + (c.exp ? ' · Caçadores & Demônios' : ''); }
 // ================= Rolagens e ações de jogo =================
@@ -10034,10 +10039,10 @@ function fixDV(n) {
 function spendDV() {
   const c = calc(), e = c.e;
   if (S.dvUsados >= c.lv) { toast('Sem dados de vida restantes (descanso longo os restaura).'); return; }
-  if (curV('pv') >= c.pv) { toast('Vida já está cheia.'); return; }
+  if (curV('pv') >= cap().pv) { toast('Vida já está cheia.'); return; }
   const r = d1(e.dv), cura = Math.max(0, r + c.m.CON);
   S.dvUsados++;
-  S.pv = Math.min(c.pv, curV('pv') + cura);
+  S.pv = Math.min(cap().pv, curV('pv') + cura);
   logRoll('Dado de vida (1d' + e.dv + ' + CON)', 'd' + e.dv + ' (' + r + ') ' + sg(c.m.CON) + ' = ' + cura + ' PV curados');
   save(); render();
 }
@@ -10069,7 +10074,7 @@ function healER(n) {
   const rolls = [];
   for (let i = 0; i < n * f; i++) { const r = 1 + Math.floor(Math.random() * fcd); rolls.push(r); t += r; }
   spendPE(2 * n);
-  S.pv = Math.min(c.pv, curV('pv') + t);
+  S.pv = Math.min(cap().pv, curV('pv') + t);
   logRoll('Cura por energia reversa (' + n + ' PER)', 'Gastou ' + (2 * n) + ' PE e curou ' + t + ' PV (' + n * f + 'd' + fcd + ' [' + rolls.join(', ') + '] + ' + Math.max(c.m.PRE, c.m.SAB) * (am ? 2 : 1) + ')');
   save(); render();
 }
@@ -10830,7 +10835,7 @@ function tabPrincipal() {
   <div class="row" style="margin-top:8px"><span><b>Dados de Vida:</b> ${dvLeft} de ${c.lv} (1d${e.dv})</span><button class="btn ghost sm" onclick="FM.spendDV()" ${dvLeft < 1 ? 'disabled' : ''}>Gastar 1 DV (cura 1d${e.dv} + CON)</button><button class="btn ghost sm" onclick="FM.restShort()">🌙 Descanso curto</button><button class="btn ghost sm" onclick="FM.restLong()">😴 Descanso longo</button></div>
   <p class="m">Descanso curto: recupera metade do PE máximo e permite gastar dados de vida (cada um soma o modificador de Constituição). Descanso longo: recupera toda a vida, toda a energia e todos os dados de vida.</p>
   ${atHtml}
-  <div class="fm-at"><div class="fm-box"><b>Defesa</b><div class="fm-big">${def}</div></div><div class="fm-box"><b>Atenção</b><div class="fm-big">${10 + c.per('Percepção') + c.fx.f.aten}</div></div><div class="fm-box"><b>Iniciativa</b><div class="fm-big">${sg(c.m.DES + c.fx.f.ini)}</div></div><div class="fm-box"><b>Integridade da alma</b><div class="fm-big">${c.pv}</div></div><div class="fm-box"><b>Deslocamento</b><div class="fm-big">${((S.ori === 'restringido' ? 12 : 9) + c.fx.f.mov + c.eq.mov + c.treino.mov)} m</div></div><div class="fm-box"><b>Carga</b><div class="fm-big">${c.eq.used}/${c.eq.cap}</div></div><div class="fm-box"><b>Bônus de treino</b><div class="fm-big">${sg(c.bt)}</div></div><div class="fm-box"><b>CD da técnica</b><div class="fm-big">${10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt}</div></div></div>
+  <div class="fm-at"><div class="fm-box"><b>Defesa</b><div class="fm-big">${def}</div></div><div class="fm-box"><b>Atenção</b><div class="fm-big">${10 + c.per('Percepção') + c.fx.f.aten}</div></div><div class="fm-box"><b>Iniciativa</b><div class="fm-big">${sg(c.m.DES + c.fx.f.ini)}</div></div><div class="fm-box"><b>Integridade da alma</b><div class="fm-big">${M.pv}</div></div><div class="fm-box"><b>Deslocamento</b><div class="fm-big">${((S.ori === 'restringido' ? 12 : 9) + c.fx.f.mov + c.eq.mov + c.treino.mov)} m</div></div><div class="fm-box"><b>Carga</b><div class="fm-big">${c.eq.used}/${c.eq.cap}</div></div><div class="fm-box"><b>Bônus de treino</b><div class="fm-big">${sg(c.bt)}</div></div><div class="fm-box"><b>CD da técnica</b><div class="fm-big">${10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt}</div></div></div>
   <p class="m">Resistência treinada: ${esc(e.rs)} · Técnica: ${esc(S.tec.n) || '—'}${c.ap.rd ? ' · Redução de dano físico: ' + c.ap.rd : ''}${c.treino.rdFis ? ' · RD ' + c.treino.rdFis + ' contra dano físico e congelante <span class="fm-tag">Treinamento</span>' : ''}${c.eq.over ? ' · <span class="chip over">Sobrecarregado: Defesa −5 e deslocamento −4,5 m</span>' : ''}${c.eq.imp ? ' · <span class="chip over">Acima do dobro do limite: impossível carregar</span>' : ''}</p>
   ${c.fx.ls.length ? `<p class="m">Efeitos de talentos: ${esc(c.fx.ls.join('; '))}.</p>` : ''}${c.fx.pend ? '<p class="chip over">Faltam escolhas nos seus talentos.</p>' : ''}${c.ap.ls.length ? `<p class="m">Efeitos de aptidões: ${esc(c.ap.ls.join('; '))}.</p>` : ''}
   <div class="bar"><button class="btn" onclick="FM.lvlUp()" ${S.lv >= c.lvMax ? 'disabled' : ''}>⬆ Subir de nível</button><button class="btn ghost" onclick="FM.lvlDown()" ${S.lv <= 1 ? 'disabled' : ''}>Voltar um nível</button></div>
@@ -10903,8 +10908,9 @@ function tabHab() {
   for (let n = 2; n <= c.lv; n++) {
     const g = (d.tab[n - 1] || {}).g || '', hl = S.hl[n] || {};
     h += `<div class="card" style="margin:8px 0"><b>Nível ${n}</b><p class="m">${esc(g)}</p>`;
-    if (/Habilidade de/.test(g)) h += `<label class="row"><span>Habilidade</span><select onchange="FM.setF('hl.${n}.h',this.value)"><option value="">escolha</option>${d.pool.filter(a => a.lv <= n && (!rm || !rm.has(a.n) || a.n === hl.h)).map(a => `<option value="${esc(a.n)}"${a.n === hl.h ? ' selected' : ''}>${mkc(chk(a.pr))}${esc(a.n)}${rm && rm.has(a.n) ? ' (removida na expansão)' : ''}</option>`).join('')}<option${hl.h === 'Talento' ? ' selected' : ''}>Talento</option></select></label>`
+    if (/Habilidade de/.test(g)) h += `<label class="row"><span>Habilidade</span><select onchange="FM.setF('hl.${n}.h',this.value)"><option value="">escolha</option>${d.pool.filter(a => a.lv <= n && (!rm || !rm.has(a.n) || a.n === hl.h)).map(a => `<option value="${esc(a.n)}"${a.n === hl.h ? ' selected' : ''}>${mkc(chk(a.pr))}${esc(a.n)}${rm && rm.has(a.n) ? ' (removida na expansão)' : ''}</option>`).join('')}${hl.h && hl.h !== 'Talento' && !d.pool.some(a => a.n === hl.h) ? `<option value="${esc(hl.h)}" selected>${esc(hl.h)} (de outra especialização)</option>` : ''}<option${hl.h === 'Talento' ? ' selected' : ''}>Talento</option></select></label>`
       + (rm && hl.h && rm.has(hl.h) ? `<p class="chip over">${esc(hl.h)} foi removida na expansão Caçadores &amp; Demônios. Ela continua na ficha, mas não faz parte do pacote da expansão — troque por outra habilidade ou combine com o Narrador.</p>` : '')
+      + (hl.h && hl.h !== 'Talento' && !d.pool.some(a => a.n === hl.h) ? `<p class="chip over">${esc(hl.h)} não é habilidade de ${esc(e.n)}. Ela continua na ficha (edição não apaga escolhas) — troque por outra habilidade ou combine com o Narrador.</p>` : '')
       + (hl.h === 'Talento' ? `<label class="row"><span>Talento</span><select onchange="FM.setF('hl.${n}.t',this.value)"><option value="">escolha</option>${grpOpts(TALX(), hl.t)}</select></label>${hl.t ? fxUI('t' + n, hl.t) : ''}` : '');
     if (!S.exp && S.esp !== 'restringido') h += `<label class="row"><span>Aptidão amaldiçoada</span><select onchange="FM.setF('ap.${n}',this.value)"><option value="">escolha</option>${grpOpts(FMC.APT, S.ap[n])}</select></label>`;
     h += `<div class="row"><span>Vida ganha: <b>${hl.pv || e.dv / 2 + 1}</b> mais Constituição</span><span><button class="btn ghost sm" onclick="FM.rollDV(${n})">Rolar 1d${e.dv}</button> <button class="btn ghost sm" onclick="FM.fixDV(${n})">Fixo ${e.dv / 2 + 1}</button></span></div>`;
@@ -10918,7 +10924,7 @@ function tabHab() {
     const x = S.hl[n].h;
     if (x === 'Talento') { const t = FMC.TAL.find(y => y.n === S.hl[n].t); return [S.hl[n].t || 'Talento', 'talento, nível ' + n, t ? (t.pr ? prt(t.pr) + '\n' : '') + talText(t) : 'Escolha o talento na lista do nível ' + n + '.']; }
     const p = d.pool.find(y => y.n === x) || {};
-    return [x, 'escolhida no nível ' + n + (rm && rm.has(x) ? ' · removida na expansão' : ''), (p.pr ? prt(p.pr) + '\n' : '') + (p.d || '')];
+    return [x, 'escolhida no nível ' + n + (rm && rm.has(x) ? ' · removida na expansão' : '') + (p.n ? '' : ' · de outra especialização'), (p.pr ? prt(p.pr) + '\n' : '') + (p.d || 'Habilidade de outra especialização, mantida na ficha pela edição. Consulte o livro ou combine com o Narrador.')];
   }));
   h += `</div><div class="card"><h2>Suas habilidades</h2>` + ((mine.map(x => dt(x[0], x[1], x[2])).join('') + S.hb.map((x, i) => x.kind === 'habilidade' ? hbCard(x, i) : '').join('')) || '<p class="m">Nenhuma ainda.</p>') + `</div>`;
   const pts = Math.floor(c.lv / 2) + (c.lv >= 10) + (c.lv >= 20), us = Object.values(S.na).reduce((a, b) => a + b, 0), rs = S.esp === 'restringido';
@@ -11029,7 +11035,11 @@ function tabInv() {
     <div class="row"><label><input type="checkbox" ${x.e ? ' checked' : ''} onchange="FM.toggleEquip(${i})"> Equipado</label>
     ${w ? `<button class="btn ghost sm" onclick="FM.rollAtk(${i})">⚔️ Atacar (${sg(c.m[x.ak || 'FOR'] + (x.tr ? c.bt : 0) + (+x.ba || 0) + c.treino.atk)})</button><button class="btn ghost sm" onclick="FM.rollDmg(${i})">Rolar dano</button>` : ''}
     ${x.hb ? `<button class="btn ghost sm" onclick="FM.hbOpen('item',null,${i})">Editar</button>` : ''}
-    <button class="btn ghost sm" onclick="FM.adjInv(${i},'q',-1)">−</button><span>×${x.q || 1}</span><button class="btn ghost sm" onclick="FM.adjInv(${i},'q',1)">+</button><button class="btn ghost sm" onclick="FM.rmInv(${i})">Remover</button></div></div>`;
+    <button class="btn ghost sm" onclick="FM.adjInv(${i},'q',-1)">−</button><span>×${x.q || 1}</span><button class="btn ghost sm" onclick="FM.adjInv(${i},'q',1)">+</button><button class="btn ghost sm" onclick="FM.rmInv(${i})">Remover</button></div>
+    <details class="noprint" style="flex-basis:100%"><summary>✏️ Editar item</summary>
+    <div class="row"><label style="flex:2">Nome<input value="${esc(x.n)}" onchange="FM.setF('inv.${i}.n',this.value)"></label><label style="flex:1">Espaços<input type="number" min="0" value="${esc(x.es)}" onchange="FM.setF('inv.${i}.es',this.value,true)"></label>${x.cat === 'uniforme' ? `<label style="flex:1">Bônus de Defesa<input type="number" value="${esc(x.bd ?? 0)}" onchange="FM.setF('inv.${i}.bd',this.value,true)"></label>` : ''}${x.cat === 'escudo' ? `<label style="flex:1">Redução de dano<input type="number" value="${esc(x.rd ?? 0)}" onchange="FM.setF('inv.${i}.rd',this.value,true)"></label>` : ''}</div>
+    ${w ? `<div class="row"><label style="flex:1">Dano<input value="${esc(x.da || '')}" onchange="FM.setF('inv.${i}.da',this.value)"></label><label style="flex:1">Crítico<input value="${esc(x.cr || '')}" onchange="FM.setF('inv.${i}.cr',this.value)"></label><label style="flex:1">Atributo do ataque<select onchange="FM.setF('inv.${i}.ak',this.value)">${opt(FMC.A, x.ak || 'FOR', a => FMC.AN[a])}</select></label><label style="flex:1">Bônus de ataque<input type="number" value="${esc(x.ba ?? 0)}" onchange="FM.setF('inv.${i}.ba',this.value,true)"></label><label><input type="checkbox" ${x.tr ? ' checked' : ''} onchange="FM.setF('inv.${i}.tr',this.checked)"> Treinada</label></div>` : ''}
+    <label>Descrição<textarea onchange="FM.setF('inv.${i}.d',this.value)">${esc(x.d || '')}</textarea></label></details></div>`;
   }).join('') || '<p class="m">Inventário vazio.</p>';
   return `<div class="card"><h2>Inventário</h2><p class="m">Equipamento inicial: dois itens de custo 1 (arma, escudo ou item especial), um uniforme comum e um kit de ferramentas. O limite de carga é 8 espaços mais o dobro do modificador de Força, e o uniforme equipado soma na Defesa.</p>
   <p>Espaços usados: <b class="${q.over ? 'chip over' : ''}">${q.used}</b> de ${q.cap}${q.imp ? '. Acima do dobro do limite: impossível carregar.' : q.over ? '. Sobrecarregado: Defesa −5 e deslocamento −4,5 m.' : ''}</p>
@@ -11059,6 +11069,91 @@ function tabRegras() {
   <p class="m">${esc(FMG.NOTA_ALCANCE)}</p>
   <h3>Não incluído nesta rodada</h3><p class="m">Cap. 6 (Ferramentas Amaldiçoadas e encantamentos), cap. 12 (Condições e Portas da Morte completas — aqui só o básico dos Testes de Morte), cap. 14 (Votos de Restrição), Estilos Marciais e Novo Estilo da Sombra, guia de criação de Expansão de Domínio e conteúdo do Grimório (Narrador). Sem técnicas pré-prontas: a Enciclopédia Amaldiçoada saiu oficialmente da pasta do sistema — técnicas só via o sistema de criação do cap. 9.</p></div>`;
 }
+// ================= Edição da ficha pronta =================
+// Regra de João (2026-12-11): os valores devem poder ser alterados a qualquer
+// momento, sempre — botão de edição na ficha. Os setters daqui NÃO apagam
+// escolhas (diferente dos do wizard, que reiniciam a criação): trocar origem,
+// clã ou especialização mantém habilidades/talentos/aptidões; o que ficar
+// fora do pacote atual continua visível com aviso. Nada é travado: o painel
+// avisa, quem decide é a mesa. FEDIT é transitório (não persiste): a ficha
+// sempre abre como antes.
+function toggleEdit() { FEDIT = !FEDIT; render(); }
+function editBase(a, v) { if (v === '' || v == null || isNaN(+v)) return; S.base[a] = Math.max(1, Math.min(30, Math.round(+v))); save(); render(); }
+function adjBase(a, d) { editBase(a, (S.base[a] ?? 10) + d); }
+function editLv(v) { if (v === '' || v == null || isNaN(+v)) return; S.lv = Math.max(1, Math.min(lvMax(), Math.round(+v))); save(); render(); }
+function editOri(v) { S.ori = v; save(); render(); }
+function editCla(v) { S.cla = v; save(); render(); }
+function editEsp(v) { S.esp = v; save(); render(); }
+function editExp(v) { S.exp = !!v; save(); render(); }
+function editPts(a, d) { S.pts[a] = Math.max(0, Math.min(10, (S.pts[a] || 0) + d)); save(); render(); }
+function editPanelHtml() {
+  const c = calc(), o = c.o, e = c.e, b = bon(), M = cap();
+  const oriKeys = S.exp ? Object.keys(FMXORI) : Object.keys(FMC.ORI);
+  const oriFora = !oriKeys.includes(S.ori);
+  const espKeys = S.exp ? Object.keys(FMXESP) : Object.keys(FMC.ESP);
+  const espFora = !espKeys.includes(S.esp);
+  const orfaos = Object.keys(S.hl).filter(n => S.hl[n].h && S.hl[n].h !== 'Talento' && !(FMC.DB[S.esp] || FMC.DB.lutador).pool.some(a => a.n === S.hl[n].h)).map(n => S.hl[n].h);
+  let h = `<div class="card noprint" style="border:2px solid var(--hero-acc)"><h2>✏️ Editar ficha</h2><p class="m">Altere qualquer valor a qualquer momento. Nada é apagado: trocar origem, clã ou especialização mantém suas habilidades, talentos e aptidões — o que ficar fora do pacote atual aparece com aviso. Os bônus (origem, clã, talentos, treinamentos) continuam aplicados por cima dos valores base.</p>`;
+  // Identidade e nível
+  h += `<h3>Identidade</h3><div class="row"><label style="flex:1">Nome<input value="${esc(S.nome)}" onchange="FM.setF('nome',this.value)"></label><label style="flex:1">Jogador<input value="${esc(S.jogador)}" onchange="FM.setF('jogador',this.value)"></label></div>
+  <div class="row"><label style="flex:1">Campanha<input value="${esc(S.campanha)}" onchange="FM.setF('campanha',this.value)"></label><label style="flex:1">Grau<select onchange="FM.setF('grau',this.value)"><option value="">—</option>${FMC.GR.map((g, i) => `<option value="${i}"${String(i) === String(S.grau) ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label><button class="btn ghost sm" onclick="FM.suggestGrade()">Sugerir pelo nível</button></div>
+  <div class="row"><label style="flex:1">Nível (direto, 1–${c.lvMax})<input type="number" min="1" max="${c.lvMax}" value="${S.lv}" onchange="FM.editLv(this.value)"></label><span><button class="btn ghost sm" onclick="FM.lvlDown()" ${S.lv <= 1 ? 'disabled' : ''}>− nível</button> <button class="btn ghost sm" onclick="FM.lvlUp()" ${S.lv >= c.lvMax ? 'disabled' : ''}>+ nível</button></span></div>
+  <label class="at"><input type="checkbox" ${S.exp ? 'checked' : ''} onchange="FM.editExp(this.checked)"> <span style="flex:1"><b>Expansão: Caçadores &amp; Demônios</b> <span class="m">— ligar/desligar não apaga nada da ficha.</span></span></label>`;
+  // Atributos base
+  h += `<h3>Atributos (valor base)</h3><p class="m">Edite o valor base; origem, clã, talentos, pontos de nível e treinamentos somam por cima. Sem trava de método de criação.</p>` + FM_AT.map(([k, n]) => {
+    const base = S.base[k] ?? 10;
+    return `<div class="row"><span style="flex:1">${n}</span><span><button class="btn ghost sm" onclick="FM.adjBase('${k}',-1)">−</button> <input type="number" min="1" max="30" value="${base}" onchange="FM.editBase('${k}',this.value)" style="width:64px" aria-label="Base de ${n}"> <button class="btn ghost sm" onclick="FM.adjBase('${k}',1)">+</button> <span class="m">+ bônus ${b[k]} =</span> <b>${c.v[k]} (${sg(c.m[k])})</b></span></div>`;
+  }).join('');
+  // Origem e clã
+  h += `<h3>Origem${o.t === 'cla' ? ' e clã' : ''}</h3><label>Origem<select onchange="FM.editOri(this.value)">${oriFora ? `<option value="${esc(S.ori)}" selected>${esc((ORIx(S.ori) || {}).n || S.ori)} — atual (fora das escolhas ${S.exp ? 'da expansão' : 'do livro base'})</option>` : ''}${opt(oriKeys, S.ori, k => ORIx(k).n)}</select></label><p class="m">${esc(o.x || '')}</p>`;
+  if (oriFora) h += `<p class="chip over">Sua origem atual não faz parte ${S.exp ? 'da expansão' : 'do livro base'} — ela continua valendo até você trocar acima.</p>`;
+  if (o.t === 'cla') h += `<label class="row"><span>Clã</span><select onchange="FM.editCla(this.value)">${opt(Object.keys(FMC.CLAS), S.cla, k => FMC.CLAS[k].n)}</select></label>`;
+  if (o.t === '21' || o.t === 'cla') {
+    const l = o.t === 'cla' ? (FMC.CLAS[S.cla] || { o: FMC.A }).o : FMC.A;
+    const l2 = [...new Set([].concat(o.l2 || l, S.p2 || []))], l1 = [...new Set([].concat(o.l1 || l.filter(a => a !== S.p2), S.p1 || []))];
+    h += `<label class="row"><span>+2 em</span><select onchange="FM.setF('p2',this.value)"><option value="">escolha</option>${opt(l2, S.p2, a => FMC.AN[a])}</select></label>`;
+    h += l.length === 2 ? `<p class="m">+1 no outro atributo do clã.</p>` : `<label class="row"><span>+1 em</span><select onchange="FM.setF('p1',this.value)"><option value="">escolha</option>${opt(l1, S.p1, a => FMC.AN[a])}</select></label>`;
+  }
+  if (o.t === 'pts' || o.t === 'oni') {
+    const used = Object.values(S.pts).reduce((s, x) => s + x, 0);
+    h += (o.fix ? `<p class="m">+1 em Força, Destreza e Constituição já aplicado.</p>` : '') + `<p>Pontos da origem usados: <b class="${used > o.pts ? 'chip over' : ''}">${used}</b> de ${o.pts}${used > o.pts ? ' — acima do previsto, combine com o Narrador.' : ''}</p>` + o.ok.map(a => {
+      const v = S.pts[a] || 0;
+      return `<div class="row"><span>${FMC.AN[a]}</span><span><button class="btn ghost sm" onclick="FM.editPts('${a}',-1)" ${v < 1 ? 'disabled' : ''}>−</button> <b>+${v}</b> <button class="btn ghost sm" onclick="FM.editPts('${a}',1)">+</button></span></div>`;
+    }).join('');
+    if (o.t === 'oni') h += `<label class="row"><span>−2 em (mental)</span><select onchange="FM.setF('p1',this.value)"><option value="">escolha</option>${opt(FMXMEN, S.p1, a => FMC.AN[a])}</select></label>`;
+  }
+  if (S.exp && S.ori === 'exp-cacador') h += `<label>Dom Único<select onchange="FM.setF('dom',this.value)"><option value="">—</option>${(FMX.dons || []).map(d => `<option value="${esc(d.n)}"${d.n === S.dom ? ' selected' : ''}>${esc(d.n)}</option>`).join('')}</select></label>`;
+  if (S.exp && S.ori === 'exp-oni') h += `<label>Sede de Sangue<select onchange="FM.setF('sede',this.value)"><option value="">—</option>${(FMX.sede || []).map(s => `<option value="${esc(s.n)}"${s.n === S.sede ? ' selected' : ''}>${esc(s.n)}${s.opcional ? ' (opcional)' : ''}</option>`).join('')}</select></label>`;
+  // Especialização
+  const chaveOpts = [...new Set([].concat(e.ch, S.chave || []))];
+  const saveOptsAll = [...new Set([].concat(saveOpts(), S.save || []))];
+  h += `<h3>Especialização</h3><label>Especialização<select onchange="FM.editEsp(this.value)">${espFora ? `<option value="${esc(S.esp)}" selected>${esc(e.n)} — atual (fora das escolhas da expansão)</option>` : ''}${opt(espKeys, S.esp, k => FMC.ESP[k].n)}</select></label>`;
+  if (espFora) h += `<p class="chip over">Sua especialização atual não faz parte da expansão — ela continua valendo até você trocar acima.</p>`;
+  if ((S.ori === 'restringido') !== (S.esp === 'restringido')) h += `<p class="chip over">Origem e especialização Restringido andam juntas no livro — a sua combinação atual é ${esc(o.n)} + ${esc(e.n)}. Mantida como está; combine com o Narrador.</p>`;
+  if (orfaos.length) h += `<p class="chip over">Habilidades escolhidas que não são da especialização atual (mantidas na ficha): ${esc(orfaos.join(', '))}.</p>`;
+  h += `<label class="row"><span>Atributo da CD</span><select onchange="FM.setF('chave',this.value)">${opt(chaveOpts, c.ch, a => FMC.AN[a])}</select></label>
+  <label class="row"><span>Teste de resistência treinado</span><select onchange="FM.setF('save',this.value)"><option value="">${esc(e.rs)}</option>${opt(saveOptsAll, S.save)}</select></label>
+  <label class="row"><span>Segundo teste treinado (opcional)</span><select onchange="FM.setF('save2',this.value)"><option value="">—</option>${opt(Object.keys(SAVES), S.save2)}</select></label>`;
+  // Perícias
+  h += `<h3>Perícias treinadas</h3><p class="m">Da especialização: ${esc(e.fx)}. Treinos extras por ${S.xa === 'INT' ? 'Inteligência' : 'Sabedoria'} — <button class="btn ghost sm" onclick="FM.setF('xa','${S.xa === 'INT' ? 'SAB' : 'INT'}')">trocar para ${S.xa === 'INT' ? 'Sabedoria' : 'Inteligência'}</button></p>
+  <p>Treinos usados: <b class="${c.used > c.tot ? 'chip over' : ''}">${c.used}</b> de ${c.tot}${c.used > c.tot ? ' — acima do permitido, combine com o Narrador.' : ''}</p>`
+    + Object.keys(FMC.PER).map(n => `<label class="at" style="padding:4px 0"><input type="checkbox" ${S.sk[n] ? 'checked' : ''} onclick="FM.toggleSk('${esc(n)}')"> <span style="flex:1">${esc(n)} <span class="m">(${FMC.AN[FMC.PER[n]]}${FMC.PER_COMP.includes(n) ? ' · complementar' : ''})</span></span> <b>${sg(c.per(n))}</b></label>`).join('')
+    + `<label class="row"><span>Perícia mestre (nível 10+)</span><select onchange="FM.setF('mestre',this.value)"><option value="">—</option>${opt(Object.keys(FMC.PER), S.mestre)}</select></label>`;
+  // Vida e energia
+  h += `<h3>Vida e energia</h3>
+  <div class="row"><label style="flex:1">PV máximo manual (vazio = calculado: ${c.pv})<input type="number" min="0" value="${esc(S.pvMax)}" onchange="FM.setF('pvMax',this.value)" placeholder="${c.pv}"></label><label style="flex:1">${S.esp === 'restringido' ? 'Estamina' : 'PE'} máximo manual (vazio = calculado: ${S.esp === 'restringido' ? c.est : c.pe})<input type="number" min="0" value="${esc(S.peMax)}" onchange="FM.setF('peMax',this.value)" placeholder="${S.esp === 'restringido' ? c.est : c.pe}"></label></div>
+  <p class="m">Máximos em uso agora: PV ${M.pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${M.pe}. Apague o campo para voltar ao calculado.</p>
+  <div class="row"><label style="flex:1">Dados de Vida gastos<input type="number" min="0" value="${S.dvUsados}" onchange="FM.setF('dvUsados',this.value,true)"></label><label style="flex:1">Portas da Morte — sucessos<input type="number" min="0" max="3" value="${S.morte.suc}" onchange="FM.setF('morte.suc',this.value,true)"></label><label style="flex:1">falhas<input type="number" min="0" max="3" value="${S.morte.fal}" onchange="FM.setF('morte.fal',this.value,true)"></label></div>`;
+  if (S.exp) h += `<div class="row"><label style="flex:1">PV temporário<input type="number" min="0" value="${S.tmpPV || 0}" onchange="FM.setF('tmpPV',this.value,true)"></label><label style="flex:1">PE temporário<input type="number" min="0" value="${S.tmpPE || 0}" onchange="FM.setF('tmpPE',this.value,true)"></label></div>`;
+  // Aspectos
+  h += `<h3>Aspectos</h3><label>Traços de personalidade<textarea onchange="FM.setF('asp.tr',this.value)">${esc(S.asp.tr)}</textarea></label>
+  <label>Ideais<textarea onchange="FM.setF('asp.id',this.value)">${esc(S.asp.id)}</textarea></label>
+  <label>Ligações<textarea onchange="FM.setF('asp.li',this.value)">${esc(S.asp.li)}</textarea></label>
+  <label>Complicações<textarea onchange="FM.setF('asp.co',this.value)">${esc(S.asp.co)}</textarea></label>
+  <label>Domínio inato<textarea onchange="FM.setF('asp.dm',this.value)">${esc(S.asp.dm)}</textarea></label>
+  <div class="bar"><button class="btn" onclick="FM.toggleEdit()">Concluir edição ✓</button></div></div>`;
+  return h;
+}
 function renderSheet() {
   syncExpTheme(S.exp);
   const t = S.tab;
@@ -11068,8 +11163,9 @@ function renderSheet() {
   const c = calc();
   const inner = `${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Fichas', '#feiticeirosemaldicoes/ficha'], S.nome || 'Nova ficha'])}${S.exp ? expHero() : ''}
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">Nível ${S.lv}</span> <span class="chip">${esc(c.e.n)}</span> <span class="chip">${esc(gradeName())}</span></h3>
-  <p class="m">${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''}${esc(S.campanha) ? ' · ' + esc(S.campanha) : ''} · PV ${curV('pv')}/${c.pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${curV('pe')}/${S.esp === 'restringido' ? c.est : c.pe}</p>
-  <div class="bar" style="margin-top:8px"><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="del">Excluir</button></div></div>
+  <p class="m">${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''}${esc(S.campanha) ? ' · ' + esc(S.campanha) : ''} · PV ${curV('pv')}/${cap().pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${curV('pe')}/${cap().pe}</p>
+  <div class="bar" style="margin-top:8px"><button class="btn${FEDIT ? '' : ' ghost'}" onclick="FM.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="del">Excluir</button></div></div>
+  ${FEDIT ? editPanelHtml() : ''}
   <nav class="noprint">${tabs.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="FM.goTab(${i})">${n}</button>`).join('')}</nav>${body}`;
   document.getElementById('app').innerHTML = S.exp ? `<div class="fm-exp">${inner}${hbModal()}</div>` : inner + hbModal();
 }
@@ -11336,6 +11432,7 @@ return {
   oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniCarDesc, ONI_TIPOS,
   getONI: () => ONI, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
+  toggleEdit, editBase, adjBase, editLv, editOri, editCla, editEsp, editExp, editPts, editPanelHtml, cap, curV,
   calc, bon, fxs, NA, hasA, aef, eqx, smx, cursm, fc, dados, owned, chk, mkc, prt,
   treinoBonus, lvMax, formaCusto, spendPE, TR_N, HASHIRA_BONUS,
   costOf, quotaUsed, trainedSave, saveOpts,
