@@ -10146,9 +10146,9 @@ function catOpts() {
   if (S.exp && FMX.equipamentos && FMX.equipamentos.itensEspeciais) h += o('Itens especiais da expansão', FMX.equipamentos.itensEspeciais.itens.map((e, i) => `<option value="X${i}">${esc(e.n)}${e.g ? ' [' + esc(e.g) + ']' : ''}</option>`).join(''));
   return h + o('Kits de ferramentas', FMG.KIT.map((k, i) => `<option value="K${i}">${esc(k.n)}</option>`).join(''));
 }
-function addCat() {
+function addCat(vIn) {
   const sel = document.getElementById('fmcat-sel');
-  const v = sel ? sel.value : '';
+  const v = vIn || (sel ? sel.value : '');
   if (!v) { toast('Escolha um item do catálogo.'); return; }
   const t = v[0], i = +v.slice(1);
   const b = { q: 1, e: false, cat: 'outro', es: 1, da: '', cr: '', ak: 'FOR', ba: 0, bn: 0, tr: true, bd: 0, rd: 0, pn: '' };
@@ -10995,11 +10995,9 @@ function catHtml() {
   const tab = S.fmtab || 'arma';
   return (tab === 'arma' ? wList : tab === 'uni' ? ('<div class="at"><div class="n"><b>Uniforme comum</b><div class="m">Sem revestimento. Custo inicial.</div></div><button class="btn ghost sm" onclick="FM.addCatIdx(\'C0\')">+ Inv.</button></div>' + uList) : tab === 'esc' ? sList : tab === 'item' ? eList : kList) || '<p class="m">Nada encontrado.</p>';
 }
-function addCatIdx(v) {
-  const sel = document.getElementById('fmcat-sel');
-  if (sel) sel.value = v;
-  addCat();
-}
+// Botões "+ Inv." do catálogo da ficha: passam o valor direto, sem depender do
+// select do wizard (que não existe na aba Inventário da ficha — bug 2026-12-11).
+function addCatIdx(v) { addCat(v); }
 function propHtml() {
   const q = (S.fmpropq || '').toLowerCase().trim();
   const list = FMG.PROP.filter(p => !q || (p.n + ' ' + p.d).toLowerCase().includes(q));
