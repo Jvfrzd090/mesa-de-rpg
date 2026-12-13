@@ -535,6 +535,21 @@ details.acc>:not(summary){padding-left:14px;padding-right:14px}
 details.acc>:not(summary):nth-child(2){padding-top:12px}
 details.acc>:not(summary):last-child{padding-bottom:12px}
 details.acc>:not(summary) p{margin:8px 0}
+/* 14. Linha de condição compacta (mockup do João, 2026-12-13): [checkbox] Nome [chip] › — descrição só ao expandir */
+details.acc.cond{margin:6px 0}
+details.acc.cond>summary{padding:4px 12px 4px 4px;gap:8px;flex-wrap:nowrap}
+details.acc.cond .cond-check{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;cursor:pointer;margin:0;padding:0}
+details.acc.cond .cond-check input{width:22px;height:22px;margin:0;accent-color:var(--hero-acc);cursor:pointer}
+details.acc.cond .acc-name{overflow-wrap:anywhere}
+details.acc.cond .fm-tag{flex:none}
+details.acc.cond .cond-arrow{color:var(--hero-acc);font-weight:800;flex:none;font-size:1.3rem;line-height:1;transition:transform .15s}
+details.acc.cond .cond-arrow::before{content:"›"}
+details.acc.cond[open] .cond-arrow{transform:rotate(90deg)}
+details.acc.cond.on{border-color:var(--hero-acc);box-shadow:inset 3px 0 0 var(--hero-acc)}
+details.acc.cond.on>summary .acc-name{color:var(--hero-acc)}
+details.acc.cond .acc-body p{text-transform:none;letter-spacing:normal}
+@media (max-width:640px){details.acc.cond>summary{padding-right:8px;gap:6px}details.acc.cond .cond-check{width:40px}details.acc.cond .fm-tag{font-size:.68rem}}
+@media print{details.acc.cond .cond-arrow{display:none}details.acc.cond.on{border-color:#000}}
 /* ===== fim Tematização ===== */
 /* ===== Home com banners 2026-12-09: um sistema por linha ===== */
 /* 1. Uma linha por sistema */
@@ -7090,7 +7105,7 @@ function tabSpells() {
 }
 function tabCombat() {
   const armas = (S.armas || []).map((a, i) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(a.n)}</b><div class="m">${esc(a.cat || '')} · Dano ${esc(a.d || '—')} · Crítico ${esc(a.cr || '—')} · Alcance ${esc(a.al || '—')} · ${esc(a.tipo || '')}</div></div><div class="row"><button class="btn sm" onclick="T20.doAttack(${i})">⚔️ Atacar</button><button class="btn ghost sm playhide" onclick="T20.rmArma(${i})">Remover</button></div></div>`).join('') || '<p class="m">Nenhuma arma na ficha.</p>';
-  const conds = ((T20C.RULES || {}).condicoes || []).filter(c => (S.conds || []).includes(c[0])).map(c => `<p style="margin:4px 0"><b>${esc(c[0])}:</b> ${esc(c[1])}</p>`).join('') || '<p class="m">Nenhuma condição ativa.</p>';
+  const conds = ((T20C.RULES || {}).condicoes || []).filter(c => (S.conds || []).includes(c[0])).map(c => `<details class="acc cond on"><summary><span class="acc-name">${esc(c[0])}</span><span class="cond-arrow" aria-hidden="true"></span></summary><div class="acc-body"><p>${esc(c[1])}</p></div></details>`).join('') || '<p class="m">Nenhuma condição ativa.</p>';
   return `<div class="card"><h3>Combate</h3>
   <p><b>Defesa:</b> ${defesa(S)} (10 + Des ${fmtMod(modEff(S, 'Des'))}${S.armadura ? ' + armadura' : ''}${S.escudo ? ' + escudo' : ''}) · <b>Iniciativa:</b> Des ${fmtMod(modEff(S, 'Des'))} + 1d20</p>
   <p><b>Teste de ataque:</b> 1d20 + modificador de Luta (corpo a corpo, For) ou Pontaria (à distância, Des). <b>Acerto crítico:</b> 20 natural — dobre os dados de dano. <b>Alcances:</b> curto 9m, médio 30m, longo 90m (até o dobro com –5).</p>
@@ -7098,7 +7113,7 @@ function tabCombat() {
   <h3>Armadura e escudo</h3>
   <p><b>Armadura:</b> ${esc(S.armadura) || '—'} · <b>Escudo:</b> ${esc(S.escudo) || '—'} · <b>Penalidade de armadura:</b> ${penArmadura(S)} (aplica-se a Acrobacia, Furtividade e Ladinagem)</p>
   <h3>Condições ativas</h3>${conds}
-  <h3>Todas as condições</h3>${((T20C.RULES || {}).condicoes || []).map(c => `<p style="margin:2px 0"><b>${esc(c[0])}:</b> ${esc(c[1])}</p>`).join('')}</div>`;
+  <h3>Todas as condições</h3>${((T20C.RULES || {}).condicoes || []).map(c => `<details class="acc cond${(S.conds || []).includes(c[0]) ? ' on' : ''}"><summary><span class="acc-name">${esc(c[0])}</span><span class="cond-arrow" aria-hidden="true"></span></summary><div class="acc-body"><p>${esc(c[1])}</p></div></details>`).join('')}</div>`;
 }
 function tabEquip() {
   const inv = (S.eq || []).map((e, i) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(e.n)}</b><div class="m">T$ ${e.p} · ${esc(e.peso || '')}</div></div><div class="row"><button class="btn ghost sm" onclick="T20.adjEq(${i},-1)">−</button><span>×${e.q || 1}</span><button class="btn ghost sm" onclick="T20.adjEq(${i},1)">+</button><button class="btn ghost sm playhide" onclick="T20.rmEq(${i})">Remover</button></div></div>`).join('') || '<p class="m">Inventário vazio.</p>';
@@ -7113,7 +7128,7 @@ function tabRegras() {
   const rules = T20C.RULES || {};
   const niveis = (rules.niveis || []).map(r => `<p style="margin:2px 0"><b>${r.nv}º nível:</b> ${r.xp.toLocaleString('pt-BR')} XP · bônus em perícias ${esc(r.bon)}</p>`).join('');
   const din = Object.entries(rules.dinheiro || {}).map(([nv, v]) => `<p style="margin:2px 0"><b>${nv}º nível:</b> ${typeof v === 'number' ? 'T$ ' + v.toLocaleString('pt-BR') : v + ' T$'}</p>`).join('');
-  const conds = (rules.condicoes || []).map(c => `<p style="margin:2px 0"><b>${esc(c[0])}:</b> ${esc(c[1])}</p>`).join('');
+  const conds = (rules.condicoes || []).map(c => `<details class="acc cond${(S.conds || []).includes(c[0]) ? ' on' : ''}"><summary><span class="acc-name">${esc(c[0])}</span><span class="cond-arrow" aria-hidden="true"></span></summary><div class="acc-body"><p>${esc(c[1])}</p></div></details>`).join('');
   const f = rules.formulas || {};
   return `<div class="card"><h3>Regras básicas</h3>
   <p><b>Testes:</b> 1d20 + modificador. Um 20 natural é um acerto crítico; um 1 natural é uma falha crítica.</p>
@@ -13012,13 +13027,15 @@ function cap6Html() {
 }
 // ---- Cap. 12/14: condições, exaustão, votos ----
 function toggleCond(n) { S.conds[n] = !S.conds[n]; if (!S.conds[n]) delete S.conds[n]; save(); render(); }
+const COND_OPEN = new Set(); // expansão das condições sobrevive ao re-render do checkbox
+function condOpen(n, aberto) { if (aberto) COND_OPEN.add(n); else COND_OPEN.delete(n); }
 function condsHtml() {
   const lista = (FMEX().condicoes || {}).lista || [];
   const ativas = lista.filter(c => S.conds[c.n]);
   return `<div class="card"><h3>Condições <span class="fm-tag">cap. 12</span></h3>
   ${ativas.length ? `<p>Ativas: ${ativas.map(c => `<span class="fm-tag">${esc(c.n)} (${esc(c.sev)})</span>`).join(' ')}</p>` : '<p class="m">Nenhuma condição ativa. Condições iguais não se acumulam — aplique só a mais severa.</p>'}
   <div class="row"><span>Exaustão: <b>${S.exaustao || 0}</b></span><button class="btn ghost sm" onclick="FM.setF('exaustao',${Math.max(0, (S.exaustao || 0) - 1)},true)">−</button><button class="btn ghost sm" onclick="FM.setF('exaustao',${(S.exaustao || 0) + 1},true)">+</button></div>
-  ${lista.map(c => `<label class="at" style="padding:4px 0"><input type="checkbox" ${S.conds[c.n] ? 'checked' : ''} onclick="FM.toggleCond('${esc(c.n)}')"> <span style="flex:1"><b>${esc(c.n)}</b> <span class="fm-tag">${esc(c.sev)}</span><br><span class="m">${esc(c.d)}</span></span></label>`).join('')}
+  ${lista.map(c => `<details class="acc cond${S.conds[c.n] ? ' on' : ''}"${COND_OPEN.has(c.n) ? ' open' : ''} ontoggle="FM.condOpen('${esc(c.n)}',this.open)"><summary><label class="cond-check" onclick="event.stopPropagation()" title="Aplicar/remover ${esc(c.n)}"><input type="checkbox" ${S.conds[c.n] ? 'checked' : ''} onclick="event.stopPropagation();FM.toggleCond('${esc(c.n)}')"></label><span class="acc-name">${esc(c.n)}</span><span class="fm-tag">${esc(c.sev)}</span><span class="cond-arrow" aria-hidden="true"></span></summary><div class="acc-body"><p>${esc(c.d)}</p></div></details>`).join('')}
   ${secHtml(FMEX().condicoes)}${secHtml(FMEX().portas)}</div>`;
 }
 function addVoto() { S.votos.push({ n: '', peso: 'Leve', tipo: 'Próprio', d: '' }); save(); render(); }
@@ -13302,7 +13319,7 @@ return {
   catHtml, propHtml, libHtml, libT, fxUI, grpOpts,
   setForma, useForma, endForma, setFormaApr, toggleDesp, toggleCar, setTreino, toggleMelhorada, useMelhorada, toggleMarca, toggleHashira, setHashiraMental, toggleHashiraFeito, rollFormaTreino, treinoCard, treinoResumoHtml, tabExp, expHero,
   ORIx, TALX, talText, FMXORI, FMXESP, FMXEST, formaMax, formaKey,
-  addEnc, rmEnc, aplicarGrauFerr, encItemHtml, cap6Html, toggleCond, condsHtml, addVoto, rmVoto, votosHtml, tecExtraHtml,
+  addEnc, rmEnc, aplicarGrauFerr, encItemHtml, cap6Html, toggleCond, condOpen, condsHtml, addVoto, rmVoto, votosHtml, tecExtraHtml,
   kekDanoBase, kekArtesPermitidas, arteCusto, arteIntensidade, addArte, rmArte, toggleArteMod, useArte, kekBuilderHtml,
   formaTier, maestriaRow, maestriaWarnHtml, ascensaoHtml, toggleAsc, chamaHtml, adjResolucao, toggleDespEstado, ativarDesp, fimCenaDesp, interludioHtml, adaptandoTextoHtml,
   grimBT, grimRow, getInimigos, iniOpen, iniClose, iniSet, iniSetR, iniSetPat, iniSetND, iniAddAcao, iniRmAcao, iniSetAcao, iniAddCarac, iniRmCarac, iniSetCarac, iniVida, iniSave, iniRm, iniExport, iniImportJson, iniImportFile, iniForm, iniCard, grimHtml, iniSetQ, addHibi,
