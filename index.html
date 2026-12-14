@@ -18398,6 +18398,14 @@ const NUVEM = (() => { 'use strict';
         '(falta rodar o SQL da Fase 2 no Supabase). Suas fichas e a ' +
         'sincronização continuam normais.'; }
     if (e && e.offline) return 'Você está sem conexão agora. Conecte e tente de novo.';
+    /* Erro técnico do banco/API (inglês, código SQL) nunca vai para a tela:
+       no piloto real vazou 'column reference "campaign_id" is ambiguous'
+       para o jogador. Mensagem pt-BR do servidor (raise exception) passa
+       como está; o detalhe técnico fica no console para diagnóstico. */
+    if (/ambiguous|column reference|duplicate key|violates|permission denied|row-level security|JWT|PGRST\d+|\b(42P01|42702|42703|23505|42501|42883)\b|syntax error|does not exist/i.test(msg)) {
+      try { console.error('NUVEM erro técnico:', msg); } catch (x) { /* ignora */ }
+      return 'Não deu para concluir agora por um problema no servidor. ' +
+        'Tente de novo em instantes; se persistir, avise o mestre da mesa.'; }
     return msg || 'Algo falhou ao falar com a nuvem. Tente de novo.'; }
 
   function telaCampanha(html, sys) { try {
@@ -20721,7 +20729,7 @@ const NUVEM = (() => { 'use strict';
       normalizarLinhaCompartilhada: normalizarLinhaCompartilhada, viewerClickAllowed: viewerClickAllowed,
       parseInviteToken: parseInviteToken, buildInviteLink: buildInviteLink,
       parseCampaignRoute: parseCampaignRoute, papelRotulo: papelRotulo,
-      temaCampanha: temaCampanha,
+      temaCampanha: temaCampanha, erroCampanhaAmigavel: erroCampanhaAmigavel,
       podeEditarFichaCampanha: podeEditarFichaCampanha,
       fichaCompativelCampanha: fichaCompativelCampanha,
       validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
