@@ -808,7 +808,7 @@ function sheetFull(){
  $('#app').innerHTML=`${crumbs([['Vampiro: A Máscara','#vampiro'],['Fichas','#vampiro/ficha'],esc(c.name)||'Nova ficha'])}
  <div class="${VEDIT.play?'play':''}">
  <h1>${esc(c.name)||'Novo personagem'}</h1>
- <div class="bar noprint"><button type="button" class="btn${VEDIT.play?'':' ghost'}" onclick="VEDIT.togglePlay()">${VEDIT.play?'✏️ Editar':'🎲 Jogar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button type="button" class="btn ghost playhide" onclick="VEDIT.toggle()">✏️ ${VEDIT.open?'Concluir edição':'Editar'}</button><button type="button" class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost playhide" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div>${VEDIT.panel(c)}
+ <div class="bar noprint"><button type="button" class="btn${VEDIT.play?'':' ghost'}" onclick="VEDIT.togglePlay()">${VEDIT.play?'⏸ Sair do Jogar':'🎲 Jogar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button type="button" class="btn ghost playhide" onclick="VEDIT.toggle()">✏️ ${VEDIT.open?'Concluir edição':'Editar'}</button><button type="button" class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost playhide" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div>${VEDIT.panel(c)}
  <h2>Conceito</h2><div class="grid">${inp('name','Nome')}${inp('player','Jogador')}${inp('concept','Conceito')}${inp('chronicle','Crônica')}${inp('clan','Clã',Object.keys(CLANS))}${inp('predator','Tipo de predador',PRED)}${inp('sire','Senhor (quem o Abraçou)')}${inp('ambition','Ambição')}${inp('desire','Desejo')}<label>Geração<input type="number" min="1" max="16" value="${esc(c.gen)}" onchange="VEDIT.setGen(this.value)"></label>${inp('sect','Seita')}${inp('coterie','Coterie')}${inp('resonance','Ressonância')}</div>
  <h2>Atributos</h2><p class="lead" style="margin:0">Distribua: um em 4, três em 3, quatro em 2 e um em 1 (além do ponto base de cada atributo).</p>${chips(count(A,Object.values(ATTR).flat()),ATGOAL)}<div class="cols">${grp(ATTR,'attr')}</div>
  <h2>Habilidades</h2><label style="max-width:300px">Distribuição<select data-f="mode">${Object.entries(MODES).map(([k,[n]])=>`<option value="${k}" ${c.mode===k?'selected':''}>${n}</option>`).join('')}</select></label>${chips(count(S,allS),MODES[c.mode][1])}<div class="cols">${grp(SK,'skill')}</div><label style="margin-top:10px">Especializações<input data-f="spec" value="${esc(c.spec)}" placeholder="Ex.: Erudição (História), Briga (Muay Thai)"></label>
@@ -3086,7 +3086,7 @@ function rsheet(){
  if(tab==='feat'){const p=PS[c.past],sel=(c.her||[]).filter(Boolean);B=`${featHead(c)}<div class="bar noprint"><label style="flex:1;min-width:180px">Buscar em traços<input data-f="trq" value="${esc(c.trq||'')}" placeholder="Ex.: fogo, cura, runa"></label><button type="button" class="btn ghost sm" data-act="trtexp">Expandir tudo</button><button type="button" class="btn ghost sm" data-act="trtcol">Recolher tudo</button></div>${lv>1&&!TF[c.cls]?'<p class="lead">Esta ficha traz os traços do 1º nível. Para níveis maiores, anote os novos traços e consulte a Wiki.</p>':''}${rtr(c)}${trtBox(c)}${ctr(c)}${tflBox(c)}${p?`<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">Passado: ${esc(c.past)}</span></summary>${otxt(p.t)}</details>`:''}${sel.map(n=>HD[n]?`<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">Herança: ${esc(n)}</span> <span class="chip">${esc(herOrigin(c,n))}</span></summary>${varsum(c,n)}${otxt(HD[n].t)}</details>`:`<p class="lead">Herança: ${esc(n)}</p>`).join('')}${sutraBox(c)}<h2 class="sc">Aprimoramentos</h2>${aprbox(c)}${customBox(c)}${aflBox(c)}<h2 class="sc">Natureza Rúnica</h2>${nrsum(c)}<details class="card" style="margin:10px 0"><summary><b>Mudar Pulso ou Runas</b></summary>${pulsoBox(c)}<h3>Runas</h3>${runaBox(c)}</details>${addM.open?addModal(c):''}`}
  if(tab==='equip')B=eqbox(c);
  if(tab==='det')B=`<div class="bar noprint"><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="print">Imprimir</button><span class="lead" style="margin:0;align-self:center">A impressão usa o tema claro.</span><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div><div class="grid">${rinp(c,'player','Jogador')}${rinp(c,'mor','Moral')}</div><p class="lead">Região: ${esc(c.region)||'não escolhida'}</p>${proficBox(c)}${mcBox(c)}${hpHistBox(c)}<div class="grid">${ta('equip','Anotações de pertences (texto livre)')}${ta('skills','Outras proficiências e anotações')}${ta('rtraits','Proficiências e traços de origem')}${ta('concept','Conceito e história')}${ta('essence','Essência')}${ta('behav','Comportamento')}${ta('look','Aparência')}${ta('notes','Anotações pessoais')}</div>`;
- $('#app').innerHTML=`${crumbs([['Runarcana','#runarcana'],['Fichas','#runarcana/ficha'],c.name||'Nova ficha'])}<div class="sh${playMode?' play':''}"><div class="sumbar"><span><b>${esc(c.name)||'Nova ficha'}</b> · Nível ${lv}</span><span>PV <b>${hpCur(c)}/${d&&d.pv!=null?d.pv:'—'}</b></span><span>CA <b>${c.ac||d.ca||'—'}</b></span><span>Inspiração <b>${c.insp?'✦':'✧'}</b></span><span>BP <b>+${pb}</b></span><button type="button" class="btn ghost sm" data-act="play">${playMode?'✏️ Editar':'🎲 Jogar'}</button><button type="button" class="btn ghost sm" onclick="BEDIT.rnaToggle()">✏️ ${BEDIT.rnaOpen?'Concluir edição':'Editar ficha'}</button><button type="button" class="btn ghost sm" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div><nav class="tabs noprint" role="tablist">${TB.map(([t,n])=>`<button type="button" role="tab" aria-selected="${t===tab}" data-act="tab" data-t="${t}" class="${t===tab?'on':''}">${n}</button>`).join('')}</nav>${BEDIT.rnaPanel(c)}${B}${lvlup.open?lvlupModal(c):''}</div>`;if(tab==='feat'&&cur.trq)trtFilter(cur.trq);
+ $('#app').innerHTML=`${crumbs([['Runarcana','#runarcana'],['Fichas','#runarcana/ficha'],c.name||'Nova ficha'])}<div class="sh${playMode?' play':''}"><div class="sumbar"><span><b>${esc(c.name)||'Nova ficha'}</b> · Nível ${lv}</span><span>PV <b>${hpCur(c)}/${d&&d.pv!=null?d.pv:'—'}</b></span><span>CA <b>${c.ac||d.ca||'—'}</b></span><span>Inspiração <b>${c.insp?'✦':'✧'}</b></span><span>BP <b>+${pb}</b></span><button type="button" class="btn ghost sm" data-act="play">${playMode?'⏸ Sair do Jogar':'🎲 Jogar'}</button><button type="button" class="btn ghost sm" onclick="BEDIT.rnaToggle()">✏️ ${BEDIT.rnaOpen?'Concluir edição':'Editar ficha'}</button><button type="button" class="btn ghost sm" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div><nav class="tabs noprint" role="tablist">${TB.map(([t,n])=>`<button type="button" role="tab" aria-selected="${t===tab}" data-act="tab" data-t="${t}" class="${t===tab?'on':''}">${n}</button>`).join('')}</nav>${BEDIT.rnaPanel(c)}${B}${lvlup.open?lvlupModal(c):''}</div>`;if(tab==='feat'&&cur.trq)trtFilter(cur.trq);
 }
 
 if(typeof window!=='undefined'&&window.addEventListener){const printAll=()=>{try{if(!cur||cur.sys!=='rna')return;let pa=document.getElementById('printall');if(!pa){pa=document.createElement('div');pa.id='printall';document.body.appendChild(pa)}const tab0=cur.tab,wasOpen=lvlup.open;lvlup.open=false;const d=rder(cur);let h='<h1>'+esc(cur.name||'Nova ficha')+' — Nível '+lvlOf(cur)+'</h1><p class="lead">PV '+hpCur(cur)+'/'+(d&&d.pv!=null?d.pv:'—')+' · CA '+(cur.ac||d.ca||'—')+' · BP +'+lvlB(cur)+'</p>';const TN={main:'Principal',skills:'Perícias',atk:'Ataques',spell:'Magias',feat:'Traços',equip:'Inventário',det:'Detalhes'};for(const tb of Object.keys(TN)){cur.tab=tb;rsheet();const tmp=document.createElement('div');tmp.innerHTML=document.querySelector('#app').innerHTML;const sb=tmp.querySelector('.sumbar');if(sb)sb.remove();const nv=tmp.querySelector('[role="tablist"]');if(nv)nv.remove();h+='<h2 class="sc">'+TN[tb]+'</h2>'+tmp.innerHTML}cur.tab=tab0;lvlup.open=wasOpen;rsheet();pa.innerHTML=h;pa.querySelectorAll('details').forEach(x=>{x.open=true})}catch(e){}};window.addEventListener('beforeprint',()=>{printAll();printSysAll();try{document.querySelectorAll('#app details').forEach(d=>{d.dataset.wasOpen=d.open?'1':'';d.open=true})}catch(e){}});window.addEventListener('afterprint',()=>{try{document.querySelectorAll('#app details').forEach(d=>{if(!d.dataset.wasOpen)d.open=false;delete d.dataset.wasOpen})}catch(e){}try{const pa=document.getElementById('printall');if(pa)pa.innerHTML=''}catch(e){}});}
@@ -3278,7 +3278,7 @@ if(t==="rit")return `<div class="card"><h2>Rituais</h2><p class="m">DT dos ritua
 return `<div class="card"><h2>Anotações</h2><textarea style="min-height:280px" oninput="OP.S.nt=this.value;OP.save()">${esc(S.nt)}</textarea></div>`}
 function renderP(){const m=mx(),c=S.cur;["pv","pe","sn"].forEach(x=>{c[x]=Math.max(0,Math.min(c[x],m[x]))});
 const T=[["sta","Status"],["per","Perícias"],["hab","Habilidades"],["com","Combate"],["inv","Inventário"],["rit","Rituais"],["not","Anotações"]];
-document.getElementById("app").innerHTML=`<div class="top hero"><div style="display:flex;align-items:center;gap:10px">${IMG?`<img src="${IMG}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top">`:""}${afk()?`<svg viewBox="0 0 24 24" width="30" height="30">${emblem(afk(),12,12,24,1)}</svg>`:""}<h1>${esc(S.nome)||"Agente sem nome"}<small>${[S.orig,S.cls,S.trilha,lab()].filter(Boolean).join(" · ")}</small></h1></div><button onclick="BEDIT.opTogglePlay()">${BEDIT.opPlay?'✏️ Editar':'🎲 Jogar'}</button>${BEDIT.opPlay?'':`<button onclick="BEDIT.opToggle()">✏️ ${BEDIT.opOpen?'Concluir edição':'Editar'}</button><button onclick="OP.edt()">Editar criação</button>`}<button class="btn ghost" data-act="print">Imprimir</button></div>${LG?`<div class="warn">${LG}</div>`:""}
+document.getElementById("app").innerHTML=`<div class="top hero"><div style="display:flex;align-items:center;gap:10px">${IMG?`<img src="${IMG}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top">`:""}${afk()?`<svg viewBox="0 0 24 24" width="30" height="30">${emblem(afk(),12,12,24,1)}</svg>`:""}<h1>${esc(S.nome)||"Agente sem nome"}<small>${[S.orig,S.cls,S.trilha,lab()].filter(Boolean).join(" · ")}</small></h1></div><button onclick="BEDIT.opTogglePlay()">${BEDIT.opPlay?'⏸ Sair do Jogar':'🎲 Jogar'}</button>${BEDIT.opPlay?'':`<button onclick="BEDIT.opToggle()">✏️ ${BEDIT.opOpen?'Concluir edição':'Editar'}</button><button onclick="OP.edt()">Editar criação</button>`}<button class="btn ghost" data-act="print">Imprimir</button></div>${LG?`<div class="warn">${LG}</div>`:""}
 ${BEDIT.opPlay?'':`<nav class="sheet-tabs">${T.map(([t,n])=>`<button class="${S.tab===t?"on":""}" onclick="OP.tab('${t}')">${n}</button>`).join("")}</nav>`}${BEDIT.opPlay?BEDIT.opSession():BEDIT.opPanel()+tabC()}${PWS.open?pwModal():''}${IVS.open?ivModal():''}`;if(CR)cdraw()}
 const maxLv=()=>S.cls==="Mundano"?0:S.cls==="Sobrevivente"||S.prog==="patente"?4:19;
 const lab=()=>{if(S.cls==="Mundano")return"NEX 0%";if(S.cls==="Sobrevivente")return"Estágio "+(Math.min(S.lv,4)+1);if(S.prog==="patente")return PGN[Math.min(S.lv,4)]||PGN[0];if(S.prog==="nivel")return"Nível "+(S.lv+1)+" · NEX "+S.nex+"%";return"NEX "+(S.lv<19?5*(S.lv+1):99)+"%"};
@@ -4379,7 +4379,7 @@ function renderSheet() {
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'}${S.seg ? ' ' + esc(S.seg) : ''} <span class="chip">Nível ${S.lvl}</span> <span class="chip">${esc(S.ocu) || 'Sem ocupação'}</span></h3>
   <p class="m">${esc(S.desc) || ''}${(S.cars || []).length ? ' · ' + esc(S.cars.join(', ')) : ''} · Ferimentos ${S.fer}/${at.vit}</p>
   <div class="row"><label class="playhide" style="flex:1">Adaptação<select onchange="MG.setF('adapt',this.value)">${MG_ADAPTS.map(a => `<option value="${a}" ${S.adapt === a ? 'selected' : ''}>${esc(MG_ADAPT_N[a])}</option>`).join('')}</select></label><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="MG.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="MG.togglePlay()">${playMode ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="MG.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="MG.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="MG.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !playMode ? editPanelHtml() : ''}
   <nav class="noprint">${TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="MG.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -5267,7 +5267,7 @@ function renderSheet() {
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">Nível ${S.lvl}</span> <span class="chip">${esc(labHh(S))}</span></h3>
   <p class="m">${esc(S.raca) || ''}${S.ant ? ' · ' + esc(S.ant) : ''} · PV ${S.pv}/${pvCap(S)}${enCap(S) ? ' · Energia ' + S.en + '/' + enCap(S) : ''}${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}</p>
   <div class="row"><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="HH.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="HH.togglePlay()">${playMode ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="HH.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="HH.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="HH.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !playMode ? editPanelHtml() : ''}
   <nav class="noprint">${HH_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="HH.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -6402,7 +6402,7 @@ function renderSheet() {
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">${esc(labCbr(S))}</span></h3>
   <p class="m">${esc(S.origem) || ''} · HP ${S.hp}/${S.hpMax} (${esc(w.n)}) · HUM ${S.hum} (EMP ${empEff(S)}) · ${S.eb}eb · IP ${S.ip}${(S.crits || []).length ? ' · Lesões: ' + esc(S.crits.map(c => c.n).join(', ')) : ''}</p>
   <div class="row"><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="CBR.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="CBR.togglePlay()">${playMode ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${CBEDIT ? '' : ' ghost'} playhide" onclick="CBR.toggleEdit()">✏️ ${CBEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="CBR.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${CBEDIT ? '' : ' ghost'} playhide" onclick="CBR.toggleEdit()">✏️ ${CBEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${CBEDIT && !playMode ? editPanelHtml() : ''}
   <nav class="noprint">${CBR_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="CBR.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -7314,7 +7314,7 @@ function renderSheet() {
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">${esc(labT20(S))}</span></h3>
   <p class="m">PV ${S.pv}/${S.pvMax} · PM ${S.pm}/${S.pmMax} · Defesa ${defesa(S)} · XP ${(S.xp || 0).toLocaleString('pt-BR')} · ${S.dinheiro} T$${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}</p>
   <div class="row"><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="T20.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="T20.togglePlay()">${playMode ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${TEDIT ? '' : ' ghost'} playhide" onclick="T20.toggleEdit()">✏️ ${TEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${playMode ? '' : ' ghost'}" onclick="T20.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${TEDIT ? '' : ' ghost'} playhide" onclick="T20.toggleEdit()">✏️ ${TEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${TEDIT && !playMode ? editPanelHtml() : ''}
   <nav class="noprint">${T20_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="T20.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -9649,7 +9649,7 @@ function renderSheet() {
   ${S.jogador || S.campanha || S.tendencia ? `<p class="m">${esc([S.jogador ? 'Jogador: ' + S.jogador : '', S.campanha, S.tendencia].filter(Boolean).join(' · '))}</p>` : ''}
   <p class="m">PV ${S.pv}/${S.pvMax}${(S.pvTemp || 0) > 0 ? ' (+' + S.pvTemp + ' temp)' : ''} · CA ${acCalc(S)} · XP ${(S.xp || 0).toLocaleString('pt-BR')} · ${S.dinheiro} po${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}${S.inspiracao ? ' · ⭐ Inspiração' : ''}</p>
   <div class="row"><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="DND5E.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="DND5E.togglePlay()">${PLAY ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="DND5E.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="DND5E.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="DND5E.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !PLAY ? editPanelHtml() : ''}
   <nav class="noprint">${DND_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="DND5E.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -10837,7 +10837,7 @@ function renderSheet() {
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">${esc(labPf(S))}</span></h3>
   <p class="m">PV ${S.pv}/${S.pvMax} · CA ${acCalc(S)} · XP ${(S.xp || 0).toLocaleString('pt-BR')} · ${S.dinheiro} po${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}${(S.morrendo || 0) > 0 ? ' · Morrendo ' + S.morrendo : ''}${(S.ferido || 0) > 0 ? ' · Ferido ' + S.ferido : ''}</p>
   <div class="row"><label style="flex:1">Notas<input value="${esc(S.notas)}" onchange="PF2E.setF('notas',this.value)" placeholder="Anotações"></label></div>
-  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="PF2E.togglePlay()">${PLAY ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${PEDIT ? '' : ' ghost'} playhide" onclick="PF2E.toggleEdit()">✏️ ${PEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="PF2E.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${PEDIT ? '' : ' ghost'} playhide" onclick="PF2E.toggleEdit()">✏️ ${PEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${PEDIT && !PLAY ? editPanelHtml() : ''}
   <nav class="noprint">${PF2E_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="PF2E.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -12750,7 +12750,7 @@ function renderSheet() {
   <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">Nível ${S.lv}</span> <span class="chip">${esc(c.e.n)}</span> <span class="chip">${esc(gradeName())}</span>${FPLAY ? ' <span class="chip">🎲 Jogando</span>' : ''}</h3>
   <p class="m">${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''}${esc(S.campanha) ? ' · ' + esc(S.campanha) : ''} · PV ${curV('pv')}/${cap().pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${curV('pe')}/${cap().pe}</p>
   <div class="bar" style="margin-top:8px">${FPLAY
-    ? '<button class="btn sess-step" onclick="FM.togglePlay()">✏️ Editar</button><button class="btn ghost sess-step" data-act="print">Imprimir</button>'
+    ? '<button class="btn sess-step" onclick="FM.togglePlay()">⏸ Sair do Jogar</button><button class="btn ghost sess-step" data-act="print">Imprimir</button>'
     : `<button class="btn" onclick="FM.togglePlay()">🎲 Jogar</button><button class="btn${FEDIT ? '' : ' ghost'}" onclick="FM.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="del">Excluir</button>`}</div></div>
   ${FEDIT && !FPLAY ? editPanelHtml() : ''}
   ${FPLAY ? body : `<nav class="noprint">${tabs.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="FM.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}`;
@@ -13995,7 +13995,7 @@ function renderSheet() {
   document.getElementById('app').innerHTML = `${crumbs([['Alien RPG', '#alienrpg'], ['Fichas', '#alienrpg/ficha'], S.nome || 'Nova ficha'])}
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">${esc(S.car) || 'Sem carreira'}</span>${S.android ? ' <span class="chip">Androide</span>' : ''}</h3>
   <p class="m">${esc(S.agenda) || ''} · Vitalidade ${S.vit}/${vm}${S.android ? '' : ' · Estresse ' + S.stress} · PE ${S.pe}</p>
-  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="ALIEN.togglePlay()">${PLAY ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${ALEDIT ? '' : ' ghost'} playhide" onclick="ALIEN.toggleEdit()">✏️ ${ALEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="ALIEN.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${ALEDIT ? '' : ' ghost'} playhide" onclick="ALIEN.toggleEdit()">✏️ ${ALEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${ALEDIT && !PLAY ? editPanelHtml() : ''}
   <nav class="noprint">${AL_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="ALIEN.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -14885,7 +14885,7 @@ function renderSheet() {
   document.getElementById('app').innerHTML = `${crumbs([['Chamado de Cthulhu', '#chamadodecthulhu'], ['Fichas', '#chamadodecthulhu/ficha'], S.nome || 'Novo investigador'])}
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card" style="margin-bottom:8px"><h3>${esc(S.nome) || 'Sem nome'} <span class="chip">${esc(S.ocupacao) || 'Sem ocupação'}</span> <span class="chip">${esc(S.era)}</span></h3>
   <p class="m">PV ${S.pv}/${S.pvMax} · PM ${S.pm}/${S.pmMax} · SAN ${S.san}/${S.sanMax} · Sorte ${S.sorte} · Mitos ${S.mitos}%</p>
-  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="COC.togglePlay()">${PLAY ? '✏️ Editar' : '🎲 Jogar'}</button><button class="btn${COEDIT ? '' : ' ghost'} playhide" onclick="COC.toggleEdit()">✏️ ${COEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
+  <div class="bar" style="margin-top:8px"><button class="btn${PLAY ? '' : ' ghost'}" onclick="COC.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${COEDIT ? '' : ' ghost'} playhide" onclick="COC.toggleEdit()">✏️ ${COEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${COEDIT && !PLAY ? editPanelHtml() : ''}
   <nav class="noprint">${COC_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="COC.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
 }
@@ -17244,6 +17244,67 @@ const NUVEM = (() => { 'use strict';
     else if (sys === 'coc') { add(d.ocupacao); add(d.era); }
     return partes.join(' · '); }
 
+
+  /* ---------------- retrato do personagem (2026-12-14) ------------------ */
+  // Campo genérico `_retrato` (data URL JPEG quadrado ≤512px) em todos os
+  // sistemas; OP legado usa `img`/`imgsrc` — leitura aceita os dois e a
+  // escrita genérica em OP espelha em `img` (cartão da aba Status intacto).
+  var RETRATO_MAX_BYTES = 150 * 1024;
+  function retratoValido(v) { return typeof v === 'string' &&
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) &&
+    v.length <= 400000; }
+  function retratoDe(dados) { var d = isObj(dados) ? dados : {};
+    if (retratoValido(d._retrato)) return d._retrato;
+    if (retratoValido(d.img)) return d.img;
+    // Campos vindos da consulta leve da campanha (data->>_retrato / img).
+    if (retratoValido(d.retrato)) return d.retrato;
+    if (retratoValido(d.imgLegado)) return d.imgLegado;
+    return null; }
+  function aplicarRetrato(dados, dataUrl) { if (!isObj(dados)) return dados;
+    if (dataUrl && retratoValido(dataUrl)) { dados._retrato = dataUrl;
+      if (sysOf(dados) === 'op') { dados.img = dataUrl;
+        if (!retratoValido(dados.imgsrc)) dados.imgsrc = dataUrl; } }
+    else { delete dados._retrato;
+      if (sysOf(dados) === 'op') { dados.img = ''; dados.imgsrc = ''; } }
+    return dados; }
+  function bytesDataUrl(u) { if (typeof u !== 'string') return 0;
+    var i = u.indexOf(','); if (i < 0) return 0;
+    var b = u.slice(i + 1); var pad = /==$/.test(b) ? 2 : /=$/.test(b) ? 1 : 0;
+    return Math.max(0, Math.floor(b.length * 3 / 4) - pad); }
+  // Matemática do recorte quadrado (pura/testável): imagem iw×ih desenhada
+  // num quadro `frame`×`frame` com escala cover×zoom e deslocamento ox,oy
+  // (≤0). Devolve escala, deslocamentos presos às bordas e o retângulo
+  // fonte correspondente — o mesmo usado na prévia e na saída 512px.
+  function recorteRetrato(iw, ih, frame, zoom, ox, oy) {
+    iw = Math.max(1, +iw || 1); ih = Math.max(1, +ih || 1);
+    frame = Math.max(1, +frame || 1);
+    zoom = Math.min(4, Math.max(1, +zoom || 1));
+    var escala = Math.max(frame / iw, frame / ih) * zoom;
+    var dw = iw * escala, dh = ih * escala;
+    var cx = Math.min(0, Math.max(frame - dw, +ox || 0));
+    var cy = Math.min(0, Math.max(frame - dh, +oy || 0));
+    var lado = frame / escala;
+    return { escala: escala, dw: dw, dh: dh, ox: cx, oy: cy, zoom: zoom,
+      sx: -cx / escala, sy: -cy / escala, sw: lado, sh: lado }; }
+  // Tentativas de compressão: 512px descendo qualidade, depois 384/256 —
+  // a primeira que couber no teto vence (a última é o piso).
+  function tentativasRetrato() { return [
+    { lado: 512, q: 0.85 }, { lado: 512, q: 0.72 }, { lado: 512, q: 0.58 },
+    { lado: 384, q: 0.72 }, { lado: 384, q: 0.55 },
+    { lado: 256, q: 0.7 }, { lado: 256, q: 0.5 } ]; }
+  function escolherRetrato(candidatas, teto) { teto = teto || RETRATO_MAX_BYTES;
+    var lista = Array.isArray(candidatas) ? candidatas.filter(Boolean) : [];
+    for (var i = 0; i < lista.length; i++) {
+      if (bytesDataUrl(lista[i]) <= teto) return lista[i]; }
+    return lista.length ? lista[lista.length - 1] : null; }
+  function avatarRetratoHtml(nome, retrato, classe) {
+    var inicial = (String(nome || '?').trim().charAt(0) || '?').toUpperCase();
+    return retratoValido(retrato)
+      ? '<img class="nv-retrato-img ' + (classe || '') + '" src="' + retrato +
+        '" alt="Retrato de ' + escHtml(nome || 'personagem') + '">'
+      : '<span class="nv-monograma ' + (classe || '') + '" aria-hidden="true">' +
+        escHtml(inicial) + '</span>'; }
+
   // Extrator do Escudo: lê a ficha (JSON da nuvem) e devolve recursos
   // principais + atributos/Defesa quando deriváveis sem inventar. OP e
   // F&M têm máximo calculado: reusam OP.mx()/FM.cap() sobre uma CÓPIA,
@@ -17251,7 +17312,7 @@ const NUVEM = (() => { 'use strict';
   function extrairRecursos(sys, dados) { var d = isObj(dados) ? dados : {};
     sys = sysConhecido(sys) ? sys : sysOf(d);
     var out = { sys: sys, nome: nameOf(d), sub: subtituloFicha(sys, d),
-      img: (typeof d.img === 'string' && d.img.indexOf('data:image') === 0) ? d.img : null,
+      img: retratoDe(d),
       recursos: [], stats: [] };
     var R = out.recursos;
     try {
@@ -17524,7 +17585,9 @@ const NUVEM = (() => { 'use strict';
   var snapshotLogs = {};   // localId -> cópia do log da ficha (diff do feed)
   var snapshotRollLog = null; // rollLog global da Runarcana
   var opWrapInstalado = false, ultimoResultadoOp = '';
-  var gmEdit = null;               // mestre editando ficha de jogador (memória)
+  var gmEdit = null;
+  var retratoCtx = null;           // modal de recorte {fonte, sheet, img, zoom, ox, oy}
+  var retratoObs = null, retratoInjetando = false;               // mestre editando ficha de jogador (memória)
   var conviteCtx = null;           // tela do link ?convite=<token>
 
   function salvarSessao() { if (sessao) gravarJson(K_SESSAO, sessao); else lsDel(K_SESSAO); }
@@ -17717,7 +17780,21 @@ const NUVEM = (() => { 'use strict';
     '.nv-camp input[type=number]{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;',
     'border:1px solid var(--line,var(--ln,#ccc));background:var(--bg,#fff);color:var(--ink,#222);font-size:16px;margin:6px 0}',
     '@media(max-width:640px){.nv-combatente .nv-linha .nv-btn{min-height:44px}}',
-    '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner,.nv-gm-banner{display:none!important}}' ].join('');
+    '.nv-retrato-bar{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,var(--ln,#8884));border-radius:14px;background:var(--panel,var(--pn,#8881))}',
+    '.nv-retrato-img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;border:2px solid var(--acc,var(--hero-acc,#888))}',
+    '.nv-retrato-img.nv-retrato-mini{width:40px;height:40px}',
+    '.nv-monograma.nv-retrato-mini{width:40px;height:40px;font-size:1rem}',
+    '.nv-retrato-quem{flex:1;min-width:0}',
+    '.nv-retrato-quem b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nv-retrato-quem span{opacity:.75;font-size:.85em}',
+    '.nv-retrato-bar .nv-btn{min-height:44px}',
+    '.nv-crop-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:10px auto;border-radius:16px;overflow:hidden;background:#0002;touch-action:none;cursor:grab}',
+    '.nv-crop-wrap canvas{width:100%;height:100%;display:block}',
+    '.nv-crop-guia{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px #0007;pointer-events:none;border:2px solid #fff9}',
+    '.nv-crop-zoom{width:100%;min-height:44px}',
+    '.nv-lista .nv-retrato-img,.nv-lista .nv-monograma{width:34px;height:34px;flex:none}',
+    '.nv-share-banner .nv-retrato-img,.nv-gm-banner .nv-retrato-img,.nv-share-banner .nv-monograma,.nv-gm-banner .nv-monograma{width:36px;height:36px;font-size:15px}',
+    '@media print{.nv-bar,.nv-retrato-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner,.nv-gm-banner{display:none!important}}' ].join('');
 
   function injetarCss() { try { if (document.getElementById('nuvem-css')) return;
       var st = document.createElement('style');
@@ -17818,7 +17895,7 @@ const NUVEM = (() => { 'use strict';
     var pendentes = 0;
     var itens = locais.map(function (sh) { var st = estadoDaFicha(sh);
       if (st.icone === '⏳' || st.icone === '⚠️') pendentes++;
-      return '<li><span aria-hidden="true">' + st.icone + '</span>' + '<span class="nv-ficha-nome">' + escHtml(nameOf(sh)) + '</span>' +
+      return '<li>' + avatarRetratoHtml(nameOf(sh), retratoDe(sh), 'nv-retrato-mini') + '<span aria-hidden="true">' + st.icone + '</span>' + '<span class="nv-ficha-nome">' + escHtml(nameOf(sh)) + '</span>' +
         '<span class="nv-ficha-sys">' + escHtml(SYS_NOMES[sysOf(sh)] || sysOf(sh)) + ' · ' + escHtml(st.texto) + '</span>' +
         '<button type="button" class="nv-btn nv-share-btn" data-nv="compartilhar" data-id="' +
         escHtml(sh.id) + '" title="Compartilhar ficha (somente leitura)">🔗 Compartilhar</button></li>'; }).join('');
@@ -17899,12 +17976,13 @@ const NUVEM = (() => { 'use strict';
       'data-nv="share-criar">Criar link de compartilhamento</button></div>' +
       '<p class="nv-status" id="nv-msg"></p>'; }
 
-  function modalAtualHtml() { return modalTipo === 'compartilhar' ? modalCompartilharHtml() : modalHtml(); }
+  function modalAtualHtml() { return modalTipo === 'compartilhar' ? modalCompartilharHtml()
+      : modalTipo === 'retrato' ? modalRetratoHtml() : modalHtml(); }
 
   function abrirModal(tipo) { if (!navegadorReal()) return;
     try { injetarCss();
       fecharModal();
-      modalTipo = tipo === 'compartilhar' ? 'compartilhar' : 'conta';
+      modalTipo = tipo === 'compartilhar' || tipo === 'retrato' ? tipo : 'conta';
       var fundo = document.createElement('div');
       fundo.className = 'nv-modal-fundo';
       fundo.id = 'nv-modal-fundo';
@@ -17930,16 +18008,22 @@ const NUVEM = (() => { 'use strict';
         else if (acao === 'share-copiar') copiarLinkCompartilhamento();
         else if (acao === 'share-nativo') compartilharNativo();
         else if (acao === 'share-tentar') abrirCompartilhar(shareCtx && shareCtx.localId);
+        else if (acao === 'retrato-escolher') { var arq = document.getElementById('nv-retrato-file');
+          if (arq) arq.click(); }
+        else if (acao === 'retrato-salvar') salvarRetrato();
+        else if (acao === 'retrato-remover') removerRetrato();
         else if (acao === 'sair') signOut(); });
       document.body.appendChild(fundo);
-      modalAberto = true; } catch (e) { /* nunca quebrar o app */ }
+      modalAberto = true;
+      if (modalTipo === 'retrato') ligarCropRetrato(); } catch (e) { /* nunca quebrar o app */ }
   }
   function fecharModal() { modalAberto = false;
-    modalTipo = 'conta';
+    modalTipo = 'conta'; retratoCtx = null;
     try { var fundo = document.getElementById('nv-modal-fundo');
       if (fundo && fundo.parentNode) fundo.parentNode.removeChild(fundo); } catch (e) { /* ignora */ }
   }
   function atualizarModalSeAberto() { if (!modalAberto || !navegadorReal()) return;
+    if (modalTipo === 'retrato' && retratoCtx && retratoCtx.img) return;
     try { var fundo = document.getElementById('nv-modal-fundo');
       if (!fundo) { modalAberto = false; return; }
       var email = document.getElementById('nv-email');
@@ -18093,7 +18177,212 @@ const NUVEM = (() => { 'use strict';
         shareBtnEl.addEventListener('click', function () { var r = parseSheetRoute(rotaAtual());
           if (r) abrirCompartilhar(r.localId); });
         document.body.appendChild(shareBtnEl); } } catch (e) { /* ignora */ }
+    atualizarBarraRetrato();
   }
+
+
+  /* ------------------- retrato: barra na ficha + recorte ------------------ */
+  function contextoRetrato() {
+    if (gmEdit && gmEdit.sheet) return { fonte: 'gm', sheet: gmEdit.sheet, editavel: true };
+    if (viewer && viewer.sheet) return { fonte: 'viewer', sheet: viewer.sheet, editavel: false };
+    var rota = parseSheetRoute(rotaAtual());
+    if (!rota) return null;
+    var ficha = fichaLocalPorId(rota.localId);
+    return ficha ? { fonte: 'local', sheet: ficha, editavel: true } : null; }
+  function barraRetratoHtml(ctx) { var sh = ctx.sheet;
+    var nome = nameOf(sh), sys = sysOf(sh);
+    return avatarRetratoHtml(nome, retratoDe(sh), '') +
+      '<span class="nv-retrato-quem"><b>' + escHtml(nome) + '</b><span>' +
+      escHtml(SYS_NOMES[sys] || sys) +
+      (ctx.fonte === 'gm' ? ' · retrato visível na campanha' : '') + '</span></span>' +
+      (ctx.editavel
+        ? '<button type="button" class="nv-btn playhide" onclick="NUVEM.abrirRetrato()">🖼️ ' +
+          (retratoDe(sh) ? 'Trocar retrato' : 'Adicionar retrato') + '</button>' : ''); }
+  function atualizarBarraRetrato() { if (!navegadorReal() || retratoInjetando) return;
+    try { var app = document.getElementById('app');
+      if (!app || typeof app.insertBefore !== 'function') return;
+      var ctx = contextoRetrato();
+      var atual = document.getElementById('nv-retrato-bar');
+      if (!ctx) { if (atual && atual.parentNode) atual.parentNode.removeChild(atual); return; }
+      injetarCss();
+      var chave = ctx.fonte + '|' + (ctx.sheet.id || '') + '|' +
+        (retratoDe(ctx.sheet) ? hashSheet({ r: retratoDe(ctx.sheet) }) : 'sem') +
+        '|' + nameOf(ctx.sheet);
+      if (atual && atual.parentNode === app && atual.dataset && atual.dataset.chave === chave) return;
+      retratoInjetando = true;
+      if (atual && atual.parentNode) atual.parentNode.removeChild(atual);
+      var bar = document.createElement('div');
+      bar.id = 'nv-retrato-bar';
+      bar.className = 'nv-retrato-bar noprint';
+      if (bar.dataset) bar.dataset.chave = chave;
+      bar.innerHTML = barraRetratoHtml(ctx);
+      var primeiro = app.children && app.children[0];
+      var ref = primeiro && String(primeiro.tagName || '').toUpperCase() === 'NAV'
+        ? (app.children[1] || null) : (primeiro || null);
+      app.insertBefore(bar, ref);
+    } catch (e) { /* retrato nunca quebra a ficha */ }
+    finally { retratoInjetando = false; } }
+  function instalarObservadorRetrato() { try {
+      if (retratoObs || typeof MutationObserver === 'undefined') return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      retratoObs = new MutationObserver(function () { atualizarBarraRetrato(); });
+      retratoObs.observe(app, { childList: true }); } catch (e) { /* opcional */ } }
+
+  function modalRetratoHtml() { var ctx = retratoCtx || {};
+    var sh = ctx.sheet || {}, nome = nameOf(sh);
+    var cabeca = '<button type="button" class="nv-btn nv-fechar" data-nv="fechar">✕</button>' +
+      '<h2>🖼️ Retrato de ' + escHtml(nome) + '</h2>' +
+      '<p>Escolha uma imagem do aparelho e ajuste o recorte: arraste para ' +
+      'posicionar e use o zoom (ou a pinça) para enquadrar o rosto. O ' +
+      'círculo mostra como fica o ícone na ficha, na campanha, no Escudo ' +
+      'do Mestre e nos combates.</p>';
+    var corpo = '';
+    if (ctx.img) { corpo = '<div class="nv-crop-wrap" id="nv-crop-wrap">' +
+        '<canvas id="nv-crop" width="640" height="640"></canvas>' +
+        '<div class="nv-crop-guia" aria-hidden="true"></div></div>' +
+        '<label>Zoom<input class="nv-crop-zoom" type="range" id="nv-crop-zoom" ' +
+        'min="1" max="4" step="0.01" value="' + (ctx.zoom || 1) + '"></label>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="retrato-salvar">Salvar retrato</button>' +
+        '<button type="button" class="nv-btn" data-nv="retrato-escolher">Outra imagem</button></div>'; }
+    else if (retratoDe(sh)) { corpo = '<p style="text-align:center">' +
+        avatarRetratoHtml(nome, retratoDe(sh), '') + '</p>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="retrato-escolher">Trocar imagem</button>' +
+        '<button type="button" class="nv-btn" data-nv="retrato-remover">Remover retrato</button></div>'; }
+    else { corpo = '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="retrato-escolher">Escolher imagem do aparelho</button></div>'; }
+    return cabeca + corpo +
+      '<input type="file" id="nv-retrato-file" accept="image/*" hidden>' +
+      '<p class="nv-sub">A imagem é reduzida para no máximo 512×512 e ' +
+      'comprimida (alvo até 150 KB) antes de salvar, para sincronizar ' +
+      'rápido. Ela fica visível para quem está na campanha e para quem ' +
+      'receber o link de compartilhamento da ficha.</p>' +
+      '<p class="nv-status" id="nv-msg"></p>'; }
+  function abrirRetrato() { var ctx = contextoRetrato();
+    if (!ctx || !ctx.editavel) return;
+    retratoCtx = { fonte: ctx.fonte, sheet: ctx.sheet, img: null, zoom: 1, ox: 0, oy: 0 };
+    abrirModal('retrato'); }
+  function desenharCrop() { var ctx = retratoCtx;
+    if (!ctx || !ctx.img) return;
+    try { var cv = document.getElementById('nv-crop');
+      if (!cv || !cv.getContext) return;
+      var g = cv.getContext('2d'), F = cv.width;
+      var r = recorteRetrato(ctx.img.width, ctx.img.height, F, ctx.zoom, ctx.ox, ctx.oy);
+      ctx.ox = r.ox; ctx.oy = r.oy; ctx.zoom = r.zoom;
+      g.clearRect(0, 0, F, F);
+      g.drawImage(ctx.img, r.ox, r.oy, r.dw, r.dh); } catch (e) { /* ignora */ } }
+  function ligarCropRetrato() { var ctx = retratoCtx;
+    if (!ctx) return;
+    try { var file = document.getElementById('nv-retrato-file');
+      if (file && file.addEventListener) file.addEventListener('change', function () {
+        var f = file.files && file.files[0];
+        if (f) carregarImagemRetrato(f); });
+      var zoom = document.getElementById('nv-crop-zoom');
+      if (zoom && zoom.addEventListener) zoom.addEventListener('input', function () {
+        var antes = recorteRetrato(ctx.img.width, ctx.img.height, 640, ctx.zoom, ctx.ox, ctx.oy);
+        var cx = (320 - antes.ox) / antes.escala, cy = (320 - antes.oy) / antes.escala;
+        ctx.zoom = +zoom.value || 1;
+        var novo = recorteRetrato(ctx.img.width, ctx.img.height, 640, ctx.zoom, 0, 0);
+        ctx.ox = 320 - cx * novo.escala; ctx.oy = 320 - cy * novo.escala;
+        desenharCrop(); });
+      var wrap = document.getElementById('nv-crop-wrap');
+      if (wrap && wrap.addEventListener && ctx.img) {
+        var pontos = {};
+        wrap.addEventListener('pointerdown', function (ev) {
+          pontos[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+          if (wrap.setPointerCapture) { try { wrap.setPointerCapture(ev.pointerId); } catch (e) {} }
+          ev.preventDefault(); });
+        wrap.addEventListener('pointermove', function (ev) {
+          if (!pontos[ev.pointerId]) return;
+          var ids = Object.keys(pontos);
+          var escalaTela = 640 / Math.max(1, wrap.clientWidth || 320);
+          if (ids.length === 1) {
+            ctx.ox += (ev.clientX - pontos[ev.pointerId].x) * escalaTela;
+            ctx.oy += (ev.clientY - pontos[ev.pointerId].y) * escalaTela;
+          }
+          pontos[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+          if (ids.length === 2) {
+            var a = pontos[ids[0]], b = pontos[ids[1]];
+            var dist = Math.hypot(a.x - b.x, a.y - b.y);
+            if (ctx._pinca && dist > 0) {
+              ctx.zoom = Math.min(4, Math.max(1, ctx.zoom * dist / ctx._pinca));
+              var z = document.getElementById('nv-crop-zoom');
+              if (z) z.value = ctx.zoom; }
+            ctx._pinca = dist; }
+          desenharCrop(); ev.preventDefault(); });
+        var soltar = function (ev) { delete pontos[ev.pointerId]; ctx._pinca = 0; };
+        wrap.addEventListener('pointerup', soltar);
+        wrap.addEventListener('pointercancel', soltar); }
+      desenharCrop(); } catch (e) { /* ignora */ } }
+  function carregarImagemRetrato(file) {
+    if (!file || !/^image\//.test(file.type || '')) {
+      mensagemModal('Escolha um arquivo de imagem (foto, desenho, print…).'); return; }
+    if (file.size > 25 * 1024 * 1024) {
+      mensagemModal('Essa imagem é grande demais (acima de 25 MB). Escolha outra.'); return; }
+    var pronto = function (img) { if (!retratoCtx) return;
+      retratoCtx.img = img; retratoCtx.zoom = 1;
+      var r = recorteRetrato(img.width, img.height, 640, 1, 0, 0);
+      retratoCtx.ox = (640 - r.dw) / 2; retratoCtx.oy = (640 - r.dh) / 2;
+      try { var fundo = document.getElementById('nv-modal-fundo');
+        if (fundo) fundo.innerHTML = '<div class="nv-modal" role="dialog" ' +
+          'aria-modal="true" aria-label="Retrato do personagem">' +
+          modalRetratoHtml() + '</div>'; } catch (e) { /* ignora */ }
+      ligarCropRetrato(); };
+    var falhou = function () { mensagemModal('Não consegui abrir essa imagem. Tente outra (JPG ou PNG).'); };
+    try { if (typeof createImageBitmap === 'function') {
+        createImageBitmap(file, { imageOrientation: 'from-image' })
+          .then(pronto).catch(function () {
+            createImageBitmap(file).then(pronto).catch(falhou); });
+        return; } } catch (e) { /* cai no Image */ }
+    try { var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { pronto(img); };
+      img.onerror = falhou;
+      img.src = url; } catch (e) { falhou(); } }
+  function gerarRetratoComprimido() { var ctx = retratoCtx;
+    if (!ctx || !ctx.img) return null;
+    var candidatas = tentativasRetrato().map(function (t) {
+      try { var cv = document.createElement('canvas');
+        cv.width = t.lado; cv.height = t.lado;
+        var g = cv.getContext('2d');
+        var r = recorteRetrato(ctx.img.width, ctx.img.height, 640, ctx.zoom, ctx.ox, ctx.oy);
+        g.fillStyle = '#111'; g.fillRect(0, 0, t.lado, t.lado);
+        g.drawImage(ctx.img, r.sx, r.sy, r.sw, r.sh, 0, 0, t.lado, t.lado);
+        return cv.toDataURL('image/jpeg', t.q); } catch (e) { return null; } });
+    return escolherRetrato(candidatas, RETRATO_MAX_BYTES); }
+  function persistirRetrato() { var ctx = retratoCtx;
+    if (!ctx) return;
+    if (ctx.fonte === 'gm') { agendarSalvarGmEdit(); atualizarBannerGm(); }
+    else { persistirLocais();
+      var entrada = estado.map[ctx.sheet.id];
+      if (entrada) { entrada.lastEditAt = Date.now(); salvarEstado(); }
+      hashAnterior[ctx.sheet.id] = hashSheet(ctx.sheet);
+      if (sessao) agendarSync('retrato', 400); }
+    atualizarBarraRetrato(); }
+  function salvarRetrato() { var ctx = retratoCtx;
+    if (!ctx || !ctx.img) return;
+    var dataUrl = gerarRetratoComprimido();
+    if (!dataUrl || !retratoValido(dataUrl)) {
+      mensagemModal('Não consegui preparar a imagem. Tente outra.'); return; }
+    aplicarRetrato(ctx.sheet, dataUrl);
+    // OP aberto na tela: espelha nas variáveis do cartão da aba Status.
+    try { if (sysOf(ctx.sheet) === 'op' && typeof OP !== 'undefined' && OP && OP.load &&
+        OP.S && OP.S.id === ctx.sheet.id) OP.load(ctx.sheet); } catch (e) { /* ignora */ }
+    persistirRetrato();
+    fecharModal();
+    var kb = Math.round(bytesDataUrl(dataUrl) / 1024);
+    toast('🖼️ Retrato salvo (' + kb + ' KB)' +
+      (bytesDataUrl(dataUrl) > RETRATO_MAX_BYTES ? ' — ficou acima do alvo, mas sincroniza.' : '.')); }
+  function removerRetrato() { var ctx = retratoCtx;
+    if (!ctx) return;
+    aplicarRetrato(ctx.sheet, null);
+    try { if (sysOf(ctx.sheet) === 'op' && typeof OP !== 'undefined' && OP && OP.load &&
+        OP.S && OP.S.id === ctx.sheet.id) OP.load(ctx.sheet); } catch (e) { /* ignora */ }
+    persistirRetrato();
+    fecharModal();
+    toast('Retrato removido.'); }
 
   /* ==================== campanhas: UI e ações (Fase 2) ==================== */
   function erroCampanhaAmigavel(e) { var msg = String((e && e.message) || '');
@@ -18287,7 +18576,9 @@ const NUVEM = (() => { 'use strict';
         var minha = sessao && f.sheet.owner === sessao.user.id;
         var rotulo = minha ? 'Abrir minha ficha'
           : (ehMestre ? 'Abrir e editar' : 'Ver ficha');
-        return '<div class="nv-membro"><span class="nv-membro-nome"><b>' +
+        return '<div class="nv-membro">' +
+          avatarRetratoHtml(f.sheet.name, retratoDe(Object.assign({}, f.sheet, f.sheet.data)), 'nv-retrato-mini') +
+          '<span class="nv-membro-nome"><b>' +
           escHtml(f.sheet.name || 'Sem nome') + '</b><br><span class="nv-sub">' +
           escHtml(SYS_NOMES[f.sheet.sys] || f.sheet.sys) + ' · de ' +
           escHtml(f.donoNome || 'Jogador(a)') + '</span></span>' +
@@ -18375,6 +18666,7 @@ const NUVEM = (() => { 'use strict';
     if (!opts.silencioso) { renderCampanha(); renderEscudo(); renderCombate(); }
     var enc = encodeURIComponent(id);
     var camposFicha = 'sheet_id,added_by,created_at,sheets(id,owner,sys,name,version,updated_at' +
+      ',retrato:data->>_retrato,imgLegado:data->>img' +
       (opts.dados ? ',data' : '') + ')';
     function buscar() { return Promise.all([
         apiFetch('/rest/v1/campaigns?id=eq.' + enc +
@@ -18634,7 +18926,8 @@ const NUVEM = (() => { 'use strict';
   function bannerGmHtml() { var estadoTxt = !gmEdit ? '' : gmEdit.erro
       ? '⚠️ ' + escHtml(gmEdit.erro)
       : gmEdit.salvando ? 'Salvando…' : 'Salvo na nuvem ✓';
-    return '<span>✏️ <b>Editando ficha de ' + escHtml(gmEdit.ownerName || 'jogador(a)') +
+    return avatarRetratoHtml(nameOf(gmEdit.sheet), retratoDe(gmEdit.sheet), 'nv-retrato-mini') +
+      '<span>✏️ <b>Editando ficha de ' + escHtml(gmEdit.ownerName || 'jogador(a)') +
       ' (mestre)</b> — as mudanças sincronizam para o dono</span>' +
       '<span class="nv-share-quando">' + estadoTxt + '</span>' +
       '<a href="#campanha/' + gmEdit.campaignId + '">← Voltar à campanha</a>'; }
@@ -18664,6 +18957,7 @@ const NUVEM = (() => { 'use strict';
       if (typeof sheet !== 'function') throw new Error('renderizador indisponível');
       sheet();
       atualizarBannerGm();
+      atualizarBarraRetrato();
       atualizarBotaoCompartilhar();
       return true; } catch (e) { toast('Não consegui abrir a ficha para editar.');
       return false; } }
@@ -20109,7 +20403,8 @@ const NUVEM = (() => { 'use strict';
       var quandoC = viewer.updatedAt
         ? '<span class="nv-share-quando">atualizada ' +
           escHtml(formatarQuando(toMs(viewer.updatedAt))) + ' · atualiza sozinha</span>' : '';
-      return '<span>👁️ <b>Ficha de ' + escHtml(viewer.ownerName || 'jogador(a)') +
+      return avatarRetratoHtml(nameOf(viewer.sheet), retratoDe(viewer.sheet), 'nv-retrato-mini') +
+        '<span>👁️ <b>Ficha de ' + escHtml(viewer.ownerName || 'jogador(a)') +
         '</b> — somente leitura</span>' + quandoC +
         '<a href="#campanha/' + viewer.campaignId + '">← Voltar à campanha</a>'; }
     var quem = viewer && viewer.ownerName
@@ -20120,7 +20415,8 @@ const NUVEM = (() => { 'use strict';
         escHtml(formatarQuando(toMs(viewer.updatedAt))) + ' · atualiza sozinha</span>' : '';
     var casa = '/';
     try { casa = location.pathname || '/'; } catch (e) { /* ignora */ }
-    return '<span>👁️ <b>' + quem + '</b> — somente leitura</span>' + quando +
+    return avatarRetratoHtml(nameOf(viewer.sheet), retratoDe(viewer.sheet), 'nv-retrato-mini') +
+      '<span>👁️ <b>' + quem + '</b> — somente leitura</span>' + quando +
       '<a href="' + escHtml(casa) + '">Ir para o Projeto: Mechamaru</a>'; }
 
   function atualizarBannerViewer() { if (!navegadorReal() || !viewer) return;
@@ -20165,6 +20461,7 @@ const NUVEM = (() => { 'use strict';
       if (typeof sheet !== 'function') throw new Error('renderizador indisponível');
       sheet();
       atualizarBannerViewer();
+      atualizarBarraRetrato();
       if (preservarScroll && y) { try { window.scrollTo(0, y); } catch (e) { /* ignora */ } }
       return true; } catch (e) { telaViewer(erroViewerHtml('Não consegui mostrar esta ficha',
         'A ficha compartilhada chegou, mas a tela dela falhou ao abrir neste ' +
@@ -20279,6 +20576,7 @@ const NUVEM = (() => { 'use strict';
         if (initTentativas++ < 1 && protocolo() && typeof setTimeout === 'function') { setTimeout(init, 300); }
         return; }
       injetarCss();
+      instalarObservadorRetrato();
       instalarHookDeSave();
       instalarGatilhos();
       snapshotLogsLocais();
@@ -20382,6 +20680,10 @@ const NUVEM = (() => { 'use strict';
         feedIndisponivel: !!camp.feedIndisponivel,
         oculto: !!(camp.atual && camp.atual.campanha.hidden_from_players) }; },
     salvarGmEdit: salvarGmEdit,
+    abrirRetrato: abrirRetrato,
+    retratoState: function () { var ctx = contextoRetrato();
+      return ctx ? { fonte: ctx.fonte, editavel: ctx.editavel,
+        temRetrato: !!retratoDe(ctx.sheet) } : null; },
     campState: function () { return { lista: camp.lista ? camp.lista.map(function (i) {
           return { id: i.campanha.id, nome: i.campanha.name, sys: i.campanha.sys,
                    papel: i.papel, membros: i.membros }; }) : null,
@@ -20389,7 +20691,8 @@ const NUVEM = (() => { 'use strict';
           sys: camp.atual.campanha.sys, papel: camp.atual.papel,
           membros: camp.atual.membros.map(function (m) { return { user_id: m.user_id, role: m.role, nome: m.nome }; }),
           fichas: camp.atual.fichas.map(function (f) { return { sheet_id: f.sheet_id,
-            owner: f.sheet.owner, nome: f.sheet.name, donoNome: f.donoNome }; }) } : null,
+            owner: f.sheet.owner, nome: f.sheet.name, donoNome: f.donoNome,
+            temRetrato: !!retratoDe(Object.assign({}, f.sheet, f.sheet.data)) }; }) } : null,
         filtroSys: camp.filtroSys || null,
         conviteToken: camp.conviteToken === undefined ? undefined : camp.conviteToken,
         erro: camp.erro || '', msg: camp.msg || '' }; },
@@ -20426,6 +20729,11 @@ const NUVEM = (() => { 'use strict';
       normalizarEntradaLog: normalizarEntradaLog,
       formatarDataRolagem: formatarDataRolagem, normalizarRolagem: normalizarRolagem,
       montarJoinRealtime: montarJoinRealtime, parseMensagemRealtime: parseMensagemRealtime,
+      retratoDe: retratoDe, retratoValido: retratoValido,
+      aplicarRetrato: aplicarRetrato, bytesDataUrl: bytesDataUrl,
+      recorteRetrato: recorteRetrato, tentativasRetrato: tentativasRetrato,
+      escolherRetrato: escolherRetrato, avatarRetratoHtml: avatarRetratoHtml,
+      RETRATO_MAX_BYTES: RETRATO_MAX_BYTES,
       SYS_LIST: SYS_LIST.slice(), LIMITE_BYTES: LIMITE_BYTES } };
 
   // Init adiado e só em navegador real (http/https/file). No harness de
