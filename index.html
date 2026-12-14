@@ -16811,6 +16811,12 @@ const NUVEM = (() => { 'use strict';
   function sysOf(sheet) { if (isObj(sheet) && typeof sheet.sys === 'string' && sheet.sys) { return sheet.sys.toLowerCase(); }
     return 'vtm'; }
   function sysConhecido(sys) { return SYS_LIST.indexOf(sys) >= 0; }
+  // Tema (data-sys) das telas de campanha: sistema conhecido veste a
+  // aparência dele ('' é a base Vampiro do arquivo original); sem sistema
+  // (lista global/convite inválido) é o tema neutro da home. Antes,
+  // telaCampanha zerava sempre e tudo saía com cara de Vampiro.
+  function temaCampanha(sys) { if (sys === 'vtm') return '';
+    return sysConhecido(sys) ? sys : 'home'; }
   function nameOf(sheet) { if (isObj(sheet)) { var candidatos = [sheet.name, sheet.nome, sheet.characterName, sheet.personagem];
       for (var i = 0; i < candidatos.length; i++) { if (typeof candidatos[i] === 'string' && candidatos[i].trim()) {
           return candidatos[i].trim().slice(0, 200); } } }
@@ -17597,7 +17603,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-btn{appearance:none;border:1px solid var(--line,var(--ln,#ddd));cursor:pointer;',
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
     'padding:8px 14px;font-size:14px;font-weight:600;min-height:40px}', '.nv-btn:active{transform:scale(.98)}',
-    '.nv-btn.nv-primario{background:var(--acc,#5a3fd4);border-color:var(--acc,#5a3fd4);color:#fff}', '.nv-btn[disabled]{opacity:.55;cursor:default}',
+    '.nv-btn.nv-primario{background:var(--acc,var(--hero-acc,#5a3fd4));border-color:var(--acc,var(--hero-acc,#5a3fd4));color:#fff}', '.nv-btn[disabled]{opacity:.55;cursor:default}',
     '.nv-pill{position:fixed;right:12px;bottom:12px;z-index:9990;border:none;cursor:pointer;',
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
     'box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px 14px;font-size:13px;font-weight:600;', 'border:1px solid var(--line,var(--ln,#ddd))}',
@@ -17614,7 +17620,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-modal .nv-linha{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}', '.nv-modal .nv-linha .nv-btn{flex:1}',
     '.nv-modal input[type=email]{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;',
     'border:1px solid var(--line,var(--ln,#ccc));background:var(--bg,#fff);color:var(--ink,#222);', 'font-size:16px;margin:6px 0}',
-    '.nv-aviso{border:1px solid var(--acc,#5a3fd4);border-radius:14px;padding:12px;margin:14px 0}', '.nv-aviso b{display:block;margin-bottom:6px}',
+    '.nv-aviso{border:1px solid var(--acc,var(--hero-acc,#5a3fd4));border-radius:14px;padding:12px;margin:14px 0}', '.nv-aviso b{display:block;margin-bottom:6px}',
     '.nv-lista{list-style:none;margin:10px 0;padding:0}', '.nv-lista li{display:flex;gap:8px;align-items:baseline;padding:7px 2px;',
     'border-bottom:1px solid var(--line,var(--ln,#eee))}',
     '.nv-lista .nv-ficha-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -17653,7 +17659,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-camp-card img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}',
     '.nv-camp-card .nv-camp-nome{font-weight:800;font-size:17px;display:block}',
     '.nv-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;',
-    'background:var(--acc,#5a3fd4);color:#fff;vertical-align:middle}',
+    'background:var(--acc,var(--hero-acc,#5a3fd4));color:#fff;vertical-align:middle}',
     '.nv-badge.nv-badge-jog{background:var(--line,var(--ln,#ddd));color:var(--ink,#222)}',
     '.nv-camp-capa{width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin:8px 0}',
     '.nv-camp-sec{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:14px;margin:14px 0;',
@@ -17677,7 +17683,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-agente{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:14px;background:var(--panel,var(--pn,#fff))}',
     '.nv-agente-topo{display:flex;gap:10px;align-items:center;margin-bottom:8px}',
     '.nv-agente-topo img{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none}',
-    '.nv-monograma{width:52px;height:52px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;background:var(--acc,#5a3fd4);color:#fff}',
+    '.nv-monograma{width:52px;height:52px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;background:var(--acc,var(--hero-acc,#5a3fd4));color:#fff}',
     '.nv-agente-nome{font-weight:800;font-size:17px;line-height:1.2}',
     '.nv-res{margin:8px 0}.nv-res-topo{display:flex;justify-content:space-between;font-size:13px;font-weight:700}',
     '.nv-res-trilho{height:12px;border-radius:999px;background:var(--line,var(--ln,#e3e3e3));overflow:hidden;margin:3px 0}',
@@ -17693,7 +17699,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-ao-vivo{font-size:13px;color:var(--mute,var(--mut,#666))}',
     /* Combates (Fase 4) */
     '.nv-combatente{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:12px;margin:10px 0;background:var(--panel,var(--pn,#fff))}',
-    '.nv-combatente.nv-turno{border-color:var(--acc,#5a3fd4);box-shadow:0 0 0 2px var(--acc,#5a3fd4)}',
+    '.nv-combatente.nv-turno{border-color:var(--acc,var(--hero-acc,#5a3fd4));box-shadow:0 0 0 2px var(--acc,var(--hero-acc,#5a3fd4))}',
     '.nv-combatente.nv-oculto{opacity:.75;border-style:dashed}',
     '.nv-combatente-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}',
     '.nv-combatente-topo img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}',
@@ -18093,7 +18099,8 @@ const NUVEM = (() => { 'use strict';
     if (e && e.offline) return 'Você está sem conexão agora. Conecte e tente de novo.';
     return msg || 'Algo falhou ao falar com a nuvem. Tente de novo.'; }
 
-  function telaCampanha(html) { try { document.documentElement.dataset.sys = '';
+  function telaCampanha(html, sys) { try {
+      document.documentElement.dataset.sys = temaCampanha(sys);
       var app = document.getElementById('app');
       if (app) { if (app.classList && app.classList.remove) app.classList.remove('play');
         app.innerHTML = html; } } catch (e) { /* ignora */ } }
@@ -18118,7 +18125,7 @@ const NUVEM = (() => { 'use strict';
       'e edita as fichas da mesa. Para isso precisa de conta (grátis) — ' +
       'sem conta, suas fichas locais continuam funcionando como sempre.</p>' +
       '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
-      'onclick="NUVEM.open()">Entrar com Google</button></div></div></div>'); }
+      'onclick="NUVEM.open()">Entrar com Google</button></div></div></div>', camp.filtroSys); }
 
   function irParaCampanhas(sys) { var alvo = '#campanhas' +
       (sys && sysConhecido(sys) ? '/' + sys : '');
@@ -18176,7 +18183,7 @@ const NUVEM = (() => { 'use strict';
 
   function renderListaCampanhas() { if (!sessao) { telaLoginCampanha(); return; }
     injetarCss();
-    telaCampanha(listaCampanhasHtml()); }
+    telaCampanha(listaCampanhasHtml(), camp.filtroSys); }
 
   function carregarCampanhas() { if (!sessao) { renderListaCampanhas(); return Promise.resolve(false); }
     camp.carregando = true; camp.erro = '';
@@ -18353,7 +18360,7 @@ const NUVEM = (() => { 'use strict';
 
   function renderCampanha() { if (!sessao) { telaLoginCampanha(); return; }
     injetarCss();
-    telaCampanha(campanhaHtml()); }
+    telaCampanha(campanhaHtml(), camp.atual && camp.atual.campanha.sys); }
 
   function carregarCampanha(id, opts) { opts = opts || {};
     if (!sessao) { renderCampanha(); return Promise.resolve(false); }
@@ -18868,7 +18875,7 @@ const NUVEM = (() => { 'use strict';
   function renderEscudo() { var rota = parseCampaignRoute(rotaAtual());
     if (!rota || rota.tipo !== 'escudo') return;
     if (!sessao) { telaLoginCampanha(); return; }
-    injetarCss(); telaCampanha(escudoHtml()); }
+    injetarCss(); telaCampanha(escudoHtml(), camp.atual && camp.atual.campanha.sys); }
   function buscarEscudo(valor) { camp.buscaEscudo = String(valor || '');
     try { var caixa = document.getElementById('nv-escudo-cards');
       if (caixa) caixa.innerHTML = cartoesEscudoHtml(); } catch (e) { /* ignora */ } }
@@ -19211,7 +19218,7 @@ const NUVEM = (() => { 'use strict';
   function renderCombate() { var rota = parseCampaignRoute(rotaAtual());
     if (!rota || rota.tipo !== 'combate') return;
     if (!sessao) { telaLoginCampanha(); return; }
-    injetarCss(); telaCampanha(combateHtml()); }
+    injetarCss(); telaCampanha(combateHtml(), camp.atual && camp.atual.campanha.sys); }
 
   /* ------------------------- ações do combate ---------------------------- */
   function patchCombate(corpo) { if (!ehMestreAtual() || !camp.combateAtual) {
@@ -19573,7 +19580,8 @@ const NUVEM = (() => { 'use strict';
     return html + '<p class="nv-status">' + escHtml(ctx.msg || '') + '</p></div></div>'; }
 
   function renderConvite() { injetarCss();
-    telaCampanha(conviteHtml()); }
+    telaCampanha(conviteHtml(),
+      conviteCtx && conviteCtx.previa && conviteCtx.previa.sys); }
 
   function mostrarConvite(token) { conviteCtx = { token: token, previa: null,
       carregando: true, erro: '', msg: '', entrando: false };
@@ -20398,6 +20406,7 @@ const NUVEM = (() => { 'use strict';
       normalizarLinhaCompartilhada: normalizarLinhaCompartilhada, viewerClickAllowed: viewerClickAllowed,
       parseInviteToken: parseInviteToken, buildInviteLink: buildInviteLink,
       parseCampaignRoute: parseCampaignRoute, papelRotulo: papelRotulo,
+      temaCampanha: temaCampanha,
       podeEditarFichaCampanha: podeEditarFichaCampanha,
       fichaCompativelCampanha: fichaCompativelCampanha,
       validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
