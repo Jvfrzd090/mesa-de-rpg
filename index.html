@@ -16631,16 +16631,25 @@ const VCONTENT = (() => {
      cada ~15 s (pausa com a aba oculta). Token inválido/revogado mostra
      tela amigável em pt-BR, sem tocar nas fichas de quem abriu.
 
-   FASE 2 (campanha sincronizada) — pontos de extensão, sem pintar canto:
-   - Novas tabelas (campaigns, campaign_members, campaign_sheets) entram
-     como chamadas REST irmãs em apiFetch(); o RLS ganha políticas de
-     mestre/jogador sem mudar a tabela sheets nem este protocolo.
-   - planSync() já separa planejamento puro de execução: uma ficha de
-     campanha pode reusar hash/versão/conflito com outro "mapa".
-   - Realtime (feed de rolagens, escudo do mestre ao vivo) seria um
-     WebSocket opcional ligado só dentro da tela de campanha — ver o stub
-     comentado assinarRealtimeFase2() no fim do módulo. Não ligar na Fase 1:
-     conexão aberta à toa gasta o plano gratuito e bateria no celular.
+   FASE 2 (campanhas + convites + mestre edita, 2026-12-14):
+   - Quem cria a campanha é o mestre dela e gerencia os jogadores;
+     QUALQUER pessoa logada pode criar campanha (decisão do João).
+     Campanha de um sistema só. Schema/RLS/RPCs em
+     nuvem/fase2-campanhas.sql (parent roda no SQL Editor): campaigns,
+     campaign_members, campaign_sheets; entrada só pela RPC
+     join_campaign(token); token de convite legível só pelo mestre (RPC).
+   - UI em rotas próprias #campanhas e #campanha/<id> renderizadas por
+     este módulo dentro do #app (a view() do app ignora essas rotas).
+     Convite ?convite=<token>: prévia sem login, login Google preservando
+     o convite (localStorage), entrar e cair na página da campanha.
+   - Mestre abre a ficha de um jogador EDITÁVEL (banner "Editando ficha
+     de X (mestre)"): a ficha vive só em memória (fora de chars/vtm5,
+     como o visualizador) e cada save() da tela vira PATCH na linha da
+     nuvem do dono (versão+1, última escrita vence). Excluir/importar/
+     wizard ficam bloqueados nessa tela. Jogador vendo ficha de outro
+     jogador reusa o visualizador somente leitura (poll ~15 s).
+   - Realtime (feed/escudo ao vivo) é Fase 3: stub assinarRealtimeFase2()
+     no fim do módulo, NÃO ligar agora (plano gratuito/bateria).
    ============================================================================ */
 const NUVEM = (() => { 'use strict';
 
@@ -16652,6 +16661,7 @@ const NUVEM = (() => { 'use strict';
   var K_CONFLITOS = 'mesa-nuvem-conflitos';
   var K_LIXEIRA = 'mesa-nuvem-lixeira';
   var K_PKCE = 'mesa-nuvem-pkce';
+  var K_CONVITE = 'mesa-nuvem-convite-pendente'; // convite guardado durante o login
   var K_FICHAS = 'vtm5';               // chave histórica das fichas locais
   var LIMITE_BYTES = 1900000;          // coluna aceita 2 MB; margem de folga
   var TETO_BACKUPS = 20;               // conflitos e lixeira
@@ -16990,6 +17000,55 @@ const NUVEM = (() => { 'use strict';
     if (i.ehAba) return true;
     return false; }
 
+  /* --------------------- campanhas (Fase 2, puro) ------------------------ */
+  // Token do link de convite ?convite=<uuid> (mesma regra do ?ficha=).
+  function parseInviteToken(search) { if (typeof search !== 'string' || !search) return null;
+    var s = search.replace(/^\?/, ''), achado = null;
+    s.split('&').forEach(function (par) { var i = par.indexOf('=');
+      if (i < 0) return;
+      if (par.slice(0, i) === 'convite') { var v = par.slice(i + 1);
+        try { v = decodeURIComponent(v); } catch (e) { /* mantém cru */ }
+        achado = v.trim(); } });
+    return ehUuid(achado) ? achado.toLowerCase() : null; }
+  function buildInviteLink(origin, pathname, token) { if (!ehUuid(token)) return '';
+    var base = (typeof origin === 'string' && origin ? origin : '') +
+      (typeof pathname === 'string' && pathname ? pathname : '/');
+    return base + '?convite=' + token.toLowerCase(); }
+  // Rotas da Fase 2: #campanhas | #campanha/<uuid> |
+  // #campanha/<uuid>/ficha/<sheetId>. Qualquer outra coisa -> null.
+  function parseCampaignRoute(hash) { if (typeof hash !== 'string') return null;
+    if (hash === '#campanhas') return { tipo: 'lista' };
+    var m = /^#campanha\/([0-9a-f-]{36})(?:\/ficha\/([^\/]+))?$/i.exec(hash);
+    if (!m || !ehUuid(m[1])) return null;
+    if (m[2]) { var sid = m[2];
+      try { sid = decodeURIComponent(sid); } catch (e) { /* mantém cru */ }
+      return { tipo: 'ficha', id: m[1].toLowerCase(), sheetId: sid }; }
+    return { tipo: 'campanha', id: m[1].toLowerCase() }; }
+  function papelRotulo(role) { return role === 'gm' ? 'Mestre' : 'Jogador'; }
+  // Quem edita a ficha dentro da campanha: o dono, sempre; o mestre, as
+  // fichas colocadas na campanha dele. Outro jogador só vê.
+  function podeEditarFichaCampanha(meuId, donoId, papel) {
+    return !!meuId && !!donoId && (meuId === donoId || papel === 'gm'); }
+  function fichaCompativelCampanha(sysFicha, sysCampanha) {
+    return !!sysFicha && !!sysCampanha && sysFicha === sysCampanha; }
+  // Validação da Nova Campanha (a mesma regra roda no banco: nome 1–120,
+  // sistema da lista branca, capa opcional até 1000 caracteres).
+  function validarNovaCampanha(nome, sys, capa) { var n = String(nome || '').trim();
+    if (!n) return { ok: false, erro: 'Dê um nome para a campanha.' };
+    if (n.length > 120) return { ok: false, erro: 'Nome muito longo (máx. 120 caracteres).' };
+    if (!sysConhecido(sys)) return { ok: false, erro: 'Escolha o sistema da campanha.' };
+    var c = String(capa || '').trim();
+    if (c && !/^https?:\/\//i.test(c)) return { ok: false, erro: 'A capa precisa ser um link de imagem (https://…).' };
+    if (c.length > 1000) return { ok: false, erro: 'Link da capa muito longo.' };
+    return { ok: true, nome: n, sys: sys, coverUrl: c || null }; }
+  function normalizarConvite(resp) { var linha = Array.isArray(resp) ? resp[0] : resp;
+    if (!isObj(linha) || typeof linha.name !== 'string') return null;
+    return { name: linha.name,
+      sys: typeof linha.sys === 'string' ? linha.sys.toLowerCase() : '',
+      coverUrl: typeof linha.cover_url === 'string' && linha.cover_url ? linha.cover_url : null,
+      gmName: typeof linha.gm_name === 'string' && linha.gm_name.trim() ? linha.gm_name.trim() : null,
+      memberCount: Number(linha.member_count) || 0 }; }
+
   /* ====================== armazenamento local guardado ===================== */
   var memoriaFallback = {}; // se localStorage não existir/estiver bloqueado
   function lsGet(chave) { try { if (typeof localStorage !== 'undefined' && localStorage &&
@@ -17040,8 +17099,12 @@ const NUVEM = (() => { 'use strict';
   var modalAberto = false;
   var modalTipo = 'conta';         // 'conta' | 'compartilhar'
   var shareCtx = null;             // {localId, token, link, carregando, erro}
-  var viewer = null;               // visualizador somente leitura (link ?ficha=)
+  var viewer = null;               // visualizador somente leitura (?ficha= ou campanha)
   var shareBtnEl = null;           // botão flutuante "🔗 Compartilhar" da ficha
+  var camp = { lista: null, atual: null, carregando: false, erro: '',
+               novaAberta: false, conviteToken: undefined, msg: '' };
+  var gmEdit = null;               // mestre editando ficha de jogador (memória)
+  var conviteCtx = null;           // tela do link ?convite=<token>
 
   function salvarSessao() { if (sessao) gravarJson(K_SESSAO, sessao); else lsDel(K_SESSAO); }
   function salvarEstado() { gravarJson(K_ESTADO, estado); }
@@ -17100,6 +17163,8 @@ const NUVEM = (() => { 'use strict';
   // Ficha aberta/wizard (#sistema/ficha/..., palavras de edição) nunca é
   // redesenhada por baixo do usuário: vira toast e ele recarrega quando quiser.
   function rotaSeguraParaRender() { var h = rotaAtual();
+    if (conviteCtx) return false; // tela de convite não é redesenhada pelo sync
+    if (parseCampaignRoute(h)) return false; // telas de campanha se redesenham sozinhas
     if (h === '' || h === '#') return true;
     if (!/^#[A-Za-z][A-Za-z0-9_-]*$/.test(h)) return false;
     return !/(ficha|editar|novo|nova|wizard|jogar|play|criar)/i.test(h); }
@@ -17162,7 +17227,35 @@ const NUVEM = (() => { 'use strict';
     'body.nv-viewer input,body.nv-viewer select,body.nv-viewer textarea{pointer-events:none!important}',
     '@media(max-width:640px){.nv-bar{font-size:14px}.nv-btn{padding:8px 12px}',
     '.nv-pill{bottom:10px;right:10px}.nv-share-pill{bottom:10px;left:10px}}',
-    '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner{display:none!important}}' ].join('');
+    '.nv-camp{max-width:860px;margin:0 auto;padding:8px 2px 40px}',
+    '.nv-camp h1{margin:6px 0}.nv-camp .nv-sub{color:var(--mute,var(--mut,#666))}',
+    '.nv-camp-card{display:flex;gap:12px;align-items:center;width:100%;text-align:left;cursor:pointer;',
+    'border:1px solid var(--line,var(--ln,#ddd));background:var(--panel,var(--pn,#fff));color:var(--ink,#222);',
+    'border-radius:16px;padding:14px;margin:10px 0;font-size:15px;box-sizing:border-box}',
+    '.nv-camp-card img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}',
+    '.nv-camp-card .nv-camp-nome{font-weight:800;font-size:17px;display:block}',
+    '.nv-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;',
+    'background:var(--acc,#5a3fd4);color:#fff;vertical-align:middle}',
+    '.nv-badge.nv-badge-jog{background:var(--line,var(--ln,#ddd));color:var(--ink,#222)}',
+    '.nv-camp-capa{width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin:8px 0}',
+    '.nv-camp-sec{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:14px;margin:14px 0;',
+    'background:var(--panel,var(--pn,#fff))}',
+    '.nv-camp-sec h2{margin:0 0 10px;font-size:18px}',
+    '.nv-membro{display:flex;align-items:center;gap:10px;padding:8px 2px;flex-wrap:wrap;',
+    'border-bottom:1px solid var(--line,var(--ln,#eee))}',
+    '.nv-membro img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}',
+    '.nv-membro .nv-membro-nome{flex:1;min-width:120px;font-weight:600}',
+    '.nv-camp input[type=text],.nv-camp select{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;',
+    'border:1px solid var(--line,var(--ln,#ccc));background:var(--bg,#fff);color:var(--ink,#222);',
+    'font-size:16px;margin:6px 0}',
+    '.nv-camp label{display:block;font-weight:600;margin:10px 0 2px}',
+    '.nv-camp .nv-linha{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}',
+    '.nv-camp .nv-linha .nv-btn{flex:1}',
+    '.nv-camp .nv-perigo{border-color:#c0392b;color:#c0392b}',
+    '.nv-gm-banner{position:sticky;top:0;z-index:9989;display:flex;align-items:center;gap:10px;flex-wrap:wrap;',
+    'padding:10px 14px;background:#3d2b00;color:#ffe9b0;font-size:14px;line-height:1.35}',
+    '.nv-gm-banner a{color:#ffe9b0;font-weight:700;text-underline-offset:3px;margin-left:auto;white-space:nowrap}',
+    '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner,.nv-gm-banner{display:none!important}}' ].join('');
 
   function injetarCss() { try { if (document.getElementById('nuvem-css')) return;
       var st = document.createElement('style');
@@ -17194,7 +17287,7 @@ const NUVEM = (() => { 'use strict';
 
   var pillEl = null;
   function atualizarPill() { if (!navegadorReal()) return;
-    try { if (!sessao || viewer) { if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
+    try { if (!sessao || viewer || gmEdit) { if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
         pillEl = null;
         return; }
       injetarCss();
@@ -17213,7 +17306,8 @@ const NUVEM = (() => { 'use strict';
   // Barra da home (o coordenador insere antes de .choices.home). String pura
   // a partir do estado — nenhum acesso a DOM, segura no harness de teste.
   function barHtml() { try { if (!sessao) { return '<div class="nv-bar"><span class="nv-quem">☁️ Suas fichas ficam ' + 'neste aparelho.</span>' +
-          '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' + 'Entrar para sincronizar suas fichas</button></div>'; }
+          '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' + 'Entrar para sincronizar suas fichas</button>' +
+          '<button type="button" class="nv-btn" onclick="NUVEM.campanhas()">⚔️ Campanhas</button></div>'; }
       var u = sessao.user, pend = pendentesMigracao();
       var avatar = u.avatar
         ? '<img src="' + escHtml(u.avatar) + '" alt="" referrerpolicy="no-referrer">'
@@ -17223,7 +17317,8 @@ const NUVEM = (() => { 'use strict';
         '<span class="nv-status">' + escHtml(rotuloStatus()) + '</span></span>';
       if (pend > 0) { html += '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' +
           'Enviar ' + pend + (pend === 1 ? ' ficha local' : ' fichas locais') + '</button>'; }
-      html += '<button type="button" class="nv-btn" onclick="NUVEM.syncNow()">Sincronizar agora</button>' +
+      html += '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.campanhas()">⚔️ Campanhas</button>' +
+        '<button type="button" class="nv-btn" onclick="NUVEM.syncNow()">Sincronizar agora</button>' +
         '<button type="button" class="nv-btn" onclick="NUVEM.open()">Conta</button></div>';
       return html; } catch (e) { return ''; } }
 
@@ -17522,7 +17617,7 @@ const NUVEM = (() => { 'use strict';
   // Botão flutuante na ficha aberta (todos os sistemas, sem tocar em cada
   // tela): aparece só em rota de ficha pronta, some no visualizador.
   function atualizarBotaoCompartilhar() { if (!navegadorReal()) return;
-    try { var rota = viewer ? null : parseSheetRoute(rotaAtual());
+    try { var rota = (viewer || gmEdit) ? null : parseSheetRoute(rotaAtual());
       if (!rota) { if (shareBtnEl && shareBtnEl.parentNode) shareBtnEl.parentNode.removeChild(shareBtnEl);
         shareBtnEl = null;
         return; }
@@ -17536,6 +17631,660 @@ const NUVEM = (() => { 'use strict';
           if (r) abrirCompartilhar(r.localId); });
         document.body.appendChild(shareBtnEl); } } catch (e) { /* ignora */ }
   }
+
+  /* ==================== campanhas: UI e ações (Fase 2) ==================== */
+  function erroCampanhaAmigavel(e) { var msg = String((e && e.message) || '');
+    if (/campaign|PGRST205|42P01|relation|schema cache/i.test(msg) &&
+        /does not exist|not find|schema cache|relation/i.test(msg)) {
+      return 'As campanhas ainda não foram ativadas no servidor ' +
+        '(falta rodar o SQL da Fase 2 no Supabase). Suas fichas e a ' +
+        'sincronização continuam normais.'; }
+    if (e && e.offline) return 'Você está sem conexão agora. Conecte e tente de novo.';
+    return msg || 'Algo falhou ao falar com a nuvem. Tente de novo.'; }
+
+  function telaCampanha(html) { try { document.documentElement.dataset.sys = '';
+      var app = document.getElementById('app');
+      if (app) { if (app.classList && app.classList.remove) app.classList.remove('play');
+        app.innerHTML = html; } } catch (e) { /* ignora */ } }
+  function cabecaCampanha(titulo, sub) {
+    return '<p><a href="#">← Mesa de RPG</a></p><h1>' + escHtml(titulo) + '</h1>' +
+      (sub ? '<p class="nv-sub">' + sub + '</p>' : ''); }
+  function telaLoginCampanha() { telaCampanha('<div class="nv-camp">' +
+      cabecaCampanha('⚔️ Campanhas', '') +
+      '<div class="nv-camp-sec"><h2>Entre para ver suas campanhas</h2>' +
+      '<p>Campanha é a mesa sincronizada: o mestre cria, convida os ' +
+      'jogadores por link, cada um coloca sua ficha e o mestre acompanha ' +
+      'e edita as fichas da mesa. Para isso precisa de conta (grátis) — ' +
+      'sem conta, suas fichas locais continuam funcionando como sempre.</p>' +
+      '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+      'onclick="NUVEM.open()">Entrar com Google</button></div></div></div>'); }
+
+  function irParaCampanhas() { try { if (rotaAtual() === '#campanhas') tratarRotaCampanha();
+      else location.hash = '#campanhas'; } catch (e) { tratarRotaCampanha(); } }
+
+  /* --------------------------- lista de campanhas ------------------------ */
+  function listaCampanhasHtml() { var html = '<div class="nv-camp">' +
+      cabecaCampanha('⚔️ Campanhas', 'Quem cria a campanha é o mestre dela ' +
+        'e gerencia os jogadores. Qualquer pessoa pode criar uma.') +
+      '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+      'onclick="NUVEM.novaCampanha()">' + (camp.novaAberta ? 'Fechar' : '＋ Nova Campanha') + '</button></div>';
+    if (camp.novaAberta) { var opcoes = SYS_LIST.map(function (sys) {
+        return '<option value="' + sys + '">' + escHtml(SYS_NOMES[sys]) + '</option>'; }).join('');
+      html += '<div class="nv-camp-sec"><h2>Nova Campanha</h2>' +
+        '<label for="nv-camp-nome">Nome da campanha</label>' +
+        '<input type="text" id="nv-camp-nome" maxlength="120" placeholder="Ex.: Maldições do Anoitecer">' +
+        '<label for="nv-camp-sys">Sistema (um só por campanha)</label>' +
+        '<select id="nv-camp-sys">' + opcoes + '</select>' +
+        '<label for="nv-camp-capa">Capa (link de imagem, opcional)</label>' +
+        '<input type="text" id="nv-camp-capa" placeholder="https://…">' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.criarCampanha()">Criar campanha (você é o mestre)</button></div>' +
+        '<p class="nv-status" id="nv-camp-msg">' + escHtml(camp.msg || '') + '</p></div>'; }
+    if (camp.carregando && !camp.lista) html += '<p>Carregando suas campanhas…</p>';
+    else if (camp.erro) html += '<div class="nv-aviso"><b>Não deu para carregar</b>' +
+      escHtml(camp.erro) + '<div class="nv-linha"><button type="button" class="nv-btn" ' +
+      'onclick="NUVEM.campanhas()">Tentar de novo</button></div></div>';
+    else if (camp.lista && camp.lista.length) {
+      html += camp.lista.map(function (item) { var c = item.campanha;
+        return '<button type="button" class="nv-camp-card" onclick="NUVEM.abrirCampanha(\'' + c.id + '\')">' +
+          (c.cover_url ? '<img src="' + escHtml(c.cover_url) + '" alt="" referrerpolicy="no-referrer">' : '') +
+          '<span><span class="nv-camp-nome">' + escHtml(c.name) + '</span>' +
+          '<span class="nv-sub">' + escHtml(SYS_NOMES[c.sys] || c.sys) + ' · ' +
+          item.membros + (item.membros === 1 ? ' membro' : ' membros') + '</span></span>' +
+          '<span class="nv-badge' + (item.papel === 'gm' ? '' : ' nv-badge-jog') + '">' +
+          papelRotulo(item.papel) + '</span></button>'; }).join(''); }
+    else if (camp.lista) html += '<div class="nv-camp-sec"><p>Você ainda não está em ' +
+      'nenhuma campanha. Crie a sua (você vira o mestre) ou entre pelo link ' +
+      'de convite que o mestre da sua mesa enviar.</p></div>';
+    return html + '</div>'; }
+
+  function renderListaCampanhas() { if (!sessao) { telaLoginCampanha(); return; }
+    injetarCss();
+    telaCampanha(listaCampanhasHtml()); }
+
+  function carregarCampanhas() { if (!sessao) { renderListaCampanhas(); return Promise.resolve(false); }
+    camp.carregando = true; camp.erro = '';
+    renderListaCampanhas();
+    var meuId = sessao.user.id;
+    return sessaoFresca().then(function () { return Promise.all([
+        apiFetch('/rest/v1/campaign_members?user_id=eq.' + encodeURIComponent(meuId) +
+          '&select=role,joined_at,campaigns(id,owner,name,sys,cover_url,created_at,updated_at)' +
+          '&order=joined_at.asc'),
+        apiFetch('/rest/v1/campaign_members?select=campaign_id') ]); })
+      .then(function (res) { var linhas = Array.isArray(res[0]) ? res[0] : [];
+        var contagem = {};
+        (Array.isArray(res[1]) ? res[1] : []).forEach(function (m) {
+          contagem[m.campaign_id] = (contagem[m.campaign_id] || 0) + 1; });
+        camp.lista = linhas.filter(function (l) { return isObj(l.campaigns); })
+          .map(function (l) { return { campanha: l.campaigns, papel: l.role,
+            membros: contagem[l.campaigns.id] || 1 }; });
+        camp.carregando = false;
+        if (parseCampaignRoute(rotaAtual()) && parseCampaignRoute(rotaAtual()).tipo === 'lista') {
+          renderListaCampanhas(); }
+        return true; })
+      .catch(function (e) { camp.carregando = false;
+        camp.erro = erroCampanhaAmigavel(e);
+        if (parseCampaignRoute(rotaAtual()) && parseCampaignRoute(rotaAtual()).tipo === 'lista') {
+          renderListaCampanhas(); }
+        return false; }); }
+
+  function alternarNovaCampanha() { camp.novaAberta = !camp.novaAberta;
+    camp.msg = '';
+    renderListaCampanhas(); }
+
+  function criarCampanha() { if (!sessao) { abrirModal(); return Promise.resolve(false); }
+    function valor(id) { var el = null;
+      try { el = document.getElementById(id); } catch (e) { /* ignora */ }
+      return el ? el.value : ''; }
+    var v = validarNovaCampanha(valor('nv-camp-nome'), valor('nv-camp-sys'), valor('nv-camp-capa'));
+    if (!v.ok) { camp.msg = v.erro; renderListaCampanhas(); return Promise.resolve(false); }
+    var id = genUuid();
+    camp.msg = 'Criando…';
+    renderListaCampanhas();
+    return upsertPerfil().then(function () {
+      return apiFetch('/rest/v1/campaigns', { method: 'POST', prefer: 'return=minimal',
+        body: { id: id, owner: sessao.user.id, name: v.nome, sys: v.sys,
+                cover_url: v.coverUrl, invite_token: genUuid() } }); })
+      .then(function () { camp.novaAberta = false; camp.msg = ''; camp.lista = null;
+        toast('Campanha "' + v.nome + '" criada. Você é o mestre!');
+        try { location.hash = '#campanha/' + id; } catch (e) { /* ignora */ }
+        carregarCampanha(id);
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderListaCampanhas();
+        return false; }); }
+
+  /* --------------------------- página da campanha ------------------------ */
+  function nomeMembro(m) { return m.nome || 'Jogador(a)'; }
+  function campanhaHtml() { var atual = camp.atual;
+    if (!atual) return '<div class="nv-camp">' + cabecaCampanha('⚔️ Campanha', '') +
+      (camp.erro ? '<div class="nv-aviso"><b>Não deu para abrir</b>' + escHtml(camp.erro) +
+        '<div class="nv-linha"><button type="button" class="nv-btn" ' +
+        'onclick="NUVEM.campanhas()">Voltar às campanhas</button></div></div>'
+        : '<p>Carregando a campanha…</p>') + '</div>';
+    var c = atual.campanha, ehMestre = atual.papel === 'gm';
+    var html = '<div class="nv-camp"><p><a href="#campanhas">← Campanhas</a></p>' +
+      (c.cover_url ? '<img class="nv-camp-capa" src="' + escHtml(c.cover_url) +
+        '" alt="" referrerpolicy="no-referrer">' : '') +
+      '<h1>' + escHtml(c.name) + ' <span class="nv-badge' +
+      (ehMestre ? '' : ' nv-badge-jog') + '">' + papelRotulo(atual.papel) + '</span></h1>' +
+      '<p class="nv-sub">' + escHtml(SYS_NOMES[c.sys] || c.sys) + ' · ' +
+      atual.membros.length + (atual.membros.length === 1 ? ' membro' : ' membros') + '</p>';
+    if (camp.msg) html += '<p class="nv-status">' + escHtml(camp.msg) + '</p>';
+
+    // Jogadores
+    html += '<div class="nv-camp-sec"><h2>Jogadores</h2>' +
+      atual.membros.map(function (m) { var eu = sessao && m.user_id === sessao.user.id;
+        return '<div class="nv-membro">' +
+          (m.avatar ? '<img src="' + escHtml(m.avatar) + '" alt="" referrerpolicy="no-referrer">'
+                    : '<span aria-hidden="true">👤</span>') +
+          '<span class="nv-membro-nome">' + escHtml(nomeMembro(m)) + (eu ? ' (você)' : '') + '</span>' +
+          '<span class="nv-badge' + (m.role === 'gm' ? '' : ' nv-badge-jog') + '">' +
+          papelRotulo(m.role) + '</span>' +
+          (ehMestre && m.role === 'player'
+            ? '<button type="button" class="nv-btn nv-perigo" onclick="NUVEM.removerJogador(\'' +
+              m.user_id + '\')">Remover</button>' : '') + '</div>'; }).join('');
+    if (ehMestre) { html += '<div id="nv-convite-area">' + conviteAreaHtml() + '</div>'; }
+    html += '</div>';
+
+    // Fichas da campanha
+    html += '<div class="nv-camp-sec"><h2>Fichas da mesa</h2>';
+    if (atual.fichas.length) { html += atual.fichas.map(function (f) {
+        var minha = sessao && f.sheet.owner === sessao.user.id;
+        var rotulo = minha ? 'Abrir minha ficha'
+          : (ehMestre ? 'Abrir e editar' : 'Ver ficha');
+        return '<div class="nv-membro"><span class="nv-membro-nome"><b>' +
+          escHtml(f.sheet.name || 'Sem nome') + '</b><br><span class="nv-sub">' +
+          escHtml(SYS_NOMES[f.sheet.sys] || f.sheet.sys) + ' · de ' +
+          escHtml(f.donoNome || 'Jogador(a)') + '</span></span>' +
+          '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.abrirFichaCampanha(\'' +
+          f.sheet_id + '\')">' + rotulo + '</button>' +
+          ((minha || ehMestre)
+            ? '<button type="button" class="nv-btn" onclick="NUVEM.removerFichaCampanha(\'' +
+              f.sheet_id + '\')">Tirar da campanha</button>' : '') + '</div>'; }).join(''); }
+    else html += '<p>Nenhuma ficha na mesa ainda. Cada jogador coloca a sua aqui embaixo.</p>';
+    var candidatas = fichasCandidatasCampanha(c);
+    if (candidatas.length) { html += '<label for="nv-camp-ficha">Colocar minha ficha na campanha</label>' +
+        '<select id="nv-camp-ficha">' + candidatas.map(function (sh) {
+          return '<option value="' + escHtml(sh.id) + '">' + escHtml(nameOf(sh)) +
+            ' (' + escHtml(SYS_NOMES[sysOf(sh)] || sysOf(sh)) + ')</option>'; }).join('') + '</select>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.adicionarFicha()">Adicionar à campanha</button></div>' +
+        '<p class="nv-sub">Ao colocar, o mestre passa a ver e editar esta ficha ' +
+        'dentro da campanha. Tirar da campanha (ou sair dela) corta o acesso na hora.</p>'; }
+    else html += '<p class="nv-sub">Para colocar uma ficha, ela precisa ser de ' +
+      escHtml(SYS_NOMES[c.sys] || c.sys) + ' e estar sincronizada na sua conta. ' +
+      'Crie a ficha no sistema e sincronize em Conta.</p>';
+    html += '</div>';
+
+    // Gestão
+    if (ehMestre) { html += '<div class="nv-camp-sec"><h2>Gerenciar campanha</h2>' +
+        '<label for="nv-camp-renome">Nome</label>' +
+        '<input type="text" id="nv-camp-renome" maxlength="120" value="' + escHtml(c.name) + '">' +
+        '<label for="nv-camp-recapa">Capa (link de imagem, opcional)</label>' +
+        '<input type="text" id="nv-camp-recapa" value="' + escHtml(c.cover_url || '') + '">' +
+        '<div class="nv-linha"><button type="button" class="nv-btn" ' +
+        'onclick="NUVEM.renomearCampanha()">Salvar nome e capa</button></div>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-perigo" ' +
+        'onclick="NUVEM.apagarCampanha()">Apagar campanha</button></div>' +
+        '<p class="nv-sub">Apagar a campanha não apaga as fichas dos jogadores — ' +
+        'só desfaz a mesa e corta os acessos.</p></div>'; }
+    else { html += '<div class="nv-camp-sec"><h2>Sair da campanha</h2>' +
+        '<p>Ao sair, suas fichas saem da mesa e o mestre perde o acesso a elas.</p>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-perigo" ' +
+        'onclick="NUVEM.sairCampanha()">Sair da campanha</button></div></div>'; }
+    return html + '</div>'; }
+
+  function conviteAreaHtml() { if (camp.conviteToken === undefined) {
+      return '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.convidar()">🔗 Convidar jogadores</button></div>'; }
+    if (!camp.conviteToken) {
+      return '<p class="nv-sub">Convite desligado: ninguém entra por link agora.</p>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.regenerarConvite()">Gerar link de convite</button></div>'; }
+    var link = '';
+    try { link = buildInviteLink(location.origin, location.pathname, camp.conviteToken); }
+    catch (e) { link = buildInviteLink('', '/', camp.conviteToken); }
+    return '<label for="nv-convite-link">Link de convite (quem tiver, entra como jogador)</label>' +
+      '<input type="text" id="nv-convite-link" readonly value="' + escHtml(link) + '">' +
+      '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+      'onclick="NUVEM.copiarConvite()">Copiar link</button>' +
+      '<button type="button" class="nv-btn" onclick="NUVEM.regenerarConvite()">Gerar novo link</button>' +
+      '<button type="button" class="nv-btn nv-perigo" onclick="NUVEM.revogarConvite()">Desligar convite</button></div>' +
+      '<p class="nv-sub">“Gerar novo link” invalida o antigo. Quem já entrou continua na mesa.</p>'; }
+
+  function fichasCandidatasCampanha(c) { if (!sessao) return [];
+    var jaNaMesa = {};
+    (camp.atual ? camp.atual.fichas : []).forEach(function (f) { jaNaMesa[f.sheet_id] = true; });
+    return fichasLocais().filter(function (sh) { if (!isObj(sh) || !sh.id) return false;
+      if (!fichaCompativelCampanha(sysOf(sh), c.sys)) return false;
+      var entrada = estado.map[sh.id];
+      if (entrada && jaNaMesa[entrada.cloudId]) return false;
+      return true; }); }
+
+  function renderCampanha() { if (!sessao) { telaLoginCampanha(); return; }
+    injetarCss();
+    telaCampanha(campanhaHtml()); }
+
+  function carregarCampanha(id) { if (!sessao) { renderCampanha(); return Promise.resolve(false); }
+    camp.carregando = true; camp.erro = '';
+    if (!camp.atual || camp.atual.campanha.id !== id) { camp.atual = null; camp.conviteToken = undefined; }
+    renderCampanha();
+    var enc = encodeURIComponent(id);
+    return sessaoFresca().then(function () { return Promise.all([
+        apiFetch('/rest/v1/campaigns?id=eq.' + enc +
+          '&select=id,owner,name,sys,cover_url,created_at,updated_at'),
+        apiFetch('/rest/v1/campaign_members?campaign_id=eq.' + enc +
+          '&select=user_id,role,joined_at&order=joined_at.asc'),
+        apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' + enc +
+          '&select=sheet_id,added_by,created_at,sheets(id,owner,sys,name,version,updated_at)' +
+          '&order=created_at.asc') ]); })
+      .then(function (res) { var campanhas = Array.isArray(res[0]) ? res[0] : [];
+        if (!campanhas.length) throw new Error('Campanha não encontrada — ou você não faz parte dela.');
+        var campanha = campanhas[0];
+        var membros = (Array.isArray(res[1]) ? res[1] : []).map(function (m) {
+          return { user_id: m.user_id, role: m.role, joined_at: m.joined_at,
+                   nome: null, avatar: null }; });
+        var fichas = (Array.isArray(res[2]) ? res[2] : [])
+          .filter(function (f) { return isObj(f.sheets); })
+          .map(function (f) { return { sheet_id: f.sheet_id, added_by: f.added_by,
+            sheet: f.sheets, donoNome: null }; });
+        var papel = null;
+        membros.forEach(function (m) { if (m.user_id === sessao.user.id) papel = m.role; });
+        var ids = {};
+        membros.forEach(function (m) { ids[m.user_id] = true; });
+        fichas.forEach(function (f) { ids[f.sheet.owner] = true; });
+        var listaIds = Object.keys(ids);
+        var perfisPasso = listaIds.length
+          ? apiFetch('/rest/v1/profiles?id=in.(' + listaIds.map(encodeURIComponent).join(',') +
+              ')&select=id,display_name,avatar_url').catch(function () { return []; })
+          : Promise.resolve([]);
+        return perfisPasso.then(function (perfis) { var porId = {};
+          (Array.isArray(perfis) ? perfis : []).forEach(function (p) { porId[p.id] = p; });
+          membros.forEach(function (m) { var p = porId[m.user_id];
+            if (p) { m.nome = p.display_name; m.avatar = p.avatar_url; }
+            if (m.user_id === sessao.user.id) { m.nome = m.nome || sessao.user.name;
+              m.avatar = m.avatar || sessao.user.avatar; } });
+          fichas.forEach(function (f) { var p = porId[f.sheet.owner];
+            f.donoNome = p ? p.display_name : null;
+            if (f.sheet.owner === sessao.user.id) f.donoNome = f.donoNome || sessao.user.name; });
+          camp.atual = { campanha: campanha, membros: membros, fichas: fichas, papel: papel };
+          camp.carregando = false;
+          var rota = parseCampaignRoute(rotaAtual());
+          if (rota && rota.tipo === 'campanha' && rota.id === id) renderCampanha();
+          return true; }); })
+      .catch(function (e) { camp.carregando = false;
+        camp.erro = erroCampanhaAmigavel(e);
+        var rota = parseCampaignRoute(rotaAtual());
+        if (rota && rota.tipo === 'campanha' && rota.id === id) renderCampanha();
+        return false; }); }
+
+  function confirmar(texto) { try { return typeof confirm === 'function' ? !!confirm(texto) : true; }
+    catch (e) { return false; } }
+  function recarregarAtual() { return camp.atual ? carregarCampanha(camp.atual.campanha.id)
+    : Promise.resolve(false); }
+
+  function convidar() { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
+    return apiFetch('/rest/v1/rpc/get_campaign_invite_token', { method: 'POST',
+        body: { p_campaign: camp.atual.campanha.id } })
+      .then(function (token) { camp.conviteToken = ehUuid(token) ? token.toLowerCase() : null;
+        renderCampanha();
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+  function gravarConvite(token) { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
+    return apiFetch('/rest/v1/campaigns?id=eq.' + encodeURIComponent(camp.atual.campanha.id),
+        { method: 'PATCH', prefer: 'return=minimal', body: { invite_token: token } })
+      .then(function () { camp.conviteToken = token; renderCampanha(); return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+  function regenerarConvite() { return gravarConvite(genUuid()).then(function (ok) {
+      if (ok) toast('Novo link de convite gerado — o antigo parou de funcionar.');
+      return ok; }); }
+  function revogarConvite() { if (!confirmar('Desligar o convite? Ninguém entra por link até gerar um novo.')) {
+      return Promise.resolve(false); }
+    return gravarConvite(null).then(function (ok) {
+      if (ok) toast('Convite desligado.');
+      return ok; }); }
+  function copiarConvite() { var campo = null;
+    try { campo = document.getElementById('nv-convite-link'); } catch (e) { /* ignora */ }
+    var link = campo ? campo.value : '';
+    if (!link) return Promise.resolve(false);
+    function feito() { toast('Link de convite copiado!'); return true; }
+    try { if (typeof navigator !== 'undefined' && navigator && navigator.clipboard &&
+          typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(link).then(feito, function () {
+          if (campo) { campo.focus(); campo.select(); }
+          toast('Toque e segure no link para copiar.');
+          return false; }); } } catch (e) { /* fallback */ }
+    if (campo) { campo.focus(); campo.select(); }
+    toast('Toque e segure no link para copiar.');
+    return Promise.resolve(false); }
+
+  function removerJogador(userId) { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
+    var membro = null;
+    camp.atual.membros.forEach(function (m) { if (m.user_id === userId) membro = m; });
+    if (!confirmar('Remover ' + (membro ? nomeMembro(membro) : 'este jogador') +
+        ' da campanha? As fichas dele saem da mesa junto.')) return Promise.resolve(false);
+    return apiFetch('/rest/v1/campaign_members?campaign_id=eq.' +
+        encodeURIComponent(camp.atual.campanha.id) + '&user_id=eq.' + encodeURIComponent(userId),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { toast('Jogador removido da campanha.'); return recarregarAtual(); })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+
+  function sairCampanha() { if (!camp.atual || !sessao) return Promise.resolve(false);
+    if (!confirmar('Sair desta campanha? Suas fichas saem da mesa e o mestre perde o acesso.')) {
+      return Promise.resolve(false); }
+    return apiFetch('/rest/v1/campaign_members?campaign_id=eq.' +
+        encodeURIComponent(camp.atual.campanha.id) + '&user_id=eq.' + encodeURIComponent(sessao.user.id),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { camp.atual = null; camp.lista = null;
+        toast('Você saiu da campanha.');
+        try { location.hash = '#campanhas'; } catch (e) { carregarCampanhas(); }
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+
+  function apagarCampanha() { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
+    if (!confirmar('Apagar a campanha "' + camp.atual.campanha.name + '"? ' +
+        'As fichas dos jogadores NÃO são apagadas — só a mesa é desfeita.')) {
+      return Promise.resolve(false); }
+    return apiFetch('/rest/v1/campaigns?id=eq.' + encodeURIComponent(camp.atual.campanha.id),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { camp.atual = null; camp.lista = null;
+        toast('Campanha apagada.');
+        try { location.hash = '#campanhas'; } catch (e) { carregarCampanhas(); }
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+
+  function renomearCampanha() { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
+    function valor(id) { var el = null;
+      try { el = document.getElementById(id); } catch (e) { /* ignora */ }
+      return el ? el.value : ''; }
+    var v = validarNovaCampanha(valor('nv-camp-renome'), camp.atual.campanha.sys, valor('nv-camp-recapa'));
+    if (!v.ok) { camp.msg = v.erro; renderCampanha(); return Promise.resolve(false); }
+    return apiFetch('/rest/v1/campaigns?id=eq.' + encodeURIComponent(camp.atual.campanha.id),
+        { method: 'PATCH', prefer: 'return=minimal', body: { name: v.nome, cover_url: v.coverUrl } })
+      .then(function () { camp.msg = ''; toast('Campanha atualizada.'); return recarregarAtual(); })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+
+  function adicionarFichaCampanha() { if (!camp.atual || !sessao) return Promise.resolve(false);
+    var campo = null;
+    try { campo = document.getElementById('nv-camp-ficha'); } catch (e) { /* ignora */ }
+    var localId = campo ? campo.value : '';
+    var ficha = fichaLocalPorId(localId);
+    if (!ficha) { camp.msg = 'Escolha uma ficha para colocar na campanha.';
+      renderCampanha(); return Promise.resolve(false); }
+    if (!fichaCompativelCampanha(sysOf(ficha), camp.atual.campanha.sys)) {
+      camp.msg = 'Esta ficha é de outro sistema: a campanha é de ' +
+        (SYS_NOMES[camp.atual.campanha.sys] || camp.atual.campanha.sys) + '.';
+      renderCampanha(); return Promise.resolve(false); }
+    camp.msg = 'Sincronizando e colocando a ficha…';
+    renderCampanha();
+    // Reusa a preparação do compartilhar: garante logado + ficha sincronizada.
+    return prepararCompartilhamento(localId).then(function (prep) {
+      return apiFetch('/rest/v1/campaign_sheets', { method: 'POST', prefer: 'return=minimal',
+        body: { campaign_id: camp.atual.campanha.id, sheet_id: prep.cloudId,
+                added_by: sessao.user.id } }); })
+      .then(function () { camp.msg = '';
+        toast('Ficha colocada na campanha!');
+        return recarregarAtual(); })
+      .catch(function (e) { camp.msg = (e && e.message && !e.status && !e.offline)
+          ? e.message : erroCampanhaAmigavel(e);
+        renderCampanha();
+        return false; }); }
+
+  function removerFichaCampanha(sheetId) { if (!camp.atual) return Promise.resolve(false);
+    if (!confirmar('Tirar esta ficha da campanha? O mestre perde o acesso a ela.')) {
+      return Promise.resolve(false); }
+    return apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' +
+        encodeURIComponent(camp.atual.campanha.id) + '&sheet_id=eq.' + encodeURIComponent(sheetId),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { toast('Ficha retirada da campanha.'); return recarregarAtual(); })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
+
+  /* ----------------- abrir ficha da campanha (3 papéis) ------------------ */
+  function abrirFichaCampanha(sheetId) { if (!camp.atual || !sessao) return Promise.resolve(false);
+    var item = null;
+    camp.atual.fichas.forEach(function (f) { if (f.sheet_id === sheetId) item = f; });
+    if (!item) { camp.msg = 'Ficha não encontrada nesta campanha.';
+      renderCampanha(); return Promise.resolve(false); }
+    if (item.sheet.owner === sessao.user.id) { // minha: rota normal da ficha
+      var localId = null;
+      Object.keys(estado.map).forEach(function (lid) {
+        if (estado.map[lid].cloudId === sheetId) localId = lid; });
+      var ir = function () { var rota = SYS_PARA_ROTA[item.sheet.sys] || 'vampiro';
+        try { location.hash = '#' + rota + '/ficha/' + encodeURIComponent(localId); }
+        catch (e) { /* ignora */ }
+        return true; };
+      if (localId && fichaLocalPorId(localId)) return Promise.resolve(ir());
+      return syncNow({ reason: 'campanha' }).then(function () {
+        Object.keys(estado.map).forEach(function (lid) {
+          if (estado.map[lid].cloudId === sheetId) localId = lid; });
+        if (localId && fichaLocalPorId(localId)) return ir();
+        camp.msg = 'Não consegui baixar sua ficha agora. Sincronize em Conta e tente de novo.';
+        renderCampanha();
+        return false; }); }
+    // Ficha de outro jogador: busca a linha completa (RLS de membro/mestre).
+    return apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(sheetId) +
+        '&select=id,owner,sys,name,data,version,updated_at')
+      .then(function (rows) { var linha = Array.isArray(rows) ? rows[0] : null;
+        if (!linha || !isObj(linha.data)) throw new Error('Ficha não encontrada — ela pode ter saído da campanha.');
+        if (podeEditarFichaCampanha(sessao.user.id, linha.owner, camp.atual.papel)) {
+          iniciarGmEdit(camp.atual.campanha.id, linha, item.donoNome);
+        } else {
+          iniciarViewerCampanha(camp.atual.campanha.id, linha, item.donoNome);
+        }
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCampanha();
+        return false; }); }
+
+  /* ------------- mestre editando ficha de jogador (memória) -------------- */
+  function bannerGmHtml() { var estadoTxt = !gmEdit ? '' : gmEdit.erro
+      ? '⚠️ ' + escHtml(gmEdit.erro)
+      : gmEdit.salvando ? 'Salvando…' : 'Salvo na nuvem ✓';
+    return '<span>✏️ <b>Editando ficha de ' + escHtml(gmEdit.ownerName || 'jogador(a)') +
+      ' (mestre)</b> — as mudanças sincronizam para o dono</span>' +
+      '<span class="nv-share-quando">' + estadoTxt + '</span>' +
+      '<a href="#campanha/' + gmEdit.campaignId + '">← Voltar à campanha</a>'; }
+  function atualizarBannerGm() { if (!navegadorReal() || !gmEdit) return;
+    try { injetarCss();
+      var banner = document.getElementById('nv-gm-banner');
+      if (!banner || !banner.parentNode) { banner = document.createElement('div');
+        banner.id = 'nv-gm-banner';
+        banner.className = 'nv-gm-banner noprint';
+        var app = document.getElementById('app');
+        if (app && app.parentNode && app.parentNode.insertBefore) {
+          app.parentNode.insertBefore(banner, app);
+        } else document.body.appendChild(banner); }
+      banner.innerHTML = bannerGmHtml(); } catch (e) { /* ignora */ } }
+  function removerBannerGm() { try { var banner = document.getElementById('nv-gm-banner');
+      if (banner && banner.parentNode) banner.parentNode.removeChild(banner); } catch (e) { /* ignora */ } }
+
+  function renderizarGmEdit() { if (!gmEdit || !gmEdit.sheet) return false;
+    try { document.documentElement.dataset.sys = gmEdit.sys === 'vtm' ? '' : (gmEdit.sys || '');
+      var app = document.getElementById('app');
+      if (app && app.classList && app.classList.remove) app.classList.remove('play');
+      cur = gmEdit.sheet; // mesmo escopo de script do app hospedeiro
+      try { if (typeof history !== 'undefined' && history && history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search +
+            '#campanha/' + gmEdit.campaignId + '/ficha/' + encodeURIComponent(gmEdit.sheetId)); } }
+      catch (e) { /* ignora */ }
+      if (typeof sheet !== 'function') throw new Error('renderizador indisponível');
+      sheet();
+      atualizarBannerGm();
+      atualizarBotaoCompartilhar();
+      return true; } catch (e) { toast('Não consegui abrir a ficha para editar.');
+      return false; } }
+
+  function iniciarGmEdit(campaignId, linha, ownerName) { var dados = cloneJson(linha.data);
+    if (!isObj(dados)) return false;
+    dados.sys = linha.sys || sysOf(dados);
+    if (dados.done !== undefined) dados.done = 1;
+    gmEdit = { campaignId: campaignId, sheetId: linha.id, ownerId: linha.owner,
+      ownerName: ownerName || null, sys: dados.sys, sheet: dados,
+      version: linha.version || 1, hashSalvo: hashSheet(dados),
+      timer: null, salvando: false, erro: '' };
+    try { if (document.body && document.body.classList) document.body.classList.add('nv-gm'); }
+    catch (e) { /* ignora */ }
+    instalarGuardaGm();
+    atualizarPill();
+    return renderizarGmEdit(); }
+
+  function salvarGmEdit() { if (!gmEdit || gmEdit.salvando) return Promise.resolve(false);
+    var hash = hashSheet(gmEdit.sheet);
+    if (hash === gmEdit.hashSalvo) return Promise.resolve(true);
+    gmEdit.salvando = true; gmEdit.erro = '';
+    atualizarBannerGm();
+    var alvo = gmEdit;
+    return apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(alvo.sheetId),
+        { method: 'PATCH', prefer: 'return=representation',
+          body: { name: nameOf(alvo.sheet), data: cloneJson(alvo.sheet),
+                  version: (alvo.version || 1) + 1 } })
+      .then(function (rows) { if (!Array.isArray(rows) || !rows.length) {
+          throw new Error('A ficha saiu da campanha ou foi apagada pelo dono.'); }
+        alvo.version = rows[0].version || (alvo.version + 1);
+        alvo.hashSalvo = hash;
+        alvo.salvando = false;
+        atualizarBannerGm();
+        // Editou de novo enquanto salvava? Agenda o próximo envio.
+        if (gmEdit === alvo && hashSheet(alvo.sheet) !== alvo.hashSalvo) agendarSalvarGmEdit();
+        return true; })
+      .catch(function (e) { alvo.salvando = false;
+        alvo.erro = 'Não salvou: ' + erroCampanhaAmigavel(e);
+        atualizarBannerGm();
+        return false; }); }
+  function agendarSalvarGmEdit() { if (!gmEdit) return;
+    if (gmEdit.timer) clearTimeout(gmEdit.timer);
+    gmEdit.timer = setTimeout(function () { if (gmEdit) { gmEdit.timer = null; salvarGmEdit(); } }, 1200); }
+  function encerrarGmEdit() { if (!gmEdit) return Promise.resolve(true);
+    var alvo = gmEdit;
+    if (alvo.timer) { clearTimeout(alvo.timer); alvo.timer = null; }
+    return salvarGmEdit().then(function (ok) { if (gmEdit === alvo) gmEdit = null;
+      try { if (document.body && document.body.classList) document.body.classList.remove('nv-gm'); }
+      catch (e) { /* ignora */ }
+      removerBannerGm();
+      atualizarPill();
+      return ok; }); }
+
+  var guardaGmInstalada = false;
+  function instalarGuardaGm() { if (guardaGmInstalada) return;
+    guardaGmInstalada = true;
+    try { document.addEventListener('click', function (ev) { if (!gmEdit) return;
+        var act = null;
+        try { var comAct = ev.target && typeof ev.target.closest === 'function'
+            ? ev.target.closest('[data-act]') : null;
+          act = comAct && comAct.getAttribute ? comAct.getAttribute('data-act') : null; }
+        catch (e) { /* ignora */ }
+        if (act === 'del' || act === 'delc' || act === 'new' || act === 'import' || act === 'wiz') {
+          ev.preventDefault(); ev.stopPropagation();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+          toast('Na ficha de outro jogador, excluir/importar/passo a passo ficam ' +
+            'desligados. Edite direto na ficha — salva sozinho.'); }
+        setTimeout(function () { if (gmEdit && hashSheet(gmEdit.sheet) !== gmEdit.hashSalvo) {
+          agendarSalvarGmEdit(); } }, 350); }, true);
+      ['input', 'change'].forEach(function (tipo) {
+        document.addEventListener(tipo, function () { if (!gmEdit) return;
+          setTimeout(function () { if (gmEdit && hashSheet(gmEdit.sheet) !== gmEdit.hashSalvo) {
+            agendarSalvarGmEdit(); } }, 350); }, true); });
+    } catch (e) { /* ignora */ } }
+
+  /* ------------------------ convite ?convite=<token> --------------------- */
+  function conviteHtml() { var ctx = conviteCtx || {};
+    var html = '<div class="nv-camp">' + cabecaCampanha('⚔️ Convite de campanha', '');
+    if (ctx.carregando) return html + '<p>Carregando o convite…</p></div>';
+    if (ctx.erro || !ctx.previa) return html +
+      '<div class="nv-camp-sec"><h2>Este convite não está mais disponível</h2>' +
+      '<p>' + escHtml(ctx.erro || 'O link pode ter sido trocado ou desligado pelo mestre.') +
+      ' Peça um link novo para quem te convidou.</p>' +
+      '<div class="nv-linha"><a class="nv-btn" href="#">Ir para o Mesa de RPG</a></div></div></div>';
+    var p = ctx.previa;
+    html += '<div class="nv-camp-sec">' +
+      (p.coverUrl ? '<img class="nv-camp-capa" src="' + escHtml(p.coverUrl) +
+        '" alt="" referrerpolicy="no-referrer">' : '') +
+      '<h2>' + escHtml(p.name) + '</h2>' +
+      '<p>' + escHtml(SYS_NOMES[p.sys] || p.sys) +
+      (p.gmName ? ' · mestre: <b>' + escHtml(p.gmName) + '</b>' : '') +
+      ' · ' + p.memberCount + (p.memberCount === 1 ? ' membro' : ' membros') + '</p>' +
+      '<p>Ao entrar, você coloca sua ficha na mesa e o mestre passa a ver ' +
+      'e editar essa ficha dentro da campanha. Você pode sair quando quiser.</p>';
+    if (sessao) { html += '<div class="nv-linha"><button type="button" ' +
+        'class="nv-btn nv-primario" onclick="NUVEM.entrarCampanha()">' +
+        (ctx.entrando ? 'Entrando…' : 'Entrar na campanha') + '</button></div>'; }
+    else { html += '<p>Entre com sua conta para aceitar o convite:</p>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.loginConvite()">Entrar com Google</button></div>'; }
+    return html + '<p class="nv-status">' + escHtml(ctx.msg || '') + '</p></div></div>'; }
+
+  function renderConvite() { injetarCss();
+    telaCampanha(conviteHtml()); }
+
+  function mostrarConvite(token) { conviteCtx = { token: token, previa: null,
+      carregando: true, erro: '', msg: '', entrando: false };
+    renderConvite();
+    return apiFetch('/rest/v1/rpc/get_campaign_invite', { method: 'POST',
+        body: { p_token: token } })
+      .then(function (resp) { if (!conviteCtx || conviteCtx.token !== token) return false;
+        conviteCtx.carregando = false;
+        conviteCtx.previa = normalizarConvite(resp);
+        if (!conviteCtx.previa) conviteCtx.erro = 'Convite inválido ou desligado.';
+        renderConvite();
+        return !!conviteCtx.previa; })
+      .catch(function (e) { if (!conviteCtx || conviteCtx.token !== token) return false;
+        conviteCtx.carregando = false;
+        conviteCtx.erro = erroCampanhaAmigavel(e);
+        renderConvite();
+        return false; }); }
+
+  function loginConvite() { if (conviteCtx && conviteCtx.token) lsSet(K_CONVITE, conviteCtx.token);
+    return signInGoogle(); }
+
+  function entrarCampanha() { if (!conviteCtx || !conviteCtx.token) return Promise.resolve(false);
+    if (!sessao) { lsSet(K_CONVITE, conviteCtx.token); abrirModal(); return Promise.resolve(false); }
+    conviteCtx.entrando = true; conviteCtx.msg = '';
+    renderConvite();
+    var token = conviteCtx.token;
+    return upsertPerfil().then(function () {
+      return apiFetch('/rest/v1/rpc/join_campaign', { method: 'POST', body: { p_token: token } }); })
+      .then(function (resp) { var linha = Array.isArray(resp) ? resp[0] : resp;
+        if (!linha || !linha.campaign_id) throw new Error('Não consegui entrar na campanha.');
+        lsDel(K_CONVITE);
+        conviteCtx = null;
+        camp.lista = null; camp.atual = null;
+        toast('Você entrou na campanha! Coloque sua ficha na mesa.');
+        try { if (typeof history !== 'undefined' && history && history.replaceState) {
+            history.replaceState(null, '', location.pathname); } } catch (e) { /* ignora */ }
+        try { location.hash = '#campanha/' + linha.campaign_id; } catch (e) { /* ignora */ }
+        carregarCampanha(linha.campaign_id);
+        return true; })
+      .catch(function (e) { if (conviteCtx) { conviteCtx.entrando = false;
+          conviteCtx.msg = erroCampanhaAmigavel(e);
+          renderConvite(); }
+        return false; }); }
+
+  /* ------------------------- roteamento de campanha ---------------------- */
+  function tratarRotaCampanha() { var rota = parseCampaignRoute(rotaAtual());
+    if (!rota) { // saiu das telas de campanha: fecha edição/visualização da mesa
+      if (gmEdit) encerrarGmEdit();
+      if (viewer && viewer.fonte === 'campanha') encerrarViewer();
+      return false; }
+    if (conviteCtx && rota.tipo !== 'ficha') conviteCtx = null;
+    if (rota.tipo === 'lista') { if (gmEdit) encerrarGmEdit();
+      if (viewer && viewer.fonte === 'campanha') encerrarViewer();
+      carregarCampanhas();
+      return true; }
+    if (rota.tipo === 'campanha') { if (gmEdit) encerrarGmEdit();
+      if (viewer && viewer.fonte === 'campanha') encerrarViewer();
+      carregarCampanha(rota.id);
+      return true; }
+    // rota.tipo === 'ficha': já editando/vendo esta ficha? Mantém.
+    if (gmEdit && gmEdit.campaignId === rota.id && gmEdit.sheetId === rota.sheetId) return true;
+    if (viewer && viewer.fonte === 'campanha' && viewer.campaignId === rota.id &&
+        viewer.sheetId === rota.sheetId) return true;
+    if (gmEdit) encerrarGmEdit();
+    if (viewer && viewer.fonte === 'campanha') encerrarViewer();
+    var abrir = function () { return abrirFichaCampanha(rota.sheetId); };
+    if (camp.atual && camp.atual.campanha.id === rota.id) { abrir(); }
+    else carregarCampanha(rota.id).then(function (ok) { if (ok) abrir(); });
+    return true; }
 
   /* ============================ rede (REST à mão) ========================== */
   function erroDeRede(e) { var msg = (e && e.message) || String(e || 'erro desconhecido');
@@ -17777,7 +18526,7 @@ const NUVEM = (() => { 'use strict';
       default: return Promise.resolve(); } }
 
   function syncNow(opts) { opts = opts || {};
-    if (viewer) return Promise.resolve(false); // aba de link compartilhado: nada sincroniza
+    if (viewer || gmEdit) return Promise.resolve(false); // link compartilhado/mestre editando: nada sincroniza por baixo
     if (!sessao) { if (opts.reason === 'manual') abrirModal(); return Promise.resolve(false); }
     if (!ehHttp()) { definirStatus('offline');
       if (opts.reason === 'manual') toast('A sincronização só funciona no site publicado (https).');
@@ -17892,6 +18641,9 @@ const NUVEM = (() => { 'use strict';
         // memória e NUNCA entra nas fichas deste aparelho. Qualquer save()
         // disparado pela renderização/abas é descartado nesta aba.
         if (viewer && chave === K_FICHAS) return undefined;
+        // Mestre editando ficha de jogador: idem — o save() da tela vira
+        // PATCH na linha da nuvem do dono, nunca escrita nas fichas locais.
+        if (gmEdit && chave === K_FICHAS) { agendarSalvarGmEdit(); return undefined; }
         var r = original(chave, valor);
         try { if (chave === K_FICHAS && !suprimirHook) { ultimoSaveLocal = Date.now();
             if (timerCarimbo) clearTimeout(timerCarimbo);
@@ -17918,7 +18670,7 @@ const NUVEM = (() => { 'use strict';
       document.addEventListener('keydown', function (ev) { if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) fecharModal(); });
     } catch (e) { /* ignora */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
-        window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); });
+        window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); });
         window.addEventListener('focus', function () { syncSePassou30s('foco'); });
         window.addEventListener('online', function () { syncNow({ reason: 'online' }); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
@@ -17957,12 +18709,20 @@ const NUVEM = (() => { 'use strict';
     } catch (e) { /* CSS + memória já seguram o essencial */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
         window.addEventListener('hashchange', function () { if (!viewer || !viewer.sheet) return;
+          if (viewer.fonte === 'campanha') { tratarRotaCampanha(); return; }
           // Voltar/avançar do navegador não sai do visualizador: restaura a
           // rota da ficha e redesenha (a view() do app já rodou antes).
           if (!parseSheetRoute(rotaAtual())) { renderizarViewer(false); } }); } } catch (e) { /* ignora */ }
   }
 
-  function bannerViewerHtml() { var quem = viewer && viewer.ownerName
+  function bannerViewerHtml() { if (viewer && viewer.fonte === 'campanha') {
+      var quandoC = viewer.updatedAt
+        ? '<span class="nv-share-quando">atualizada ' +
+          escHtml(formatarQuando(toMs(viewer.updatedAt))) + ' · atualiza sozinha</span>' : '';
+      return '<span>👁️ <b>Ficha de ' + escHtml(viewer.ownerName || 'jogador(a)') +
+        '</b> — somente leitura</span>' + quandoC +
+        '<a href="#campanha/' + viewer.campaignId + '">← Voltar à campanha</a>'; }
+    var quem = viewer && viewer.ownerName
       ? 'Ficha compartilhada por ' + escHtml(viewer.ownerName)
       : 'Ficha compartilhada';
     var quando = viewer && viewer.updatedAt
@@ -18007,9 +18767,11 @@ const NUVEM = (() => { 'use strict';
       if (app && app.classList && app.classList.add) app.classList.add('play'); // trava .playhide
       cur = viewer.sheet; // mesmo escopo de script do app hospedeiro
       var rota = SYS_PARA_ROTA[viewer.sys] || 'vampiro';
+      var hashViewer = viewer.fonte === 'campanha'
+        ? '#campanha/' + viewer.campaignId + '/ficha/' + encodeURIComponent(viewer.sheetId)
+        : '#' + rota + '/ficha/' + encodeURIComponent(viewer.sheet.id || 'compartilhada');
       try { if (typeof history !== 'undefined' && history && history.replaceState) {
-          history.replaceState(null, '', location.pathname + location.search +
-            '#' + rota + '/ficha/' + encodeURIComponent(viewer.sheet.id || 'compartilhada')); } } catch (e) { /* ignora */ }
+          history.replaceState(null, '', location.pathname + location.search + hashViewer); } } catch (e) { /* ignora */ }
       if (typeof sheet !== 'function') throw new Error('renderizador indisponível');
       sheet();
       atualizarBannerViewer();
@@ -18032,7 +18794,7 @@ const NUVEM = (() => { 'use strict';
       if (abaDoVisitante !== undefined) viewer.sheet.tab = abaDoVisitante; // aba de quem vê não pula
     } else viewer.sheet = dados;
     viewer.sys = dados.sys;
-    viewer.ownerName = linha.ownerName;
+    if (linha.ownerName) viewer.ownerName = linha.ownerName;
     viewer.updatedAt = linha.updatedAt;
     viewer.hash = hash;
     return mudou; }
@@ -18047,16 +18809,28 @@ const NUVEM = (() => { 'use strict';
 
   function buscarCompartilhada(ehPoll) { if (!viewer || viewer.encerrado) return Promise.resolve(false);
     viewer.ultimaBusca = Date.now();
-    return apiFetch('/rest/v1/rpc/get_shared_sheet', { method: 'POST',
-        body: { p_token: viewer.token } }).then(function (resp) {
+    var pedido = viewer.fonte === 'campanha'
+      ? apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(viewer.sheetId) +
+          '&select=id,owner,sys,name,data,version,updated_at')
+          .then(function (rows) { var r = Array.isArray(rows) ? rows[0] : null;
+            return r && isObj(r.data) ? [{ sys: r.sys, name: r.name, data: r.data,
+              updated_at: r.updated_at, owner_name: viewer.ownerName }] : []; })
+      : apiFetch('/rest/v1/rpc/get_shared_sheet', { method: 'POST',
+          body: { p_token: viewer.token } });
+    return pedido.then(function (resp) {
       if (!viewer || viewer.encerrado) return false;
       var linha = normalizarLinhaCompartilhada(resp);
-      if (!linha) { // token inválido, revogado ou ficha apagada
+      if (!linha) { // token inválido/revogado, ficha apagada ou fora da campanha
         viewer.encerrado = true;
-        telaViewer(erroViewerHtml('Este link não está mais disponível',
-          'A ficha pode ter parado de ser compartilhada, o link pode ter ' +
-          'sido trocado ou a ficha foi apagada. Peça um link novo para quem ' +
-          'compartilhou com você.'));
+        if (viewer.fonte === 'campanha') {
+          telaViewer('<div class="nv-viewer-erro"><h1>Esta ficha saiu da campanha</h1>' +
+            '<p class="lead">Ela pode ter sido retirada da mesa ou apagada pelo dono.</p>' +
+            '<p><a class="btn" href="#campanha/' + viewer.campaignId + '">Voltar à campanha</a></p></div>');
+        } else {
+          telaViewer(erroViewerHtml('Este link não está mais disponível',
+            'A ficha pode ter parado de ser compartilhada, o link pode ter ' +
+            'sido trocado ou a ficha foi apagada. Peça um link novo para quem ' +
+            'compartilhou com você.')); }
         return false; }
       var mudou = aplicarLinhaCompartilhada(linha);
       if (mudou || !ehPoll) renderizarViewer(!!ehPoll);
@@ -18070,7 +18844,7 @@ const NUVEM = (() => { 'use strict';
       agendarPollViewer(); // tenta de novo no próximo ciclo
       return false; }); }
 
-  function iniciarViewer(token) { viewer = { token: token, sheet: null, sys: null,
+  function iniciarViewer(token) { viewer = { fonte: 'share', token: token, sheet: null, sys: null,
       ownerName: null, updatedAt: null, hash: null, timer: null,
       encerrado: false, ultimaBusca: 0 };
     try { if (document.body && document.body.classList) document.body.classList.add('nv-viewer'); } catch (e) { /* ignora */ }
@@ -18080,6 +18854,34 @@ const NUVEM = (() => { 'use strict';
     telaViewer('<div class="nv-viewer-erro"><h1>👁️ Ficha compartilhada</h1>' +
       '<p class="lead">Carregando a ficha…</p></div>');
     return buscarCompartilhada(false); }
+
+  // Jogador vendo a ficha de outro jogador da campanha: mesmo visualizador,
+  // fonte = linha da nuvem (RLS de membro), poll e trava idênticos.
+  function iniciarViewerCampanha(campaignId, linha, ownerName) {
+    viewer = { fonte: 'campanha', campaignId: campaignId, sheetId: linha.id,
+      token: null, sheet: null, sys: null, ownerName: ownerName || null,
+      updatedAt: null, hash: null, timer: null, encerrado: false, ultimaBusca: 0 };
+    try { if (document.body && document.body.classList) document.body.classList.add('nv-viewer'); } catch (e) { /* ignora */ }
+    instalarGuardaViewer();
+    atualizarPill();
+    atualizarBotaoCompartilhar();
+    var normalizada = normalizarLinhaCompartilhada([{ sys: linha.sys, name: linha.name,
+      data: linha.data, updated_at: linha.updated_at, owner_name: ownerName }]);
+    if (normalizada) { aplicarLinhaCompartilhada(normalizada);
+      renderizarViewer(false);
+      agendarPollViewer();
+      return true; }
+    telaViewer('<div class="nv-viewer-erro"><h1>👁️ Ficha da campanha</h1>' +
+      '<p class="lead">Carregando a ficha…</p></div>');
+    return buscarCompartilhada(false); }
+
+  function encerrarViewer() { if (!viewer) return;
+    if (viewer.timer) clearTimeout(viewer.timer);
+    viewer = null;
+    try { if (document.body && document.body.classList) document.body.classList.remove('nv-viewer'); } catch (e) { /* ignora */ }
+    try { var banner = document.getElementById('nv-share-banner');
+      if (banner && banner.parentNode) banner.parentNode.removeChild(banner); } catch (e) { /* ignora */ }
+    atualizarPill(); }
 
   /* ================================ init =================================== */
   var initTentativas = 0;
@@ -18095,6 +18897,16 @@ const NUVEM = (() => { 'use strict';
       try { tokenCompartilhado = ehHttp() ? parseShareToken(location.search) : null; } catch (e) { /* ignora */ }
       if (tokenCompartilhado) { iniciarViewer(tokenCompartilhado);
         return; }
+      // Link de convite (?convite=<token>): prévia mesmo sem login.
+      var tokenConvite = null;
+      try { tokenConvite = ehHttp() ? parseInviteToken(location.search) : null; } catch (e) { /* ignora */ }
+      if (tokenConvite) { mostrarConvite(tokenConvite);
+        // Callback de login pode vir junto (voltou do Google): trata e
+        // reabre o convite já logado, sem perder o token.
+        tratarCallback().then(function () { if (sessao) { atualizarPill();
+            mostrarConvite(tokenConvite);
+            syncNow({ reason: 'inicio' }); } }).catch(function () { /* ignora */ });
+        return; }
       if (ensureIds(fichasLocais()) > 0) persistirLocais();
       fichasLocais().forEach(function (sh) { if (isObj(sh) && sh.id) hashAnterior[sh.id] = hashSheet(sh); });
       atualizarPill();
@@ -18103,7 +18915,12 @@ const NUVEM = (() => { 'use strict';
       tratarCallback().then(function () { if (sessao) { atualizarPill();
           renderizarSeSeguro();
           upsertPerfil();
+          // Convite guardado antes do login: volta para a tela de aceitar.
+          var pendente = lsGet(K_CONVITE);
+          if (pendente && ehUuid(pendente)) mostrarConvite(pendente.toLowerCase());
+          else if (parseCampaignRoute(rotaAtual())) tratarRotaCampanha();
           return syncNow({ reason: acabouDeLogar ? 'login' : 'inicio' }); }
+        if (parseCampaignRoute(rotaAtual())) tratarRotaCampanha(); // explica o login
         return false; }).catch(function () { /* init nunca lança para o app */ });
     } catch (e) { /* idem */ }
   }
@@ -18119,9 +18936,35 @@ const NUVEM = (() => { 'use strict';
     revokeShareLink: revogarLinkCompartilhamento, shareState: function () { return shareCtx
         ? { localId: shareCtx.localId, token: shareCtx.token, link: shareCtx.link,
             carregando: !!shareCtx.carregando, erro: shareCtx.erro || '' } : null; },
-    viewerState: function () { return viewer ? { ativo: true, sys: viewer.sys,
+    viewerState: function () { return viewer ? { ativo: true, fonte: viewer.fonte || 'share', sys: viewer.sys,
         nome: viewer.sheet ? nameOf(viewer.sheet) : null, ownerName: viewer.ownerName,
         updatedAt: viewer.updatedAt, encerrado: !!viewer.encerrado } : { ativo: false }; },
+    campanhas: irParaCampanhas, novaCampanha: alternarNovaCampanha, criarCampanha: criarCampanha,
+    abrirCampanha: function (id) { if (rotaAtual() === '#campanha/' + id) { carregarCampanha(id); return; }
+      try { location.hash = '#campanha/' + id; } catch (e) { carregarCampanha(id); } },
+    convidar: convidar, copiarConvite: copiarConvite, regenerarConvite: regenerarConvite,
+    revogarConvite: revogarConvite, removerJogador: removerJogador, sairCampanha: sairCampanha,
+    apagarCampanha: apagarCampanha, renomearCampanha: renomearCampanha,
+    adicionarFicha: adicionarFichaCampanha, removerFichaCampanha: removerFichaCampanha,
+    abrirFichaCampanha: abrirFichaCampanha, entrarCampanha: entrarCampanha, loginConvite: loginConvite,
+    salvarGmEdit: salvarGmEdit,
+    campState: function () { return { lista: camp.lista ? camp.lista.map(function (i) {
+          return { id: i.campanha.id, nome: i.campanha.name, sys: i.campanha.sys,
+                   papel: i.papel, membros: i.membros }; }) : null,
+        atual: camp.atual ? { id: camp.atual.campanha.id, nome: camp.atual.campanha.name,
+          sys: camp.atual.campanha.sys, papel: camp.atual.papel,
+          membros: camp.atual.membros.map(function (m) { return { user_id: m.user_id, role: m.role, nome: m.nome }; }),
+          fichas: camp.atual.fichas.map(function (f) { return { sheet_id: f.sheet_id,
+            owner: f.sheet.owner, nome: f.sheet.name, donoNome: f.donoNome }; }) } : null,
+        conviteToken: camp.conviteToken === undefined ? undefined : camp.conviteToken,
+        erro: camp.erro || '', msg: camp.msg || '' }; },
+    gmState: function () { return gmEdit ? { ativo: true, campaignId: gmEdit.campaignId,
+        sheetId: gmEdit.sheetId, ownerId: gmEdit.ownerId, ownerName: gmEdit.ownerName,
+        sys: gmEdit.sys, version: gmEdit.version, salvando: !!gmEdit.salvando,
+        erro: gmEdit.erro || '' } : { ativo: false }; },
+    conviteState: function () { return conviteCtx ? { ativo: true, token: conviteCtx.token,
+        previa: conviteCtx.previa, erro: conviteCtx.erro || '', msg: conviteCtx.msg || '' }
+        : { ativo: false }; },
     state: function () { return { loggedIn: !!sessao,
         user: sessao ? cloneJson(sessao.user) : null, status: statusAtual, lastSyncAt: estado.lastSyncAt || null,
         pendingMigration: pendentesMigracao(), localCount: fichasLocais().length, cloudCount: Object.keys(estado.map).length,
@@ -18132,6 +18975,11 @@ const NUVEM = (() => { 'use strict';
       base64UrlEncode: base64UrlEncode, generateCodeVerifier: generateCodeVerifier, codeChallenge: codeChallenge, capArray: capArray, toMs: toMs,
       ehUuid: ehUuid, parseShareToken: parseShareToken, buildShareLink: buildShareLink, parseSheetRoute: parseSheetRoute,
       normalizarLinhaCompartilhada: normalizarLinhaCompartilhada, viewerClickAllowed: viewerClickAllowed,
+      parseInviteToken: parseInviteToken, buildInviteLink: buildInviteLink,
+      parseCampaignRoute: parseCampaignRoute, papelRotulo: papelRotulo,
+      podeEditarFichaCampanha: podeEditarFichaCampanha,
+      fichaCompativelCampanha: fichaCompativelCampanha,
+      validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
       SYS_LIST: SYS_LIST.slice(), LIMITE_BYTES: LIMITE_BYTES } };
 
   // Init adiado e só em navegador real (http/https/file). No harness de
