@@ -16671,6 +16671,18 @@ const VCONTENT = (() => {
      é só um "sino" e os dados são relidos pela API (RLS manda). Se o
      WebSocket não conectar/cair, polling de ~12 s assume; aba oculta
      pausa. Offline/deslogado: nada muda.
+
+   FASE 4 (combates sincronizados, 2026-12-14):
+   - Lista de combates na campanha + tela #campanha/<id>/combate/<cid>:
+     ordem de iniciativa, turno destacado, rodada, PV ao vivo. Mestre
+     gerencia tudo (criar, adicionar fichas da mesa e NPCs manuais,
+     rolar iniciativa d20+bônus editável, passar turno, dano/cura,
+     condições/notas, ocultar NPC, encerrar/reabrir/apagar); jogador
+     acompanha ao vivo e rola a iniciativa da própria ficha (RPC).
+   - Combatente de ficha usa o PV da ficha (extrator/ajuste da Fase 3,
+     gravando na linha do dono); NPC guarda PV manual. Combatente
+     oculto é só do mestre no RLS (SQL fase4-combates.sql).
+   - Iniciativa e dano/cura entram no feed com rótulo "Combate".
    ============================================================================ */
 const NUVEM = (() => { 'use strict';
 
@@ -17038,13 +17050,16 @@ const NUVEM = (() => { 'use strict';
       (typeof pathname === 'string' && pathname ? pathname : '/');
     return base + '?convite=' + token.toLowerCase(); }
   // Rotas da Fase 2: #campanhas | #campanha/<uuid> |
-  // #campanha/<uuid>/ficha/<sheetId>. Qualquer outra coisa -> null.
+  // #campanha/<uuid>/ficha/<sheetId> | .../escudo | .../combate/<uuid>.
+  // Qualquer outra coisa -> null.
   function parseCampaignRoute(hash) { if (typeof hash !== 'string') return null;
     if (hash === '#campanhas') return { tipo: 'lista' };
-    var m = /^#campanha\/([0-9a-f-]{36})(?:\/(ficha|escudo)(?:\/([^\/]+))?)?$/i.exec(hash);
+    var m = /^#campanha\/([0-9a-f-]{36})(?:\/(ficha|escudo|combate)(?:\/([^\/]+))?)?$/i.exec(hash);
     if (!m || !ehUuid(m[1])) return null;
     if (m[2] && m[2].toLowerCase() === 'escudo' && !m[3]) {
       return { tipo: 'escudo', id: m[1].toLowerCase() }; }
+    if (m[2] && m[2].toLowerCase() === 'combate' && m[3] && ehUuid(m[3])) {
+      return { tipo: 'combate', id: m[1].toLowerCase(), combateId: m[3].toLowerCase() }; }
     if (m[2] && m[2].toLowerCase() === 'ficha' && m[3]) { var sid = m[3];
       try { sid = decodeURIComponent(sid); } catch (e) { /* mantém cru */ }
       return { tipo: 'ficha', id: m[1].toLowerCase(), sheetId: sid }; }
@@ -17074,6 +17089,81 @@ const NUVEM = (() => { 'use strict';
       gmName: typeof linha.gm_name === 'string' && linha.gm_name.trim() ? linha.gm_name.trim() : null,
       memberCount: Number(linha.member_count) || 0 }; }
 
+
+  /* ------------- combates (Fase 4, puro) --------------------------------- */
+  function validarNovoCombate(nome) { var n = String(nome || '').trim();
+    if (!n) return { ok: false, erro: 'Dê um nome para o combate.' };
+    if (n.length > 120) return { ok: false, erro: 'Nome muito longo (máx. 120 caracteres).' };
+    return { ok: true, nome: n }; }
+  function validarNpcCombate(nome, hp, defesa, iniciativa, bonus) {
+    var n = String(nome || '').trim();
+    if (!n) return { ok: false, erro: 'Dê um nome para o NPC.' };
+    if (n.length > 120) return { ok: false, erro: 'Nome muito longo (máx. 120 caracteres).' };
+    var hpN = (hp === '' || hp === null || hp === undefined) ? null : Number(hp);
+    if (hpN !== null && (!isFinite(hpN) || hpN < 0)) {
+      return { ok: false, erro: 'PV do NPC precisa ser um número (0 ou mais).' }; }
+    var iniN = (iniciativa === '' || iniciativa === null || iniciativa === undefined)
+      ? null : Number(iniciativa);
+    if (iniN !== null && !isFinite(iniN)) return { ok: false, erro: 'Iniciativa precisa ser um número.' };
+    var bonusN = Number(bonus) || 0;
+    var def = String(defesa || '').trim().slice(0, 60);
+    return { ok: true, nome: n, hp: hpN === null ? null : Math.round(hpN),
+      defense: def || null, initiative: iniN === null ? null : Math.round(iniN),
+      initBonus: Math.round(bonusN) }; }
+  // Ordem do combate: iniciativa maior primeiro; sem iniciativa vai para
+  // o fim; empate resolve pela ordem manual e depois pelo nome.
+  function ordenarCombatentes(lista) { return (Array.isArray(lista) ? lista.slice() : [])
+      .sort(function (a, b) { var ia = a.initiative, ib = b.initiative;
+        if (ia === null || ia === undefined) ia = -Infinity;
+        if (ib === null || ib === undefined) ib = -Infinity;
+        if (ib !== ia) return ib - ia;
+        var oa = a.sort_order || 0, ob = b.sort_order || 0;
+        if (oa !== ob) return oa - ob;
+        return String(a.name || '').localeCompare(String(b.name || '')); }); }
+  // Próximo/anterior turno sobre a lista ORDENADA de ids. Devolve o novo
+  // combatente e quanto a rodada anda (+1 ao fechar o ciclo, -1 ao voltar
+  // do primeiro, nunca abaixo da rodada 1 — quem chama limita).
+  function avancarTurno(ids, atualId, direcao) { var lista = Array.isArray(ids) ? ids : [];
+    if (!lista.length) return { currentId: null, roundDelta: 0 };
+    var i = lista.indexOf(atualId);
+    if (i < 0) return { currentId: direcao < 0 ? lista[lista.length - 1] : lista[0],
+      roundDelta: 0 };
+    var j = i + (direcao < 0 ? -1 : 1);
+    if (j >= lista.length) return { currentId: lista[0], roundDelta: 1 };
+    if (j < 0) return { currentId: lista[lista.length - 1], roundDelta: -1 };
+    return { currentId: lista[j], roundDelta: 0 }; }
+  // Iniciativa genérica e rotulada: d20 + bônus editável (não inventa
+  // regra de sistema; o mestre ajusta o bônus/total na tela).
+  function rolarIniciativaValor(bonus, aleatorio) { var r = typeof aleatorio === 'function'
+      ? aleatorio() : Math.random();
+    var dado = 1 + Math.floor(Math.max(0, Math.min(0.999999, r)) * 20);
+    var b = Math.round(Number(bonus) || 0);
+    return { dado: dado, bonus: b, total: dado + b }; }
+  function normalizarCombate(linha) { if (!isObj(linha) || !linha.id) return null;
+    return { id: linha.id, campaign_id: linha.campaign_id || null,
+      name: String(linha.name || 'Combate'),
+      status: linha.status === 'finished' ? 'finished' : 'active',
+      round: Math.max(1, Math.round(Number(linha.round) || 1)),
+      current_combatant_id: linha.current_combatant_id || null,
+      created_by: linha.created_by || null,
+      created_at: linha.created_at || null, updated_at: linha.updated_at || null }; }
+  function normalizarCombatente(linha) { if (!isObj(linha) || !linha.id) return null;
+    return { id: linha.id, combat_id: linha.combat_id || null,
+      campaign_id: linha.campaign_id || null,
+      kind: linha.kind === 'npc' ? 'npc' : 'sheet',
+      sheet_id: linha.sheet_id || null,
+      name: String(linha.name || 'Sem nome'),
+      initiative: (linha.initiative === null || linha.initiative === undefined)
+        ? null : Number(linha.initiative),
+      init_bonus: Math.round(Number(linha.init_bonus) || 0),
+      hp_current: (linha.hp_current === null || linha.hp_current === undefined)
+        ? null : Number(linha.hp_current),
+      hp_max: (linha.hp_max === null || linha.hp_max === undefined)
+        ? null : Number(linha.hp_max),
+      defense: linha.defense || null, conditions: linha.conditions || null,
+      notes: linha.notes || null, hidden: !!linha.hidden,
+      sort_order: Math.round(Number(linha.sort_order) || 0),
+      created_at: linha.created_at || null }; }
 
   /* ------------- escudo + feed (Fase 3, puro) ---------------------------- */
   function numOuNull(v) { if (v === null || v === undefined || v === '') return null;
@@ -17302,7 +17392,8 @@ const NUVEM = (() => { 'use strict';
   // Assinamos postgres_changes das tabelas da campanha com o token do
   // usuário (RLS decide o que chega); o evento é só um "sino".
   function montarJoinRealtime(campaignId, token, ref) {
-    var tabelas = ['sheets', 'campaigns', 'campaign_members', 'campaign_sheets', 'campaign_rolls'];
+    var tabelas = ['sheets', 'campaigns', 'campaign_members', 'campaign_sheets',
+      'campaign_rolls', 'combats', 'combatants'];
     return { topic: 'realtime:mesa-campanha-' + campaignId, event: 'phx_join',
       payload: { config: { broadcast: { ack: false, self: false },
           presence: { key: '' },
@@ -17379,7 +17470,9 @@ const NUVEM = (() => { 'use strict';
   var camp = { lista: null, atual: null, carregando: false, erro: '',
                novaAberta: false, conviteToken: undefined, msg: '',
                rolagens: null, feedIndisponivel: false, buscaEscudo: '',
-               ordemEscudo: 'nome', ajustando: {} };
+               ordemEscudo: 'nome', ajustando: {},
+               combates: null, combatesIndisponivel: false,
+               novoCombateAberto: false, combateAtual: null };
   var aoVivo = { ws: null, campanhaId: null, conectado: false, ref: 0,
                  timerPoll: null, timerReconectar: null, timerSino: null,
                  tentativas: 0, encerrado: true };
@@ -17461,10 +17554,12 @@ const NUVEM = (() => { 'use strict';
   var CSS_NUVEM = [
     '.nv-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;',
     'padding:10px 12px;border:1px solid var(--line,var(--ln,#ddd));border-radius:14px;',
-    'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);font-size:15px}',
-    '.nv-bar .nv-quem{display:flex;align-items:center;gap:8px;min-width:0;flex:1}',
+    'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);font-size:15px;box-sizing:border-box;max-width:100%}',
+    '.nv-bar .nv-quem{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 220px}',
     '.nv-bar img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}',
-    '.nv-bar .nv-nome{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.nv-bar .nv-nome{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}',
+    '.nv-bar .nv-status{white-space:nowrap;flex:none}',
+    '.nv-bar .nv-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
     '.nv-status{color:var(--mute,var(--mut,#666));font-size:13px}',
     '.nv-btn{appearance:none;border:1px solid var(--line,var(--ln,#ddd));cursor:pointer;',
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
@@ -17508,7 +17603,14 @@ const NUVEM = (() => { 'use strict';
     'body.nv-viewer .playhide{display:none!important}',
     'body.nv-viewer #saved{display:none!important}',
     'body.nv-viewer input,body.nv-viewer select,body.nv-viewer textarea{pointer-events:none!important}',
-    '@media(max-width:640px){.nv-bar{font-size:14px}.nv-btn{padding:8px 12px}',
+    /* Barra de conta no celular: quem/status numa linha própria (status
+       inteiro, sem espremer) e botões embaixo, dividindo a largura. */
+    '@media(max-width:640px){.nv-bar{flex-direction:column;align-items:stretch;font-size:14px;gap:10px}',
+    '.nv-bar .nv-quem{flex:none;width:100%}',
+    '.nv-bar .nv-nome{flex:1}',
+    '.nv-bar .nv-acoes{width:100%}',
+    '.nv-bar .nv-acoes .nv-btn{flex:1 1 auto;min-height:44px;padding:10px 12px}',
+    '.nv-btn{padding:8px 12px}',
     '.nv-pill{bottom:10px;right:10px}.nv-share-pill{bottom:10px;left:10px}}',
     '.nv-camp{max-width:860px;margin:0 auto;padding:8px 2px 40px}',
     '.nv-camp h1{margin:6px 0}.nv-camp .nv-sub{color:var(--mute,var(--mut,#666))}',
@@ -17556,6 +17658,20 @@ const NUVEM = (() => { 'use strict';
     '.nv-feed li{padding:8px 2px;border-bottom:1px solid var(--line,var(--ln,#eee));font-size:14px}',
     '.nv-feed .nv-feed-quando{color:var(--mute,var(--mut,#777));font-size:12px;white-space:nowrap}',
     '.nv-ao-vivo{font-size:13px;color:var(--mute,var(--mut,#666))}',
+    /* Combates (Fase 4) */
+    '.nv-combatente{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:12px;margin:10px 0;background:var(--panel,var(--pn,#fff))}',
+    '.nv-combatente.nv-turno{border-color:var(--acc,#5a3fd4);box-shadow:0 0 0 2px var(--acc,#5a3fd4)}',
+    '.nv-combatente.nv-oculto{opacity:.75;border-style:dashed}',
+    '.nv-combatente-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}',
+    '.nv-combatente-topo img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}',
+    '.nv-combatente-topo .nv-monograma{width:44px;height:44px;font-size:17px}',
+    '.nv-ini{font-weight:800;font-size:20px;min-width:44px;text-align:center;flex:none}',
+    '.nv-combatente-nome{font-weight:800;font-size:16px;flex:1;min-width:120px}',
+    '.nv-combate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin:8px 0}',
+    '.nv-camp .nv-combate-grid input[type=text],.nv-camp .nv-combate-grid input[type=number]{margin:2px 0}',
+    '.nv-camp input[type=number]{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;',
+    'border:1px solid var(--line,var(--ln,#ccc));background:var(--bg,#fff);color:var(--ink,#222);font-size:16px;margin:6px 0}',
+    '@media(max-width:640px){.nv-combatente .nv-linha .nv-btn{min-height:44px}}',
     '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner,.nv-gm-banner{display:none!important}}' ].join('');
 
   function injetarCss() { try { if (document.getElementById('nuvem-css')) return;
@@ -17607,20 +17723,21 @@ const NUVEM = (() => { 'use strict';
   // Barra da home (o coordenador insere antes de .choices.home). String pura
   // a partir do estado — nenhum acesso a DOM, segura no harness de teste.
   function barHtml() { try { if (!sessao) { return '<div class="nv-bar"><span class="nv-quem">☁️ Suas fichas ficam ' + 'neste aparelho.</span>' +
-          '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' + 'Entrar para sincronizar suas fichas</button>' +
-          '<button type="button" class="nv-btn" onclick="NUVEM.campanhas()">⚔️ Campanhas</button></div>'; }
+          '<span class="nv-acoes"><button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' + 'Entrar para sincronizar suas fichas</button>' +
+          '<button type="button" class="nv-btn" onclick="NUVEM.campanhas()">⚔️ Campanhas</button></span></div>'; }
       var u = sessao.user, pend = pendentesMigracao();
       var avatar = u.avatar
         ? '<img src="' + escHtml(u.avatar) + '" alt="" referrerpolicy="no-referrer">'
         : '<span aria-hidden="true">☁️</span>';
       var html = '<div class="nv-bar"><span class="nv-quem">' + avatar +
         '<span class="nv-nome">' + escHtml(u.name || u.email || 'Conta') + '</span>' +
-        '<span class="nv-status">' + escHtml(rotuloStatus()) + '</span></span>';
+        '<span class="nv-status">' + escHtml(rotuloStatus()) + '</span></span>' +
+        '<span class="nv-acoes">';
       if (pend > 0) { html += '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.open()">' +
           'Enviar ' + pend + (pend === 1 ? ' ficha local' : ' fichas locais') + '</button>'; }
       html += '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.campanhas()">⚔️ Campanhas</button>' +
         '<button type="button" class="nv-btn" onclick="NUVEM.syncNow()">Sincronizar agora</button>' +
-        '<button type="button" class="nv-btn" onclick="NUVEM.open()">Conta</button></div>';
+        '<button type="button" class="nv-btn" onclick="NUVEM.open()">Conta</button></span></div>';
       return html; } catch (e) { return ''; } }
 
   function estadoDaFicha(sheet) { var entrada = estado.map[sheet.id];
@@ -18122,6 +18239,7 @@ const NUVEM = (() => { 'use strict';
       'Crie a ficha no sistema e sincronize em Conta.</p>';
     html += '</div>';
 
+    html += combatesHtml();
     html += feedHtml();
 
     // Gestão
@@ -18182,7 +18300,7 @@ const NUVEM = (() => { 'use strict';
     if (!sessao) { renderCampanha(); return Promise.resolve(false); }
     camp.carregando = true; camp.erro = '';
     if (!camp.atual || camp.atual.campanha.id !== id) { camp.atual = null; camp.conviteToken = undefined; }
-    if (!opts.silencioso) { renderCampanha(); renderEscudo(); }
+    if (!opts.silencioso) { renderCampanha(); renderEscudo(); renderCombate(); }
     var enc = encodeURIComponent(id);
     var camposFicha = 'sheet_id,added_by,created_at,sheets(id,owner,sys,name,version,updated_at' +
       (opts.dados ? ',data' : '') + ')';
@@ -18197,7 +18315,12 @@ const NUVEM = (() => { 'use strict';
           '&select=id,campaign_id,user_id,sheet_id,sheet_name,label,detail,result,created_at' +
           '&order=created_at.desc&limit=50')
           .then(function (r) { camp.feedIndisponivel = false; return r; })
-          .catch(function () { camp.feedIndisponivel = true; return []; }) ]); }
+          .catch(function () { camp.feedIndisponivel = true; return []; }),
+        apiFetch('/rest/v1/combats?campaign_id=eq.' + enc +
+          '&select=id,campaign_id,name,status,round,current_combatant_id,created_by,created_at,updated_at' +
+          '&order=created_at.desc')
+          .then(function (r) { camp.combatesIndisponivel = false; return r; })
+          .catch(function () { camp.combatesIndisponivel = true; return []; }) ]); }
     return sessaoFresca().then(buscar)
       .catch(function (e) { // SQL da Fase 3 ainda não rodado: sem a coluna
         // hidden_from_players a campanha continua abrindo (Fase 2 intacta).
@@ -18209,7 +18332,9 @@ const NUVEM = (() => { 'use strict';
             '&select=user_id,role,joined_at&order=joined_at.asc'),
           apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' + enc +
             '&select=' + camposFicha + '&order=created_at.asc'),
-          Promise.resolve([]) ]).then(function (res) { camp.feedIndisponivel = true; return res; }); })
+          Promise.resolve([]), Promise.resolve([]) ])
+          .then(function (res) { camp.feedIndisponivel = true;
+            camp.combatesIndisponivel = true; return res; }); })
       .then(function (res) { var campanhas = Array.isArray(res[0]) ? res[0] : [];
         if (!campanhas.length) throw new Error('Campanha não encontrada — ou você não faz parte dela.');
         var campanha = campanhas[0];
@@ -18251,6 +18376,13 @@ const NUVEM = (() => { 'use strict';
           camp.rolagens = (Array.isArray(res[3]) ? res[3] : [])
             .map(function (r) { return normalizarRolagem(r, nomes); })
             .filter(Boolean);
+          camp.combates = (Array.isArray(res[4]) ? res[4] : [])
+            .map(normalizarCombate).filter(Boolean);
+          if (camp.combateAtual && camp.combateAtual.campanhaId === id) {
+            var fresco = null;
+            camp.combates.forEach(function (cb) {
+              if (cb.id === camp.combateAtual.combate.id) fresco = cb; });
+            if (fresco) camp.combateAtual.combate = fresco; }
           camp.atual = { campanha: campanha, membros: membros, fichas: fichas, papel: papel,
             comDados: !!opts.dados || fichas.every(function (f) { return !!f.sheet.data; }) };
           camp.carregando = false;
@@ -18258,12 +18390,14 @@ const NUVEM = (() => { 'use strict';
           var rota = parseCampaignRoute(rotaAtual());
           if (rota && rota.id === id && rota.tipo === 'campanha') renderCampanha();
           if (rota && rota.id === id && rota.tipo === 'escudo') renderEscudo();
+          if (rota && rota.id === id && rota.tipo === 'combate') renderCombate();
           return true; }); })
       .catch(function (e) { camp.carregando = false;
         camp.erro = erroCampanhaAmigavel(e);
         var rota = parseCampaignRoute(rotaAtual());
         if (rota && rota.id === id && rota.tipo === 'campanha') renderCampanha();
         if (rota && rota.id === id && rota.tipo === 'escudo') renderEscudo();
+        if (rota && rota.id === id && rota.tipo === 'combate') renderCombate();
         return false; }); }
 
   function confirmar(texto) { try { return typeof confirm === 'function' ? !!confirm(texto) : true; }
@@ -18571,7 +18705,7 @@ const NUVEM = (() => { 'use strict';
     return apiFetch('/rest/v1/campaign_rolls?campaign_id=eq.' +
         encodeURIComponent(camp.atual.campanha.id),
         { method: 'DELETE', prefer: 'return=minimal' })
-      .then(function () { camp.rolagens = []; renderCampanha(); renderEscudo(); return true; })
+      .then(function () { camp.rolagens = []; renderCampanha(); renderEscudo(); renderCombate(); return true; })
       .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
 
   function alternarOcultarAgentes() { if (!camp.atual || camp.atual.papel !== 'gm') {
@@ -18684,8 +18818,12 @@ const NUVEM = (() => { 'use strict';
 
   // Ajuste rápido do mestre no Escudo: mesmo PATCH da edição completa
   // (linha do dono, versão+1). Otimista na tela; erro recarrega a verdade.
-  function ajustarEscudo(sheetId, chave, delta) { if (!camp.atual || camp.atual.papel !== 'gm') {
-      return Promise.resolve(false); }
+  function ajustarEscudo(sheetId, chave, delta) {
+    return ajustarRecursoCampanha(sheetId, chave, delta, renderEscudo); }
+  // Mesmo ajuste, reusado pelo combate (dano/cura na ficha grava na
+  // linha do dono). aoTerminar redesenha a tela de quem chamou.
+  function ajustarRecursoCampanha(sheetId, chave, delta, aoTerminar) {
+    if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
     var ficha = null;
     camp.atual.fichas.forEach(function (f) { if (f.sheet_id === sheetId) ficha = f; });
     if (!ficha || !isObj(ficha.sheet.data)) return Promise.resolve(false);
@@ -18697,7 +18835,7 @@ const NUVEM = (() => { 'use strict';
     var novo = ajustarRecursoDados(dados, rec, delta);
     if (novo === null) return Promise.resolve(false);
     ficha.sheet.data = dados;
-    renderEscudo();
+    if (aoTerminar) aoTerminar();
     var versaoNova = (ficha.sheet.version || 1) + 1;
     return apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(sheetId),
         { method: 'PATCH', prefer: 'return=representation',
@@ -18718,7 +18856,471 @@ const NUVEM = (() => { 'use strict';
         return true; })
       .catch(function (e) { camp.msg = 'Não salvou o ajuste: ' + erroCampanhaAmigavel(e);
         return carregarCampanha(camp.atual.campanha.id, { dados: true, silencioso: true })
-          .then(function () { renderEscudo(); return false; }); }); }
+          .then(function () { if (aoTerminar) aoTerminar(); return false; }); }); }
+
+  /* ================= Combates sincronizados (Fase 4) ===================== */
+  function ehMestreAtual() { return !!(camp.atual && camp.atual.papel === 'gm'); }
+  function valorCampo(id) { var el = null;
+    try { el = document.getElementById(id); } catch (e) { /* ignora */ }
+    return el ? el.value : ''; }
+  function fichaDaMesa(sheetId) { var achada = null;
+    (camp.atual ? camp.atual.fichas : []).forEach(function (f) {
+      if (f.sheet_id === sheetId) achada = f; });
+    return achada; }
+  // Recurso principal (PV e equivalentes) do combatente: ficha lê do
+  // extrator da Fase 3; NPC usa o PV manual guardado no combatente.
+  function recursoCombatente(cb) { if (cb.kind === 'npc') {
+      return { label: 'PV', atual: cb.hp_current, max: cb.hp_max,
+               chave: null, invertido: false }; }
+    var ficha = fichaDaMesa(cb.sheet_id);
+    if (!ficha || !isObj(ficha.sheet.data)) return null;
+    var ex = extrairRecursos(ficha.sheet.sys, ficha.sheet.data);
+    var rec = ex.recursos[0] || null;
+    return rec ? { label: rec.label, atual: rec.atual, max: rec.max,
+                   chave: rec.k, invertido: !!rec.invertido,
+                   ajustavel: !!rec.ajustavel, img: ex.img, sub: ex.sub } : null; }
+  function registrarCombateFeed(sheetId, sheetName, label, result, detail) {
+    if (!camp.atual) return Promise.resolve(false);
+    return registrarRolagem(camp.atual.campanha.id, sheetId, sheetName,
+      { label: 'Combate · ' + label, result: String(result).slice(0, 160),
+        detail: detail ? String(detail).slice(0, 500) : null }, true); }
+
+  /* ------------------------- lista na campanha --------------------------- */
+  function combatesHtml() { var atual = camp.atual; if (!atual) return '';
+    var html = '<div class="nv-camp-sec"><h2>⚔️ Combates</h2>';
+    if (camp.combatesIndisponivel) return html +
+      '<p class="nv-sub">Os combates ainda não foram ativados no servidor ' +
+      '(falta rodar o SQL da Fase 4 no Supabase).</p></div>';
+    var lista = camp.combates || [];
+    var ativos = lista.filter(function (c) { return c.status === 'active'; });
+    var encerrados = lista.filter(function (c) { return c.status !== 'active'; });
+    function linha(c) { return '<div class="nv-membro"><span class="nv-membro-nome"><b>' +
+        escHtml(c.name) + '</b><br><span class="nv-sub">' +
+        (c.status === 'active' ? 'Em andamento · rodada ' + c.round : 'Encerrado') +
+        '</span></span>' +
+        '<button type="button" class="nv-btn' +
+        (c.status === 'active' ? ' nv-primario' : '') +
+        '" onclick="NUVEM.abrirCombate(\'' + c.id + '\')">' +
+        (c.status === 'active' ? 'Abrir combate' : 'Ver combate') + '</button></div>'; }
+    if (ativos.length) html += ativos.map(linha).join('');
+    else html += '<p class="nv-sub">Nenhum combate em andamento.</p>';
+    if (encerrados.length) html += '<p class="nv-sub">Encerrados:</p>' +
+      encerrados.map(linha).join('');
+    if (atual.papel === 'gm') {
+      html += '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.novoCombate()">' +
+        (camp.novoCombateAberto ? 'Fechar' : '＋ Criar Combate') + '</button></div>';
+      if (camp.novoCombateAberto) {
+        html += '<label for="nv-combate-nome">Nome do combate</label>' +
+          '<input type="text" id="nv-combate-nome" maxlength="120" ' +
+          'placeholder="Ex.: Igreja, Ponte, Covil do Oni">' +
+          '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+          'onclick="NUVEM.criarCombate()">Criar e abrir</button></div>'; } }
+    return html + '</div>'; }
+
+  function alternarNovoCombate() { camp.novoCombateAberto = !camp.novoCombateAberto;
+    renderCampanha(); }
+  function criarCombate() { if (!ehMestreAtual()) return Promise.resolve(false);
+    var v = validarNovoCombate(valorCampo('nv-combate-nome'));
+    if (!v.ok) { camp.msg = v.erro; renderCampanha(); return Promise.resolve(false); }
+    var id = genUuid();
+    return apiFetch('/rest/v1/combats', { method: 'POST', prefer: 'return=minimal',
+        body: { id: id, campaign_id: camp.atual.campanha.id, name: v.nome,
+                status: 'active', round: 1, current_combatant_id: null,
+                created_by: sessao.user.id } })
+      .then(function () { camp.novoCombateAberto = false; camp.msg = '';
+        toast('Combate "' + v.nome + '" criado.');
+        abrirCombate(id);
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCampanha(); return false; }); }
+  function abrirCombate(combateId) { if (!camp.atual) return;
+    var campanhaId = camp.atual.campanha.id;
+    try { location.hash = '#campanha/' + campanhaId + '/combate/' + combateId; }
+    catch (e) { /* ignora */ }
+    carregarCombate(campanhaId, combateId); }
+
+  /* --------------------------- tela do combate --------------------------- */
+  function carregarCombate(campaignId, combateId, opts) { opts = opts || {};
+    if (!sessao) { renderCombate(); return Promise.resolve(false); }
+    if (!camp.combateAtual || camp.combateAtual.combate.id !== combateId) {
+      camp.combateAtual = null; }
+    if (!opts.silencioso) renderCombate();
+    var enc = encodeURIComponent(combateId);
+    return sessaoFresca().then(function () { return Promise.all([
+        apiFetch('/rest/v1/combats?id=eq.' + enc +
+          '&select=id,campaign_id,name,status,round,current_combatant_id,created_by,created_at,updated_at'),
+        apiFetch('/rest/v1/combatants?combat_id=eq.' + enc +
+          '&select=id,combat_id,campaign_id,kind,sheet_id,name,initiative,init_bonus,' +
+          'hp_current,hp_max,defense,conditions,notes,hidden,sort_order,created_at' +
+          '&order=created_at.asc') ]); })
+      .then(function (res) { var combate = normalizarCombate(
+          Array.isArray(res[0]) ? res[0][0] : null);
+        if (!combate || combate.campaign_id !== campaignId) {
+          throw new Error('Combate não encontrado — ou você não faz parte desta campanha.'); }
+        camp.combatesIndisponivel = false;
+        camp.combateAtual = { campanhaId: campaignId, combate: combate,
+          combatentes: (Array.isArray(res[1]) ? res[1] : [])
+            .map(normalizarCombatente).filter(Boolean) };
+        conectarAoVivo(campaignId);
+        var rota = parseCampaignRoute(rotaAtual());
+        if (rota && rota.tipo === 'combate' && rota.combateId === combateId) renderCombate();
+        return true; })
+      .catch(function (e) { camp.erro = erroCampanhaAmigavel(e);
+        if (/combat|PGRST205|42P01|relation|schema cache/i.test(String(e && e.message || ''))) {
+          camp.combatesIndisponivel = true; }
+        var rota = parseCampaignRoute(rotaAtual());
+        if (rota && rota.tipo === 'combate' && rota.combateId === combateId) renderCombate();
+        return false; }); }
+  function recarregarCombate() { return camp.combateAtual
+      ? carregarCombate(camp.combateAtual.campanhaId, camp.combateAtual.combate.id,
+          { silencioso: true })
+      : Promise.resolve(false); }
+  function combatentePorId(id) { var achado = null;
+    (camp.combateAtual ? camp.combateAtual.combatentes : []).forEach(function (cb) {
+      if (cb.id === id) achado = cb; });
+    return achado; }
+  function combatentesOrdenados() { return camp.combateAtual
+      ? ordenarCombatentes(camp.combateAtual.combatentes) : []; }
+
+  function barraPvCombatenteHtml(cb) { var rec = recursoCombatente(cb);
+    if (!rec) return '<p class="nv-sub">PV indisponível para você ' +
+      '(ficha de colega oculta ou sem recurso principal).</p>';
+    var atual = rec.atual === null || rec.atual === undefined ? '—' : rec.atual;
+    var pct = rec.max ? Math.max(0, Math.min(100,
+      Math.round((rec.atual || 0) / rec.max * 100))) : null;
+    var classe = pct === null ? '' : pct <= 25 ? ' nv-critico' : pct <= 50 ? ' nv-baixo' : '';
+    var html = '<div class="nv-res"><div class="nv-res-topo"><span>' +
+      escHtml(rec.label) + '</span><span>' + atual +
+      (rec.max ? ' / ' + rec.max : '') + '</span></div>';
+    if (pct !== null) html += '<div class="nv-res-trilho"><div class="nv-res-fill' +
+      classe + '" style="width:' + pct + '%"></div></div>';
+    return html + '</div>'; }
+
+  function combatenteHtml(cb, combate) { var ehMestre = ehMestreAtual();
+    var turno = combate.current_combatant_id === cb.id;
+    var ficha = cb.kind === 'sheet' ? fichaDaMesa(cb.sheet_id) : null;
+    var minha = !!(ficha && sessao && ficha.sheet.owner === sessao.user.id);
+    var rec = recursoCombatente(cb);
+    var inicial = (cb.name || '?').trim().charAt(0).toUpperCase() || '?';
+    var html = '<div class="nv-combatente' + (turno ? ' nv-turno' : '') +
+      (cb.hidden ? ' nv-oculto' : '') + '">' +
+      '<div class="nv-combatente-topo">' +
+      '<span class="nv-ini" title="Iniciativa">' +
+      (cb.initiative === null ? '—' : cb.initiative) + '</span>' +
+      (rec && rec.img ? '<img src="' + escHtml(rec.img) + '" alt="">'
+        : '<span class="nv-monograma" aria-hidden="true">' + escHtml(inicial) + '</span>') +
+      '<span class="nv-combatente-nome">' + escHtml(cb.name) +
+      (turno ? ' <span class="nv-badge">Turno</span>' : '') +
+      (cb.hidden ? ' <span class="nv-badge nv-badge-jog">Oculto</span>' : '') +
+      '<br><span class="nv-sub">' +
+      (cb.kind === 'npc' ? 'NPC' : 'Ficha de ' + escHtml(ficha ? (ficha.donoNome || 'Jogador(a)') : 'Jogador(a)')) +
+      (rec && rec.sub ? ' · ' + escHtml(rec.sub) : '') +
+      (cb.defense ? ' · Defesa ' + escHtml(cb.defense) : '') + '</span></span></div>' +
+      barraPvCombatenteHtml(cb);
+    if (cb.conditions) html += '<p><b>Condições:</b> ' + escHtml(cb.conditions) + '</p>';
+    if (cb.notes && (ehMestre || minha)) {
+      html += '<p class="nv-sub"><b>Notas:</b> ' + escHtml(cb.notes) + '</p>'; }
+    if (combate.status !== 'active') return html + '</div>';
+    if (minha && !ehMestre) {
+      html += '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.rolarIniciativa(\'' + cb.id + '\')">🎲 Rolar minha iniciativa (d20' +
+        (cb.init_bonus ? (cb.init_bonus > 0 ? '+' : '') + cb.init_bonus : '') +
+        ')</button></div>'; }
+    if (!ehMestre) return html + '</div>';
+    // Controles do mestre
+    html += '<div class="nv-combate-grid">' +
+      '<span><label for="nv-ini-' + cb.id + '">Iniciativa</label>' +
+      '<input type="number" id="nv-ini-' + cb.id + '" value="' +
+      (cb.initiative === null ? '' : cb.initiative) + '"></span>' +
+      '<span><label for="nv-bonus-' + cb.id + '">Bônus</label>' +
+      '<input type="number" id="nv-bonus-' + cb.id + '" value="' + cb.init_bonus + '"></span>' +
+      '<span><label for="nv-def-' + cb.id + '">Defesa</label>' +
+      '<input type="text" id="nv-def-' + cb.id + '" maxlength="60" value="' +
+      escHtml(cb.defense || '') + '"></span>' +
+      '<span><label for="nv-dano-' + cb.id + '">Dano / cura</label>' +
+      '<input type="number" id="nv-dano-' + cb.id + '" min="0" placeholder="0"></span></div>' +
+      '<label for="nv-cond-' + cb.id + '">Condições</label>' +
+      '<input type="text" id="nv-cond-' + cb.id + '" maxlength="500" value="' +
+      escHtml(cb.conditions || '') + '" placeholder="Ex.: caído, envenenado">' +
+      '<label for="nv-notas-' + cb.id + '">Notas do mestre</label>' +
+      '<input type="text" id="nv-notas-' + cb.id + '" maxlength="1000" value="' +
+      escHtml(cb.notes || '') + '">' +
+      '<div class="nv-linha">' +
+      '<button type="button" class="nv-btn" onclick="NUVEM.rolarIniciativa(\'' + cb.id +
+      '\')">🎲 Iniciativa</button>' +
+      '<button type="button" class="nv-btn" onclick="NUVEM.salvarCombatente(\'' + cb.id +
+      '\')">Salvar</button>' +
+      '<button type="button" class="nv-btn nv-perigo" onclick="NUVEM.aplicarDano(\'' + cb.id +
+      '\',-1)">Aplicar dano</button>' +
+      '<button type="button" class="nv-btn" onclick="NUVEM.aplicarDano(\'' + cb.id +
+      '\',1)">Curar</button></div>' +
+      '<div class="nv-linha">' +
+      '<button type="button" class="nv-btn" onclick="NUVEM.alternarOcultoCombatente(\'' + cb.id +
+      '\')">' + (cb.hidden ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores') + '</button>' +
+      (cb.kind === 'sheet'
+        ? '<button type="button" class="nv-btn" onclick="NUVEM.abrirFichaCampanha(\'' +
+          cb.sheet_id + '\')">Abrir ficha</button>' : '') +
+      '<button type="button" class="nv-btn nv-perigo" onclick="NUVEM.removerCombatente(\'' +
+      cb.id + '\')">Remover do combate</button></div>';
+    return html + '</div>'; }
+
+  function combateHtml() { var atual = camp.atual, ctx = camp.combateAtual;
+    if (!atual || !ctx) return '<div class="nv-camp">' +
+      cabecaCampanha('⚔️ Combate', '') +
+      (camp.combatesIndisponivel
+        ? '<div class="nv-aviso"><b>Combates ainda não ativados</b>' +
+          'Falta rodar o SQL da Fase 4 no Supabase.</div>'
+        : camp.erro ? '<div class="nv-aviso"><b>Não deu para abrir</b>' +
+            escHtml(camp.erro) + '</div>'
+          : '<p>Carregando o combate…</p>') + '</div>';
+    var c = atual.campanha, combate = ctx.combate, ehMestre = ehMestreAtual();
+    var ordenados = combatentesOrdenados();
+    var daVez = combatentePorId(combate.current_combatant_id);
+    var html = '<div class="nv-camp"><p><a href="#campanha/' + c.id + '">← ' +
+      escHtml(c.name) + '</a></p><h1>⚔️ ' + escHtml(combate.name) + '</h1>' +
+      '<p class="nv-sub">' + escHtml(SYS_NOMES[c.sys] || c.sys) + ' · ' +
+      (combate.status === 'active'
+        ? 'Rodada ' + combate.round +
+          (daVez ? ' · turno de <b>' + escHtml(daVez.name) + '</b>'
+                 : combate.current_combatant_id
+                   ? ' · turno de alguém que você não vê'
+                   : ' · ainda não começou')
+        : 'Combate encerrado · ' + combate.round +
+          (combate.round === 1 ? ' rodada' : ' rodadas')) +
+      ' · <span class="nv-ao-vivo">' +
+      (aoVivo.conectado ? '● ao vivo' : '○ atualizando a cada ~12 s') +
+      '</span></p>';
+    if (camp.msg) html += '<p class="nv-status">' + escHtml(camp.msg) + '</p>';
+    if (ehMestre && combate.status === 'active') {
+      html += '<div class="nv-linha">' +
+        '<button type="button" class="nv-btn" onclick="NUVEM.passarTurno(-1)">← Turno anterior</button>' +
+        '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.passarTurno(1)">' +
+        (combate.current_combatant_id ? 'Próximo turno →' : 'Começar combate →') + '</button>' +
+        '<button type="button" class="nv-btn" onclick="NUVEM.rolarTodasIniciativas()">' +
+        '🎲 Iniciativa de todos</button></div>' +
+        '<p class="nv-sub">Iniciativa genérica: d20 + bônus editável de cada ' +
+        'combatente (ajuste o total na mão se a sua mesa usar outra regra).</p>'; }
+    if (ordenados.length) html += ordenados.map(function (cb) {
+      return combatenteHtml(cb, combate); }).join('');
+    else html += '<div class="nv-camp-sec"><p>Nenhum combatente ainda.' +
+      (ehMestre ? ' Adicione as fichas da mesa e os NPCs aqui embaixo.' : '') +
+      '</p></div>';
+    if (ehMestre) {
+      var naMesa = {};
+      ctx.combatentes.forEach(function (cb) { if (cb.sheet_id) naMesa[cb.sheet_id] = true; });
+      var fora = atual.fichas.filter(function (f) { return !naMesa[f.sheet_id]; });
+      html += '<div class="nv-camp-sec"><h2>Adicionar combatente</h2>';
+      if (fora.length) html += fora.map(function (f) {
+        return '<div class="nv-membro"><span class="nv-membro-nome"><b>' +
+          escHtml(f.sheet.name || 'Sem nome') + '</b><br><span class="nv-sub">de ' +
+          escHtml(f.donoNome || 'Jogador(a)') + '</span></span>' +
+          '<button type="button" class="nv-btn nv-primario" ' +
+          'onclick="NUVEM.adicionarFichaCombate(\'' + f.sheet_id +
+          '\')">Adicionar ficha</button></div>'; }).join('');
+      else html += '<p class="nv-sub">Todas as fichas da mesa já estão no combate.</p>';
+      html += '<h2 style="margin-top:18px">NPC manual</h2>' +
+        '<div class="nv-combate-grid">' +
+        '<span><label for="nv-npc-nome">Nome</label>' +
+        '<input type="text" id="nv-npc-nome" maxlength="120" placeholder="Ex.: Oni da ponte"></span>' +
+        '<span><label for="nv-npc-hp">PV</label>' +
+        '<input type="number" id="nv-npc-hp" min="0" placeholder="Ex.: 80"></span>' +
+        '<span><label for="nv-npc-def">Defesa</label>' +
+        '<input type="text" id="nv-npc-def" maxlength="60" placeholder="Ex.: 15"></span>' +
+        '<span><label for="nv-npc-ini">Iniciativa</label>' +
+        '<input type="number" id="nv-npc-ini" placeholder="opcional"></span>' +
+        '<span><label for="nv-npc-bonus">Bônus de iniciativa</label>' +
+        '<input type="number" id="nv-npc-bonus" value="0"></span></div>' +
+        '<label><input type="checkbox" id="nv-npc-oculto"> Oculto dos jogadores</label>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.adicionarNpc()">Adicionar NPC</button></div>' +
+        '<p class="nv-sub">NPC é manual por enquanto (nome/PV/Defesa) — ' +
+        'bestiário automático fica para depois.</p></div>';
+      html += '<div class="nv-camp-sec"><h2>Gerenciar combate</h2>' +
+        '<label for="nv-combate-renome">Nome</label>' +
+        '<input type="text" id="nv-combate-renome" maxlength="120" value="' +
+        escHtml(combate.name) + '">' +
+        '<div class="nv-linha"><button type="button" class="nv-btn" ' +
+        'onclick="NUVEM.renomearCombate()">Salvar nome</button>' +
+        (combate.status === 'active'
+          ? '<button type="button" class="nv-btn" onclick="NUVEM.encerrarCombate()">Encerrar combate</button>'
+          : '<button type="button" class="nv-btn" onclick="NUVEM.reabrirCombate()">Reabrir combate</button>') +
+        '<button type="button" class="nv-btn nv-perigo" ' +
+        'onclick="NUVEM.apagarCombate()">Apagar combate</button></div></div>';
+    }
+    return html + feedHtml() + '</div>'; }
+  function renderCombate() { var rota = parseCampaignRoute(rotaAtual());
+    if (!rota || rota.tipo !== 'combate') return;
+    if (!sessao) { telaLoginCampanha(); return; }
+    injetarCss(); telaCampanha(combateHtml()); }
+
+  /* ------------------------- ações do combate ---------------------------- */
+  function patchCombate(corpo) { if (!ehMestreAtual() || !camp.combateAtual) {
+      return Promise.resolve(false); }
+    return apiFetch('/rest/v1/combats?id=eq.' +
+        encodeURIComponent(camp.combateAtual.combate.id),
+        { method: 'PATCH', prefer: 'return=minimal', body: corpo })
+      .then(function () { Object.keys(corpo).forEach(function (k) {
+          camp.combateAtual.combate[k] = corpo[k]; });
+        renderCombate(); return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCombate(); return false; }); }
+  function patchCombatente(id, corpo) { if (!ehMestreAtual()) return Promise.resolve(false);
+    return apiFetch('/rest/v1/combatants?id=eq.' + encodeURIComponent(id),
+        { method: 'PATCH', prefer: 'return=minimal', body: corpo })
+      .then(function () { var cb = combatentePorId(id);
+        if (cb) Object.keys(corpo).forEach(function (k) { cb[k] = corpo[k]; });
+        renderCombate(); return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCombate(); return false; }); }
+  function inserirCombatente(corpo) { if (!ehMestreAtual() || !camp.combateAtual) {
+      return Promise.resolve(false); }
+    corpo.id = genUuid();
+    corpo.combat_id = camp.combateAtual.combate.id;
+    corpo.campaign_id = camp.atual.campanha.id;
+    corpo.sort_order = camp.combateAtual.combatentes.length;
+    return apiFetch('/rest/v1/combatants', { method: 'POST',
+        prefer: 'return=minimal', body: corpo })
+      .then(function () { camp.msg = ''; return recarregarCombate(); })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCombate(); return false; }); }
+  function adicionarFichaCombate(sheetId) { var ficha = fichaDaMesa(sheetId);
+    if (!ficha) { camp.msg = 'Ficha não encontrada nesta campanha.';
+      renderCombate(); return Promise.resolve(false); }
+    return inserirCombatente({ kind: 'sheet', sheet_id: sheetId,
+      name: ficha.sheet.name || 'Sem nome', initiative: null, init_bonus: 0,
+      hp_current: null, hp_max: null, defense: null, conditions: null,
+      notes: null, hidden: false }); }
+  function adicionarNpc() { var oculto = false;
+    try { var cx = document.getElementById('nv-npc-oculto');
+      oculto = !!(cx && cx.checked); } catch (e) { /* ignora */ }
+    var v = validarNpcCombate(valorCampo('nv-npc-nome'), valorCampo('nv-npc-hp'),
+      valorCampo('nv-npc-def'), valorCampo('nv-npc-ini'), valorCampo('nv-npc-bonus'));
+    if (!v.ok) { camp.msg = v.erro; renderCombate(); return Promise.resolve(false); }
+    return inserirCombatente({ kind: 'npc', sheet_id: null, name: v.nome,
+      initiative: v.initiative, init_bonus: v.initBonus,
+      hp_current: v.hp, hp_max: v.hp, defense: v.defense,
+      conditions: null, notes: null, hidden: oculto }); }
+  function salvarCombatente(id) { var cb = combatentePorId(id);
+    if (!cb) return Promise.resolve(false);
+    var iniCru = valorCampo('nv-ini-' + id);
+    var corpo = { initiative: iniCru === '' ? null : Math.round(Number(iniCru) || 0),
+      init_bonus: Math.round(Number(valorCampo('nv-bonus-' + id)) || 0),
+      defense: String(valorCampo('nv-def-' + id) || '').trim().slice(0, 60) || null,
+      conditions: String(valorCampo('nv-cond-' + id) || '').trim().slice(0, 500) || null,
+      notes: String(valorCampo('nv-notas-' + id) || '').trim().slice(0, 1000) || null };
+    return patchCombatente(id, corpo).then(function (ok) {
+      if (ok) toast('Combatente salvo.'); return ok; }); }
+  function rolarIniciativa(id) { var cb = combatentePorId(id);
+    if (!cb || !camp.combateAtual) return Promise.resolve(false);
+    var bonus = cb.init_bonus;
+    if (ehMestreAtual()) { var campoBonus = valorCampo('nv-bonus-' + id);
+      if (campoBonus !== '') bonus = Math.round(Number(campoBonus) || 0); }
+    var rol = rolarIniciativaValor(bonus);
+    var detalhe = 'd20 (' + rol.dado + ')' +
+      (rol.bonus ? (rol.bonus > 0 ? ' +' : ' ') + rol.bonus : '') + ' = ' + rol.total;
+    var gravar;
+    if (ehMestreAtual()) {
+      gravar = patchCombatente(id, { initiative: rol.total, init_bonus: bonus });
+    } else { // jogador: só a própria ficha, pela RPC
+      gravar = apiFetch('/rest/v1/rpc/definir_iniciativa_propria',
+          { method: 'POST', body: { p_combatant: id, p_initiative: rol.total } })
+        .then(function () { cb.initiative = rol.total; renderCombate(); return true; })
+        .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+          renderCombate(); return false; }); }
+    return gravar.then(function (ok) { if (!ok) return false;
+      toast('Iniciativa de ' + cb.name + ': ' + detalhe);
+      return registrarCombateFeed(cb.sheet_id, cb.name, 'Iniciativa',
+        String(rol.total), detalhe + ' · ' + camp.combateAtual.combate.name)
+        .then(function () { return true; }); }); }
+  function rolarTodasIniciativas() { if (!ehMestreAtual()) return Promise.resolve(false);
+    var lista = combatentesOrdenados();
+    var cadeia = Promise.resolve(true);
+    lista.forEach(function (cb) { cadeia = cadeia.then(function () {
+      return rolarIniciativa(cb.id); }); });
+    return cadeia.then(function () { return recarregarCombate(); }); }
+  function passarTurno(direcao) { if (!ehMestreAtual() || !camp.combateAtual) {
+      return Promise.resolve(false); }
+    var combate = camp.combateAtual.combate;
+    var ids = combatentesOrdenados().map(function (cb) { return cb.id; });
+    if (!ids.length) { camp.msg = 'Adicione combatentes antes de começar.';
+      renderCombate(); return Promise.resolve(false); }
+    var passo = avancarTurno(ids, combate.current_combatant_id, direcao);
+    var rodada = Math.max(1, combate.round + passo.roundDelta);
+    return patchCombate({ current_combatant_id: passo.currentId, round: rodada })
+      .then(function (ok) { if (ok) { var cb = combatentePorId(passo.currentId);
+          if (cb) toast('Rodada ' + rodada + ' — turno de ' + cb.name + '.'); }
+        return ok; }); }
+  // Dano (sinal -1) / cura (+1): ficha grava pelo ajuste da Fase 3
+  // (Ferimentos de MG é invertido: dano aumenta), NPC mexe no PV manual.
+  function aplicarDano(id, sinal) { var cb = combatentePorId(id);
+    if (!cb || !ehMestreAtual()) return Promise.resolve(false);
+    var quantidade = Math.abs(Math.round(Number(valorCampo('nv-dano-' + id)) || 0));
+    if (!quantidade) { camp.msg = 'Informe quanto de ' +
+        (sinal < 0 ? 'dano' : 'cura') + ' aplicar em ' + cb.name + '.';
+      renderCombate(); return Promise.resolve(false); }
+    var rotulo = sinal < 0 ? 'Dano' : 'Cura';
+    if (cb.kind === 'npc') { var antes = cb.hp_current;
+      var novo = antes === null ? null
+        : Math.max(0, Math.min(cb.hp_max === null ? Infinity : cb.hp_max,
+            antes + sinal * quantidade));
+      return patchCombatente(id, { hp_current: novo }).then(function (ok) {
+        if (!ok) return false;
+        return registrarCombateFeed(null, cb.name, rotulo,
+          (sinal < 0 ? '-' : '+') + quantidade + ' PV',
+          camp.combateAtual.combate.name +
+            (novo !== null ? ' · PV ' + novo + (cb.hp_max ? '/' + cb.hp_max : '') : ''))
+          .then(function () { return true; }); }); }
+    var rec = recursoCombatente(cb);
+    if (!rec || !rec.chave || !rec.ajustavel) {
+      camp.msg = 'Não achei o PV principal de ' + cb.name +
+        ' para ajustar — abra a ficha completa.';
+      renderCombate(); return Promise.resolve(false); }
+    var delta = (rec.invertido ? -sinal : sinal) * quantidade;
+    return ajustarRecursoCampanha(cb.sheet_id, rec.chave, delta, renderCombate)
+      .then(function (ok) { if (!ok) return false;
+        var depois = recursoCombatente(cb);
+        return registrarCombateFeed(cb.sheet_id, cb.name, rotulo,
+          (sinal < 0 ? '-' : '+') + quantidade + ' ' + rec.label,
+          camp.combateAtual.combate.name +
+            (depois && depois.atual !== null && depois.atual !== undefined
+              ? ' · ' + rec.label + ' ' + depois.atual +
+                (depois.max ? '/' + depois.max : '') : ''))
+          .then(function () { return true; }); }); }
+  function alternarOcultoCombatente(id) { var cb = combatentePorId(id);
+    if (!cb) return Promise.resolve(false);
+    return patchCombatente(id, { hidden: !cb.hidden }); }
+  function removerCombatente(id) { var cb = combatentePorId(id);
+    if (!cb || !ehMestreAtual()) return Promise.resolve(false);
+    if (!confirmar('Remover ' + cb.name + ' do combate?')) return Promise.resolve(false);
+    return apiFetch('/rest/v1/combatants?id=eq.' + encodeURIComponent(id),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { return recarregarCombate(); })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCombate(); return false; }); }
+  function renomearCombate() { var v = validarNovoCombate(valorCampo('nv-combate-renome'));
+    if (!v.ok) { camp.msg = v.erro; renderCombate(); return Promise.resolve(false); }
+    return patchCombate({ name: v.nome }); }
+  function encerrarCombate() { if (!confirmar('Encerrar este combate? ' +
+        'Ele fica na lista de encerrados e pode ser reaberto.')) {
+      return Promise.resolve(false); }
+    return patchCombate({ status: 'finished' }).then(function (ok) {
+      if (ok) toast('Combate encerrado.'); return ok; }); }
+  function reabrirCombate() { return patchCombate({ status: 'active' }); }
+  function apagarCombate() { if (!ehMestreAtual() || !camp.combateAtual) {
+      return Promise.resolve(false); }
+    if (!confirmar('Apagar o combate "' + camp.combateAtual.combate.name +
+        '"? As fichas dos jogadores não são afetadas.')) return Promise.resolve(false);
+    var campanhaId = camp.atual.campanha.id;
+    return apiFetch('/rest/v1/combats?id=eq.' +
+        encodeURIComponent(camp.combateAtual.combate.id),
+        { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { camp.combateAtual = null;
+        try { location.hash = '#campanha/' + campanhaId; } catch (e) { /* ignora */ }
+        carregarCampanha(campanhaId);
+        return true; })
+      .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
+        renderCombate(); return false; }); }
 
   /* ---------------- ao vivo: realtime + polling -------------------------- */
   function pararAoVivo() { aoVivo.encerrado = true; aoVivo.conectado = false;
@@ -18735,10 +19337,16 @@ const NUVEM = (() => { 'use strict';
     if (aoVivo.timerSino) clearTimeout(aoVivo.timerSino);
     aoVivo.timerSino = setTimeout(function () { aoVivo.timerSino = null;
       var rota = parseCampaignRoute(rotaAtual());
-      if (!rota || (rota.tipo !== 'campanha' && rota.tipo !== 'escudo')) return;
+      if (!rota || (rota.tipo !== 'campanha' && rota.tipo !== 'escudo' &&
+          rota.tipo !== 'combate')) return;
       carregarCampanha(aoVivo.campanhaId,
-        { dados: rota.tipo === 'escudo', silencioso: true }).then(function () {
-          renderCampanha(); renderEscudo(); }); }, 400); }
+        { dados: rota.tipo === 'escudo' || rota.tipo === 'combate',
+          silencioso: true }).then(function () {
+          renderCampanha(); renderEscudo();
+          if (rota.tipo === 'combate') {
+            return carregarCombate(aoVivo.campanhaId, rota.combateId,
+              { silencioso: true }); }
+          return true; }); }, 400); }
   function conectarAoVivo(campaignId) { if (!sessao || !ehHttp() || viewer) return;
     if (aoVivo.campanhaId === campaignId && !aoVivo.encerrado) return;
     pararAoVivo();
@@ -18760,14 +19368,14 @@ const NUVEM = (() => { 'use strict';
       var msg = parseMensagemRealtime(ev && ev.data);
       if (!msg) return;
       if (msg.tipo === 'join-ok') { aoVivo.conectado = true; aoVivo.tentativas = 0;
-        renderEscudo(); }
+        renderEscudo(); renderCombate(); }
       else if (msg.tipo === 'join-erro') { aoVivo.conectado = false;
         try { ws.close(); } catch (e) { /* ignora */ } }
       else if (msg.tipo === 'mudanca') { tocarSinoAoVivo(); } };
     ws.onclose = function () { if (aoVivo.ws !== ws) return;
       aoVivo.ws = null; aoVivo.conectado = false;
       if (aoVivo.encerrado) return;
-      renderEscudo();
+      renderEscudo(); renderCombate();
       aoVivo.tentativas++;
       var espera = Math.min(30000, 2000 * aoVivo.tentativas);
       aoVivo.timerReconectar = setTimeout(tentarWebSocketAoVivo, espera); };
@@ -18788,8 +19396,9 @@ const NUVEM = (() => { 'use strict';
       if (sh && sh.id && log) snapshotLogs[sh.id] = log.slice(); });
     try { if (typeof rollLog !== 'undefined' && Array.isArray(rollLog)) {
       snapshotRollLog = rollLog.slice(); } } catch (e) { /* sem Runarcana */ } }
-  function registrarRolagem(campaignId, sheetId, sheetName, entrada) {
-    if (!sessao || !campaignId || !entrada || !rolagensLigadas()) return Promise.resolve(false);
+  function registrarRolagem(campaignId, sheetId, sheetName, entrada, forcar) {
+    if (!sessao || !campaignId || !entrada || (!forcar && !rolagensLigadas())) {
+      return Promise.resolve(false); }
     return apiFetch('/rest/v1/campaign_rolls', { method: 'POST', prefer: 'return=minimal',
         body: { campaign_id: campaignId, user_id: sessao.user.id,
                 sheet_id: sheetId || null, sheet_name: sheetName || null,
@@ -18970,6 +19579,15 @@ const NUVEM = (() => { 'use strict';
       if (viewer && viewer.fonte === 'campanha') encerrarViewer();
       renderEscudo();
       carregarCampanha(rota.id, { dados: true });
+      return true; }
+    if (rota.tipo === 'combate') { if (gmEdit) encerrarGmEdit();
+      if (viewer && viewer.fonte === 'campanha') encerrarViewer();
+      renderCombate();
+      var abrirComb = function () { return carregarCombate(rota.id, rota.combateId); };
+      if (camp.atual && camp.atual.campanha.id === rota.id && camp.atual.comDados) {
+        abrirComb(); }
+      else carregarCampanha(rota.id, { dados: true }).then(function (ok) {
+        if (ok) abrirComb(); });
       return true; }
     // rota.tipo === 'ficha': já editando/vendo esta ficha? Mantém.
     if (gmEdit && gmEdit.campaignId === rota.id && gmEdit.sheetId === rota.sheetId) return true;
@@ -19659,6 +20277,30 @@ const NUVEM = (() => { 'use strict';
     buscarEscudo: buscarEscudo, ordenarEscudo: ordenarEscudo,
     limparFeed: limparFeed, alternarRolagens: alternarRolagens,
     registrarRolagem: registrarRolagem,
+    novoCombate: alternarNovoCombate, criarCombate: criarCombate,
+    abrirCombate: abrirCombate, adicionarFichaCombate: adicionarFichaCombate,
+    adicionarNpc: adicionarNpc, salvarCombatente: salvarCombatente,
+    rolarIniciativa: rolarIniciativa,
+    rolarTodasIniciativas: rolarTodasIniciativas, passarTurno: passarTurno,
+    aplicarDano: aplicarDano,
+    alternarOcultoCombatente: alternarOcultoCombatente,
+    removerCombatente: removerCombatente, renomearCombate: renomearCombate,
+    encerrarCombate: encerrarCombate, reabrirCombate: reabrirCombate,
+    apagarCombate: apagarCombate,
+    combateState: function () { return { combates: (camp.combates || []).map(
+          function (c) { return { id: c.id, nome: c.name, status: c.status,
+            rodada: c.round, turno: c.current_combatant_id }; }),
+        indisponivel: !!camp.combatesIndisponivel,
+        atual: camp.combateAtual ? { id: camp.combateAtual.combate.id,
+          nome: camp.combateAtual.combate.name,
+          status: camp.combateAtual.combate.status,
+          rodada: camp.combateAtual.combate.round,
+          turno: camp.combateAtual.combate.current_combatant_id,
+          combatentes: combatentesOrdenados().map(function (cb) {
+            return { id: cb.id, kind: cb.kind, sheet_id: cb.sheet_id,
+              nome: cb.name, iniciativa: cb.initiative,
+              bonus: cb.init_bonus, hp: cb.hp_current, hpMax: cb.hp_max,
+              oculto: cb.hidden }; }) } : null }; },
     escudoState: function () { return { conectado: !!aoVivo.conectado,
         campanhaId: aoVivo.campanhaId, rolagens: (camp.rolagens || []).length,
         feedIndisponivel: !!camp.feedIndisponivel,
@@ -19696,6 +20338,11 @@ const NUVEM = (() => { 'use strict';
       podeEditarFichaCampanha: podeEditarFichaCampanha,
       fichaCompativelCampanha: fichaCompativelCampanha,
       validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
+      validarNovoCombate: validarNovoCombate, validarNpcCombate: validarNpcCombate,
+      ordenarCombatentes: ordenarCombatentes, avancarTurno: avancarTurno,
+      rolarIniciativaValor: rolarIniciativaValor,
+      normalizarCombate: normalizarCombate,
+      normalizarCombatente: normalizarCombatente,
       extrairRecursos: extrairRecursos, ajustarRecursoDados: ajustarRecursoDados,
       subtituloFicha: subtituloFicha, diffLog: diffLog,
       normalizarEntradaLog: normalizarEntradaLog,
