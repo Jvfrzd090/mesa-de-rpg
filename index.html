@@ -9,6 +9,12 @@
 <meta property="og:description" content="Suas fichas, campanhas e combates em um só lugar.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#161514">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mechamaru">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%23161514'/%3E%3Cpolygon points='24,5 40,14.5 40,33.5 24,43 8,33.5 8,14.5' fill='none' stroke='%23e8e4e0' stroke-width='3' stroke-linejoin='round'/%3E%3Cpolygon points='24,15 32,29 16,29' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='24' r='3.2' fill='%2322d3ee'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Source+Sans+3:wght@400;600&family=Cinzel:wght@500;600&display=swap" rel="stylesheet">
@@ -20773,6 +20779,282 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = NUVEM._p
     if(pend)return;pend=true;
     if(typeof requestAnimationFrame!=='undefined')requestAnimationFrame(bring);else bring();
   }).observe(app,{childList:true});
+})();
+
+// PWA (2026-12-14): instalável + offline. manifest.webmanifest + sw.js +
+// ícones vivem ao lado do index.html (staging github-pages/, gerados pelo
+// build-multi.js com versão = md5 do index). Aqui: registro do service
+// worker, botão "Instalar app", dica do iOS e aviso de nova versão.
+// Sem suporte (file://, navegador antigo, harness de teste): não faz nada
+// e o site é exatamente o de antes. Fichas locais já funcionam offline
+// (localStorage); a nuvem já mostra estado offline (nuvem.js).
+const PWA = (() => {
+  'use strict';
+  var CHAVE_DISPENSADO = 'pwa-instalar-dispensado';
+
+  // ---------- helpers puros (testáveis) ----------
+  function podeRegistrarSW(protocolo, temSW) {
+    return !!temSW && (protocolo === 'https:' || protocolo === 'http:');
+  }
+  function ehStandalone(matchMediaFn, nav) {
+    try {
+      if (matchMediaFn && matchMediaFn('(display-mode: standalone)').matches) return true;
+    } catch (e) { /* sem matchMedia */ }
+    return !!(nav && nav.standalone === true); // iOS
+  }
+  function ehIos(ua, maxTouchPoints, plataforma) {
+    ua = String(ua || '');
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    // iPadOS 13+ se apresenta como Mac com toque
+    return plataforma === 'MacIntel' && (maxTouchPoints || 0) > 1;
+  }
+  function ehSafariIos(ua, maxTouchPoints, plataforma) {
+    if (!ehIos(ua, maxTouchPoints, plataforma)) return false;
+    // Chrome/Firefox/Edge no iOS não instalam PWA pela dica do Safari
+    return !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(String(ua || ''));
+  }
+  // estado: {instalavel, standalone, dispensado}
+  function deveMostrarInstalar(estado) {
+    return !!(estado && estado.instalavel && !estado.standalone && !estado.dispensado);
+  }
+  // estado: {iosSafari, standalone, dispensado}
+  function deveMostrarDicaIos(estado) {
+    return !!(estado && estado.iosSafari && !estado.standalone && !estado.dispensado);
+  }
+
+  // ---------- estado de runtime ----------
+  var promptInstalar = null;   // evento beforeinstallprompt guardado
+  var dispensado = false;
+  var registro = null;
+  var recarregando = false;
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privado */ } }
+
+  function estadoAtual() {
+    var nav = (typeof navigator !== 'undefined') ? navigator : null;
+    return {
+      instalavel: !!promptInstalar,
+      standalone: ehStandalone(
+        (typeof window !== 'undefined' && window.matchMedia) ? window.matchMedia.bind(window) : null, nav),
+      dispensado: dispensado,
+      iosSafari: ehSafariIos(nav && nav.userAgent, nav && nav.maxTouchPoints, nav && nav.platform),
+    };
+  }
+
+  var CSS = [
+    '.pwa-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;',
+    'border:1px solid var(--line,#383432);border-radius:999px;background:var(--panel,#201e1d);',
+    'color:var(--ink,#e8e4e0);font:600 .95rem var(--body,system-ui,sans-serif);cursor:pointer}',
+    '.pwa-dica{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;',
+    'padding:10px 14px;border:1px dashed var(--line,#383432);border-radius:14px;',
+    'background:var(--panel,#201e1d);color:var(--ink,#e8e4e0);font-size:.95rem}',
+    '.pwa-dica .pwa-x{margin-left:auto;min-width:44px;min-height:44px;border:0;background:none;',
+    'color:var(--mute,#a39d96);font-size:1.1rem;cursor:pointer}',
+    '.pwa-toast{position:fixed;left:50%;transform:translateX(-50%);',
+    'bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:10px;',
+    'align-items:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:14px;',
+    'background:#201e1d;color:#e8e4e0;border:1px solid #383432;',
+    'box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 .95rem var(--body,system-ui,sans-serif)}',
+    '.pwa-toast button{min-height:44px;padding:8px 14px;border:0;border-radius:999px;',
+    'background:#22d3ee;color:#10222a;font:700 .95rem var(--body,system-ui,sans-serif);cursor:pointer}',
+    '@media print{.pwa-btn,.pwa-dica,.pwa-toast{display:none!important}}',
+  ].join('');
+
+  function injetarCss() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById && document.getElementById('pwa-css')) return;
+    var st = document.createElement('style');
+    st.id = 'pwa-css';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  function toast(texto, rotuloBotao, aoClicar) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    var antigo = document.getElementById && document.getElementById('pwa-toast');
+    if (antigo && antigo.remove) antigo.remove();
+    var el = document.createElement('div');
+    el.id = 'pwa-toast';
+    el.className = 'pwa-toast noprint';
+    el.setAttribute('role', 'status');
+    var span = document.createElement('span');
+    span.textContent = texto;
+    el.appendChild(span);
+    if (rotuloBotao) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = rotuloBotao;
+      b.onclick = function () { if (el.remove) el.remove(); if (aoClicar) aoClicar(); };
+      el.appendChild(b);
+    }
+    document.body.appendChild(el);
+    return el;
+  }
+
+  // Botão/dica vivem na barra de conta da home (.nv-bar): aparecem só lá,
+  // sem flutuar sobre fichas/campanhas. Re-render da home recria a barra,
+  // então conferimos a cada mudança do #app.
+  function atualizarUi() {
+    if (typeof document === 'undefined' || !document.querySelector) return;
+    var estado = estadoAtual();
+    var barra = document.querySelector('.nv-bar');
+    var btn = document.getElementById && document.getElementById('pwa-instalar');
+    var dica = document.getElementById && document.getElementById('pwa-dica-ios');
+    if (!barra) { // fora da home: nada de botão/dica
+      if (btn && btn.remove) btn.remove();
+      if (dica && dica.remove) dica.remove();
+      return;
+    }
+    if (deveMostrarInstalar(estado)) {
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'pwa-instalar';
+        btn.className = 'pwa-btn noprint';
+        btn.textContent = '📱 Instalar app';
+        btn.onclick = instalar;
+        var acoes = barra.querySelector ? barra.querySelector('.nv-acoes') : null;
+        (acoes || barra).appendChild(btn);
+      }
+    } else if (btn && btn.remove) btn.remove();
+
+    if (deveMostrarDicaIos(estado) && !deveMostrarInstalar(estado)) {
+      if (!dica) {
+        dica = document.createElement('div');
+        dica.id = 'pwa-dica-ios';
+        dica.className = 'pwa-dica noprint';
+        var tx = document.createElement('span');
+        tx.textContent = '📱 Para instalar o app: toque em Compartilhar e depois em “Adicionar à Tela de Início”.';
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'pwa-x';
+        x.setAttribute('aria-label', 'Dispensar dica de instalação');
+        x.textContent = '✕';
+        x.onclick = dispensar;
+        dica.appendChild(tx);
+        dica.appendChild(x);
+        if (barra.parentNode && barra.parentNode.insertBefore) {
+          barra.parentNode.insertBefore(dica, barra.nextSibling || null);
+        }
+      }
+    } else if (dica && dica.remove) dica.remove();
+  }
+
+  function dispensar() {
+    dispensado = true;
+    lsSet(CHAVE_DISPENSADO, '1');
+    atualizarUi();
+  }
+
+  function instalar() {
+    if (!promptInstalar) return;
+    var ev = promptInstalar;
+    promptInstalar = null;
+    atualizarUi();
+    try {
+      ev.prompt();
+      if (ev.userChoice && ev.userChoice.then) {
+        ev.userChoice.then(function (escolha) {
+          if (escolha && escolha.outcome !== 'accepted') {
+            // recusou no diálogo do sistema: não insistir nesta sessão
+            dispensado = true;
+          }
+          atualizarUi();
+        }).catch(function () { /* sem escolha */ });
+      }
+    } catch (e) { /* prompt indisponível */ }
+  }
+
+  function avisarNovaVersao(worker) {
+    toast('Nova versão disponível — atualizar', 'Atualizar', function () {
+      try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { /* */ }
+    });
+  }
+
+  function registrarSW() {
+    var nav = (typeof navigator !== 'undefined') ? navigator : null;
+    var protocolo = (typeof location !== 'undefined') ? location.protocol : '';
+    if (!podeRegistrarSW(protocolo, !!(nav && nav.serviceWorker))) return;
+    // caminho relativo: funciona em /mesa-de-rpg/ (GitHub Pages) e na raiz (Vercel)
+    nav.serviceWorker.register('sw.js').then(function (reg) {
+      registro = reg;
+      if (reg.waiting && nav.serviceWorker.controller) avisarNovaVersao(reg.waiting);
+      reg.addEventListener('updatefound', function () {
+        var novo = reg.installing;
+        if (!novo) return;
+        novo.addEventListener('statechange', function () {
+          if (novo.state === 'installed' && nav.serviceWorker.controller) {
+            avisarNovaVersao(novo);
+          }
+        });
+      });
+    }).catch(function () { /* sem SW o site segue igual */ });
+    nav.serviceWorker.addEventListener('controllerchange', function () {
+      if (recarregando) return;
+      recarregando = true;
+      try { location.reload(); } catch (e) { /* */ }
+    });
+  }
+
+  function init() {
+    try {
+      dispensado = lsGet(CHAVE_DISPENSADO) === '1';
+      injetarCss();
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('beforeinstallprompt', function (ev) {
+          ev.preventDefault();
+          promptInstalar = ev;
+          atualizarUi();
+        });
+        window.addEventListener('appinstalled', function () {
+          promptInstalar = null;
+          dispensado = true;
+          lsSet(CHAVE_DISPENSADO, '1');
+          atualizarUi();
+          toast('📱 Projeto: Mechamaru instalado!');
+          setTimeout(function () {
+            var t = document.getElementById && document.getElementById('pwa-toast');
+            if (t && t.remove) t.remove();
+          }, 4000);
+        });
+        window.addEventListener('offline', function () {
+          toast('📴 Você está offline — suas fichas locais funcionam; a nuvem sincroniza quando a conexão voltar.');
+          setTimeout(function () {
+            var t = document.getElementById && document.getElementById('pwa-toast');
+            if (t && t.remove) t.remove();
+          }, 5000);
+        });
+        window.addEventListener('hashchange', atualizarUi);
+      }
+      if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+        var app = document.querySelector && document.querySelector('#app');
+        if (app) {
+          var pend = false;
+          new MutationObserver(function () {
+            if (pend) return;
+            pend = true;
+            setTimeout(function () { pend = false; atualizarUi(); }, 0);
+          }).observe(app, { childList: true });
+        }
+      }
+      atualizarUi();
+      registrarSW();
+    } catch (e) { /* PWA nunca quebra o site */ }
+  }
+
+  if (typeof setTimeout !== 'undefined') setTimeout(init, 0);
+
+  return {
+    podeRegistrarSW: podeRegistrarSW,
+    ehStandalone: ehStandalone,
+    ehIos: ehIos,
+    ehSafariIos: ehSafariIos,
+    deveMostrarInstalar: deveMostrarInstalar,
+    deveMostrarDicaIos: deveMostrarDicaIos,
+    _estado: estadoAtual,
+    _atualizarUi: atualizarUi,
+  };
 })();
 
 addEventListener('hashchange',view);view();
