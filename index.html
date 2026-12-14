@@ -16613,6 +16613,24 @@ const VCONTENT = (() => {
      sistemas continuam válidas) e persiste com save() sob supressão do
      hook, para não disparar sync em loop.
 
+   FASE 1.5 (compartilhar ficha, 2026-12-14, pedido do João estilo C.R.I.S.):
+   - Botão "🔗 Compartilhar" na ficha aberta (e na lista da Conta): dono
+     logado + ficha sincronizada gera um token uuid gravado em
+     sheets.share_token (UPDATE comum, RLS owner-only da Fase 1) e copia o
+     link ?ficha=<token> da origem atual (GitHub Pages ou Vercel).
+     "Parar de compartilhar" apaga o token (revoga na hora); "gerar novo
+     link" troca o token e invalida o antigo. Schema/RPC em
+     nuvem/fase1-5-compartilhar.sql (João roda no SQL Editor).
+   - Quem abre o link (logado ou não) cai no VISUALIZADOR somente leitura:
+     busca a ficha pela RPC get_shared_sheet (única porta do visitante;
+     a tabela continua fechada), renderiza com o sheet() do próprio app
+     (os 12 sistemas) sobre uma cópia SÓ EM MEMÓRIA — nunca entra em
+     chars/localStorage, escrita de 'vtm5' é descartada no visualizador,
+     sync/conta ficam desligados nessa aba — com banner, trava de cliques
+     (só abas, acordeões, imprimir e sair) e atualização automática a
+     cada ~15 s (pausa com a aba oculta). Token inválido/revogado mostra
+     tela amigável em pt-BR, sem tocar nas fichas de quem abriu.
+
    FASE 2 (campanha sincronizada) — pontos de extensão, sem pintar canto:
    - Novas tabelas (campaigns, campaign_members, campaign_sheets) entram
      como chamadas REST irmãs em apiFetch(); o RLS ganha políticas de
@@ -16919,6 +16937,59 @@ const NUVEM = (() => { 'use strict';
       name: meta.full_name || meta.name || (typeof u.email === 'string' ? u.email.split('@')[0] : '') || 'Jogador(a)',
       avatar: meta.avatar_url || meta.picture || '' }; }
 
+  /* ----------------- compartilhar ficha (Fase 1.5, puro) ----------------- */
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function ehUuid(v) { return typeof v === 'string' && UUID_RE.test(v.trim()); }
+  // Token do link ?ficha=<uuid>. Qualquer outra coisa (ausente, texto livre,
+  // id de ficha) volta null: o visualizador só abre com uuid bem-formado.
+  function parseShareToken(search) { if (typeof search !== 'string' || !search) return null;
+    var s = search.replace(/^\?/, ''), achado = null;
+    s.split('&').forEach(function (par) { var i = par.indexOf('=');
+      if (i < 0) return;
+      if (par.slice(0, i) === 'ficha') { var v = par.slice(i + 1);
+        try { v = decodeURIComponent(v); } catch (e) { /* mantém cru */ }
+        achado = v.trim(); } });
+    return ehUuid(achado) ? achado.toLowerCase() : null; }
+  // Link na origem ATUAL: compartilhado do GitHub Pages abre no GitHub
+  // Pages; do Vercel, no Vercel. Sem hash: quem abre cai direto no viewer.
+  function buildShareLink(origin, pathname, token) { if (!ehUuid(token)) return '';
+    var base = (typeof origin === 'string' && origin ? origin : '') +
+      (typeof pathname === 'string' && pathname ? pathname : '/');
+    return base + '?ficha=' + token.toLowerCase(); }
+  // Rota da ficha aberta -> {sys, localId}. Lista (#sistema/ficha), wizard
+  // (.../criar), home e hubs devolvem null (botão Compartilhar some).
+  var ROTA_PARA_SYS = { vampiro: 'vtm', runarcana: 'rna', ordemparanormal: 'op', malditosgoblins: 'mg',
+    hashirahandbook: 'hh', cyberpunkred: 'cbr', tormenta20: 't20', dnd5e: 'dnd5e',
+    pathfinder2e: 'pf2e', feiticeirosemaldicoes: 'fm', alienrpg: 'alien', chamadodecthulhu: 'coc' };
+  var SYS_PARA_ROTA = {};
+  Object.keys(ROTA_PARA_SYS).forEach(function (rota) { SYS_PARA_ROTA[ROTA_PARA_SYS[rota]] = rota; });
+  function parseSheetRoute(hash) { if (typeof hash !== 'string') return null;
+    var m = /^#([a-z0-9]+)\/ficha\/([^\/]+)$/.exec(hash);
+    if (!m || !ROTA_PARA_SYS[m[1]]) return null;
+    var id = m[2];
+    try { id = decodeURIComponent(id); } catch (e) { /* mantém cru */ }
+    if (!id || id === 'criar') return null;
+    return { sys: ROTA_PARA_SYS[m[1]], localId: id }; }
+  // Resposta da RPC get_shared_sheet: PostgREST devolve array de linhas
+  // (RETURNS TABLE); aceitamos também objeto único, por robustez.
+  function normalizarLinhaCompartilhada(resp) { var linha = Array.isArray(resp) ? resp[0] : resp;
+    if (!isObj(linha) || !isObj(linha.data)) return null;
+    return { sys: typeof linha.sys === 'string' ? linha.sys.toLowerCase() : sysOf(linha.data),
+      name: typeof linha.name === 'string' ? linha.name : nameOf(linha.data),
+      data: linha.data, updatedAt: linha.updated_at || null,
+      ownerName: typeof linha.owner_name === 'string' && linha.owner_name.trim() ? linha.owner_name.trim() : null }; }
+  // Trava do visualizador (decisão pura; quem coleta os sinais é o DOM):
+  // só passam abas da ficha, acordeões (summary), imprimir e o banner.
+  // Ação conhecida de construção (data-act) nunca passa, nem dentro de nav.
+  var ACTS_BLOQUEADOS_VIEWER = { del: 1, delc: 1, export: 1, wiz: 1, new: 1, edit: 1, save: 1, import: 1 };
+  function viewerClickAllowed(info) { var i = isObj(info) ? info : {};
+    if (i.act && ACTS_BLOQUEADOS_VIEWER[i.act]) return false;
+    if (i.noBanner) return true;
+    if (i.ehSummary) return true;
+    if (i.act === 'print') return true;
+    if (i.ehAba) return true;
+    return false; }
+
   /* ====================== armazenamento local guardado ===================== */
   var memoriaFallback = {}; // se localStorage não existir/estiver bloqueado
   function lsGet(chave) { try { if (typeof localStorage !== 'undefined' && localStorage &&
@@ -16967,6 +17038,10 @@ const NUVEM = (() => { 'use strict';
   var hashAnterior = {};           // localId -> hash no último save observado
   var acabouDeLogar = false;       // p/ mostrar a pergunta de migração 1 vez
   var modalAberto = false;
+  var modalTipo = 'conta';         // 'conta' | 'compartilhar'
+  var shareCtx = null;             // {localId, token, link, carregando, erro}
+  var viewer = null;               // visualizador somente leitura (link ?ficha=)
+  var shareBtnEl = null;           // botão flutuante "🔗 Compartilhar" da ficha
 
   function salvarSessao() { if (sessao) gravarJson(K_SESSAO, sessao); else lsDel(K_SESSAO); }
   function salvarEstado() { gravarJson(K_ESTADO, estado); }
@@ -17068,8 +17143,26 @@ const NUVEM = (() => { 'use strict';
     'border-bottom:1px solid var(--line,var(--ln,#eee))}',
     '.nv-lista .nv-ficha-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.nv-lista .nv-ficha-sys{color:var(--mute,var(--mut,#777));font-size:12px;white-space:nowrap}', '.nv-fechar{float:right}',
-    '@media(max-width:640px){.nv-bar{font-size:14px}.nv-btn{padding:8px 12px}', '.nv-pill{bottom:10px;right:10px}}',
-    '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo{display:none!important}}' ].join('');
+    '.nv-lista .nv-share-btn{flex:none;padding:4px 10px;min-height:36px;font-size:13px}',
+    '.nv-modal input[type=text].nv-link{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;',
+    'border:1px solid var(--line,var(--ln,#ccc));background:var(--bg,#fff);color:var(--ink,#222);font-size:14px;margin:6px 0}',
+    '.nv-share-pill{position:fixed;left:12px;bottom:12px;z-index:9990;cursor:pointer;',
+    'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
+    'box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px 14px;font-size:13px;font-weight:700;',
+    'border:1px solid var(--line,var(--ln,#ddd));min-height:40px}',
+    '.nv-share-banner{position:sticky;top:0;z-index:9989;display:flex;align-items:center;gap:10px;flex-wrap:wrap;',
+    'padding:10px 14px;background:#222;color:#fff;font-size:14px;line-height:1.35}',
+    '.nv-share-banner b{font-weight:800}', '.nv-share-banner .nv-share-quando{opacity:.75;font-size:12px}',
+    '.nv-share-banner a{color:#fff;font-weight:700;text-underline-offset:3px;margin-left:auto;white-space:nowrap}',
+    '.nv-viewer-erro{max-width:560px;margin:48px auto;padding:24px;text-align:center}',
+    /* Visualizador somente leitura: construção some (playhide do Modo Jogar),
+       campos não recebem toque e o "Salvo ✓" do save() nunca aparece. */
+    'body.nv-viewer .playhide{display:none!important}',
+    'body.nv-viewer #saved{display:none!important}',
+    'body.nv-viewer input,body.nv-viewer select,body.nv-viewer textarea{pointer-events:none!important}',
+    '@media(max-width:640px){.nv-bar{font-size:14px}.nv-btn{padding:8px 12px}',
+    '.nv-pill{bottom:10px;right:10px}.nv-share-pill{bottom:10px;left:10px}}',
+    '@media print{.nv-bar,.nv-pill,.nv-toasts,.nv-modal-fundo,.nv-share-pill,.nv-share-banner{display:none!important}}' ].join('');
 
   function injetarCss() { try { if (document.getElementById('nuvem-css')) return;
       var st = document.createElement('style');
@@ -17101,7 +17194,7 @@ const NUVEM = (() => { 'use strict';
 
   var pillEl = null;
   function atualizarPill() { if (!navegadorReal()) return;
-    try { if (!sessao) { if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
+    try { if (!sessao || viewer) { if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
         pillEl = null;
         return; }
       injetarCss();
@@ -17168,7 +17261,9 @@ const NUVEM = (() => { 'use strict';
     var itens = locais.map(function (sh) { var st = estadoDaFicha(sh);
       if (st.icone === '⏳' || st.icone === '⚠️') pendentes++;
       return '<li><span aria-hidden="true">' + st.icone + '</span>' + '<span class="nv-ficha-nome">' + escHtml(nameOf(sh)) + '</span>' +
-        '<span class="nv-ficha-sys">' + escHtml(SYS_NOMES[sysOf(sh)] || sysOf(sh)) + ' · ' + escHtml(st.texto) + '</span></li>'; }).join('');
+        '<span class="nv-ficha-sys">' + escHtml(SYS_NOMES[sysOf(sh)] || sysOf(sh)) + ' · ' + escHtml(st.texto) + '</span>' +
+        '<button type="button" class="nv-btn nv-share-btn" data-nv="compartilhar" data-id="' +
+        escHtml(sh.id) + '" title="Compartilhar ficha (somente leitura)">🔗 Compartilhar</button></li>'; }).join('');
     var migracao = '';
     if (pend > 0) { migracao = '<div class="nv-aviso"><b>Enviar ' + pend + (pend === 1 ? ' ficha local' : ' fichas locais') + ' para sua conta?</b>' +
         'Elas foram criadas neste aparelho antes do login. Enviar copia para a ' + 'nuvem (nada é apagado daqui).' +
@@ -17195,13 +17290,67 @@ const NUVEM = (() => { 'use strict';
       if (el) el.textContent = texto;
       else toast(texto); } catch (e) { toast(texto); } }
 
-  function abrirModal() { if (!navegadorReal()) return;
+  /* ------------------- compartilhar: modal do dono ----------------------- */
+  function fichaLocalPorId(localId) { var achada = null;
+    fichasLocais().forEach(function (sh) { if (isObj(sh) && sh.id === localId) achada = sh; });
+    return achada; }
+  function linkDoToken(token) { try { return buildShareLink(location.origin, location.pathname, token); }
+    catch (e) { return buildShareLink('', '/', token); } }
+
+  function modalCompartilharHtml() { var ctx = shareCtx || {};
+    var ficha = ctx.localId ? fichaLocalPorId(ctx.localId) : null;
+    var nome = ficha ? nameOf(ficha) : 'Ficha';
+    var cabeca = '<button type="button" class="nv-btn nv-fechar" data-nv="fechar">✕</button>' +
+      '<h2>🔗 Compartilhar ficha</h2><p><b>' + escHtml(nome) + '</b>' +
+      (ficha ? ' · ' + escHtml(SYS_NOMES[sysOf(ficha)] || sysOf(ficha)) : '') + '</p>';
+    if (ctx.carregando) return cabeca + '<p>Preparando o link…</p><p class="nv-status" id="nv-msg"></p>';
+    if (!sessao) { return cabeca +
+        '<p>Para compartilhar, a ficha precisa estar na nuvem — e isso pede ' +
+        'uma conta (grátis, opcional). Quem receber o link só <b>vê</b> a ficha, ' +
+        'sem poder editar, e vê as atualizações que você fizer.</p>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="conta">Entrar para sincronizar</button></div>' +
+        '<p class="nv-status" id="nv-msg"></p>'; }
+    if (ctx.erro) { return cabeca + '<div class="nv-aviso"><b>Não deu para compartilhar agora</b>' +
+        escHtml(ctx.erro) + '</div>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="share-tentar">Tentar de novo</button>' +
+        '<button type="button" class="nv-btn" data-nv="conta">Abrir Conta</button></div>' +
+        '<p class="nv-status" id="nv-msg"></p>'; }
+    if (ctx.token && ctx.link) { var nativo = '';
+      try { if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
+        nativo = '<button type="button" class="nv-btn" data-nv="share-nativo">Compartilhar…</button>'; } } catch (e) { /* sem share nativo */ }
+      return cabeca +
+        '<p>Qualquer pessoa com este link pode <b>ver</b> a ficha (somente leitura, ' +
+        'sem conta) e acompanha as atualizações que você fizer. Seu nome de ' +
+        'exibição aparece no topo da ficha compartilhada.</p>' +
+        '<input type="text" class="nv-link" id="nv-share-link" readonly value="' + escHtml(ctx.link) + '">' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'data-nv="share-copiar">Copiar link</button>' + nativo + '</div>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn" ' +
+        'data-nv="share-novo">Gerar novo link</button>' +
+        '<button type="button" class="nv-btn" data-nv="share-revogar">Parar de compartilhar</button></div>' +
+        '<p>“Gerar novo link” invalida o link antigo. “Parar de compartilhar” ' +
+        'desliga o acesso na hora — quem já abriu perde o acesso na próxima atualização.</p>' +
+        '<p class="nv-status" id="nv-msg"></p>'; }
+    return cabeca +
+      '<p>Quem receber o link só <b>vê</b> a ficha pronta, sem poder editar — ' +
+      'e vê as atualizações conforme você for mexendo nela. Dá para desligar ' +
+      'quando quiser.</p>' +
+      '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+      'data-nv="share-criar">Criar link de compartilhamento</button></div>' +
+      '<p class="nv-status" id="nv-msg"></p>'; }
+
+  function modalAtualHtml() { return modalTipo === 'compartilhar' ? modalCompartilharHtml() : modalHtml(); }
+
+  function abrirModal(tipo) { if (!navegadorReal()) return;
     try { injetarCss();
       fecharModal();
+      modalTipo = tipo === 'compartilhar' ? 'compartilhar' : 'conta';
       var fundo = document.createElement('div');
       fundo.className = 'nv-modal-fundo';
       fundo.id = 'nv-modal-fundo';
-      fundo.innerHTML = '<div class="nv-modal" role="dialog" aria-modal="true" ' + 'aria-label="Conta e sincronização">' + modalHtml() + '</div>';
+      fundo.innerHTML = '<div class="nv-modal" role="dialog" aria-modal="true" ' + 'aria-label="Conta e sincronização">' + modalAtualHtml() + '</div>';
       fundo.addEventListener('click', function (ev) { if (ev.target === fundo) fecharModal(); });
       fundo.addEventListener('click', function (ev) { var alvo = ev.target;
         while (alvo && alvo !== fundo && !(alvo.getAttribute && alvo.getAttribute('data-nv'))) { alvo = alvo.parentNode; }
@@ -17215,11 +17364,20 @@ const NUVEM = (() => { 'use strict';
         else if (acao === 'migrar') aceitarMigracao();
         else if (acao === 'nao-migrar') recusarMigracao();
         else if (acao === 'baixar-conflitos') baixarConflitos();
+        else if (acao === 'compartilhar') abrirCompartilhar(alvo.getAttribute('data-id'));
+        else if (acao === 'conta') abrirModal('conta');
+        else if (acao === 'share-criar') criarLinkCompartilhamento(false);
+        else if (acao === 'share-novo') criarLinkCompartilhamento(true);
+        else if (acao === 'share-revogar') revogarLinkCompartilhamento();
+        else if (acao === 'share-copiar') copiarLinkCompartilhamento();
+        else if (acao === 'share-nativo') compartilharNativo();
+        else if (acao === 'share-tentar') abrirCompartilhar(shareCtx && shareCtx.localId);
         else if (acao === 'sair') signOut(); });
       document.body.appendChild(fundo);
       modalAberto = true; } catch (e) { /* nunca quebrar o app */ }
   }
   function fecharModal() { modalAberto = false;
+    modalTipo = 'conta';
     try { var fundo = document.getElementById('nv-modal-fundo');
       if (fundo && fundo.parentNode) fundo.parentNode.removeChild(fundo); } catch (e) { /* ignora */ }
   }
@@ -17228,7 +17386,7 @@ const NUVEM = (() => { 'use strict';
       if (!fundo) { modalAberto = false; return; }
       var email = document.getElementById('nv-email');
       var emailGuardado = email ? email.value : null;
-      fundo.innerHTML = '<div class="nv-modal" role="dialog" aria-modal="true" ' + 'aria-label="Conta e sincronização">' + modalHtml() + '</div>';
+      fundo.innerHTML = '<div class="nv-modal" role="dialog" aria-modal="true" ' + 'aria-label="Conta e sincronização">' + modalAtualHtml() + '</div>';
       if (emailGuardado) { var novo = document.getElementById('nv-email');
         if (novo) novo.value = emailGuardado; } } catch (e) { /* ignora */ }
   }
@@ -17243,6 +17401,141 @@ const NUVEM = (() => { 'use strict';
       a.click();
       setTimeout(function () { try { URL.revokeObjectURL(url); a.parentNode.removeChild(a); } catch (e) { /* ignora */ }
       }, 500); } catch (e) { toast('Não consegui gerar o arquivo de cópias.'); } }
+
+  /* ---------------- compartilhar: ações do dono (Fase 1.5) --------------- */
+  function erroShareAmigavel(e) { var msg = String((e && e.message) || '');
+    if (/share_token|PGRST204|42703|column/i.test(msg)) {
+      return 'O compartilhamento ainda não foi ativado no servidor ' +
+        '(falta rodar o SQL da Fase 1.5 no Supabase). Suas fichas e a ' +
+        'sincronização continuam normais.'; }
+    if (e && e.offline) return 'Você está sem conexão agora. Conecte e tente de novo.';
+    return 'Algo falhou ao falar com a nuvem' + (msg ? ' (' + msg + ')' : '') + '. Tente de novo.'; }
+
+  // Garante: logado + ficha sincronizada + token atual conhecido.
+  // Resolve {cloudId, token|null} ou lança Error com mensagem pt-BR pronta.
+  function prepararCompartilhamento(localId) { var ficha = fichaLocalPorId(localId);
+    if (!ficha) return Promise.reject(new Error('Não encontrei essa ficha neste aparelho.'));
+    if (!ehHttp()) return Promise.reject(new Error(
+      'Compartilhar só funciona no site publicado (https), não no arquivo local.'));
+    if (isOversized(ficha)) return Promise.reject(new Error(
+      'Esta ficha é grande demais para a nuvem (limite de 2 MB), então ela ' +
+      'não sincroniza — e sem sincronizar não dá para compartilhar.'));
+    function conferir() { var entrada = estado.map[localId];
+      if (entrada && entrada.cloudId && entrada.hash === hashSheet(ficha)) {
+        return Promise.resolve(entrada); }
+      return null; }
+    var pronta = conferir();
+    var passo = pronta ? Promise.resolve(pronta)
+      : syncNow({ reason: 'compartilhar' }).then(function () { return conferir(); });
+    return passo.then(function (entrada) { if (!entrada) {
+        if (estado.localOnlyIds.indexOf(localId) >= 0 || pendentesMigracao() > 0) {
+          throw new Error('Esta ficha ainda está só neste aparelho. Envie ' +
+            'suas fichas para a conta em Conta (botão de enviar fichas ' +
+            'locais) e depois compartilhe.'); }
+        throw new Error('Não consegui sincronizar esta ficha agora. ' +
+          'Confira a conexão, sincronize em Conta e tente de novo.'); }
+      // Token atual direto da nuvem (pode ter sido criado em outro aparelho).
+      return apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(entrada.cloudId) +
+          '&select=share_token').then(function (rows) { var token = Array.isArray(rows) && rows[0]
+            ? rows[0].share_token : null;
+          token = ehUuid(token) ? token.toLowerCase() : null;
+          if (token) entrada.shareToken = token; else delete entrada.shareToken;
+          salvarEstado();
+          return { cloudId: entrada.cloudId, token: token }; }); }); }
+
+  function abrirCompartilhar(localId) { if (viewer || !localId) return Promise.resolve(false);
+    shareCtx = { localId: localId, token: null, link: '', carregando: !!sessao, erro: '' };
+    abrirModal('compartilhar');
+    if (!sessao) return Promise.resolve(false);
+    return prepararCompartilhamento(localId).then(function (prep) {
+      if (!shareCtx || shareCtx.localId !== localId) return false;
+      shareCtx.carregando = false;
+      shareCtx.token = prep.token;
+      shareCtx.link = prep.token ? linkDoToken(prep.token) : '';
+      atualizarModalSeAberto();
+      return true; }).catch(function (e) { if (!shareCtx || shareCtx.localId !== localId) return false;
+      shareCtx.carregando = false;
+      shareCtx.erro = (e && e.message && !e.status && !e.offline) ? e.message : erroShareAmigavel(e);
+      atualizarModalSeAberto();
+      return false; }); }
+
+  function gravarTokenNaNuvem(token) { var localId = shareCtx && shareCtx.localId;
+    return prepararCompartilhamento(localId).then(function (prep) {
+      return apiFetch('/rest/v1/sheets?id=eq.' + encodeURIComponent(prep.cloudId), {
+        method: 'PATCH', prefer: 'return=representation', body: { share_token: token }
+      }).then(function (rows) { if (!Array.isArray(rows) || !rows.length) {
+          throw new Error('A ficha não foi encontrada na nuvem. Sincronize e tente de novo.'); }
+        var entrada = estado.map[localId];
+        if (entrada) { if (token) entrada.shareToken = token; else delete entrada.shareToken;
+          salvarEstado(); }
+        return token; }); }); }
+
+  function criarLinkCompartilhamento(regenerar) { if (!shareCtx) return Promise.resolve(false);
+    shareCtx.carregando = true; shareCtx.erro = '';
+    atualizarModalSeAberto();
+    return gravarTokenNaNuvem(genUuid()).then(function (token) {
+      shareCtx.carregando = false;
+      shareCtx.token = token;
+      shareCtx.link = linkDoToken(token);
+      atualizarModalSeAberto();
+      toast(regenerar ? 'Novo link criado — o antigo parou de funcionar.'
+                      : 'Link de compartilhamento criado. É só copiar e enviar!');
+      return true; }).catch(function (e) { shareCtx.carregando = false;
+      shareCtx.erro = (e && e.message && !e.status && !e.offline) ? e.message : erroShareAmigavel(e);
+      atualizarModalSeAberto();
+      return false; }); }
+
+  function revogarLinkCompartilhamento() { if (!shareCtx) return Promise.resolve(false);
+    shareCtx.carregando = true; shareCtx.erro = '';
+    atualizarModalSeAberto();
+    return gravarTokenNaNuvem(null).then(function () { shareCtx.carregando = false;
+      shareCtx.token = null; shareCtx.link = '';
+      atualizarModalSeAberto();
+      toast('Compartilhamento desligado. O link parou de funcionar.');
+      return true; }).catch(function (e) { shareCtx.carregando = false;
+      shareCtx.erro = (e && e.message && !e.status && !e.offline) ? e.message : erroShareAmigavel(e);
+      atualizarModalSeAberto();
+      return false; }); }
+
+  function copiarLinkCompartilhamento() { var link = shareCtx && shareCtx.link;
+    if (!link) return Promise.resolve(false);
+    function feito() { mensagemModal('Link copiado! É só colar onde quiser enviar.');
+      toast('Link copiado!'); return true; }
+    function manual() { try { var campo = document.getElementById('nv-share-link');
+        if (campo) { campo.focus(); campo.select();
+          if (document.execCommand && document.execCommand('copy')) return feito(); } } catch (e) { /* cai no aviso */ }
+      mensagemModal('Não consegui copiar sozinho — toque e segure no link para copiar.');
+      return false; }
+    try { if (typeof navigator !== 'undefined' && navigator && navigator.clipboard &&
+          typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(link).then(feito, manual); } } catch (e) { /* fallback abaixo */ }
+    return Promise.resolve(manual()); }
+
+  function compartilharNativo() { var link = shareCtx && shareCtx.link;
+    if (!link) return Promise.resolve(false);
+    var ficha = fichaLocalPorId(shareCtx.localId);
+    try { return navigator.share({ title: 'Ficha compartilhada — Mesa de RPG',
+        text: 'Veja a ficha ' + (ficha ? nameOf(ficha) : '') + ' (somente leitura):', url: link })
+      .then(function () { return true; }).catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); } }
+
+  // Botão flutuante na ficha aberta (todos os sistemas, sem tocar em cada
+  // tela): aparece só em rota de ficha pronta, some no visualizador.
+  function atualizarBotaoCompartilhar() { if (!navegadorReal()) return;
+    try { var rota = viewer ? null : parseSheetRoute(rotaAtual());
+      if (!rota) { if (shareBtnEl && shareBtnEl.parentNode) shareBtnEl.parentNode.removeChild(shareBtnEl);
+        shareBtnEl = null;
+        return; }
+      injetarCss();
+      if (!shareBtnEl || !shareBtnEl.parentNode) { shareBtnEl = document.createElement('button');
+        shareBtnEl.type = 'button';
+        shareBtnEl.className = 'nv-share-pill';
+        shareBtnEl.textContent = '🔗 Compartilhar';
+        shareBtnEl.title = 'Compartilhar ficha (somente leitura)';
+        shareBtnEl.addEventListener('click', function () { var r = parseSheetRoute(rotaAtual());
+          if (r) abrirCompartilhar(r.localId); });
+        document.body.appendChild(shareBtnEl); } } catch (e) { /* ignora */ }
+  }
 
   /* ============================ rede (REST à mão) ========================== */
   function erroDeRede(e) { var msg = (e && e.message) || String(e || 'erro desconhecido');
@@ -17410,9 +17703,13 @@ const NUVEM = (() => { 'use strict';
     syncNow({ reason: 'pos-recusa' }); // ainda baixa o que houver na conta
   }
 
-  function registrarSincronizada(localId, cloudId, version, hash, updatedAt) { estado.map[localId] = {
+  function registrarSincronizada(localId, cloudId, version, hash, updatedAt) { var anterior = estado.map[localId];
+    estado.map[localId] = {
       cloudId: cloudId, version: version || 0, hash: hash, updatedAt: updatedAt || new Date().toISOString(),
-      lastEditAt: estado.map[localId] ? estado.map[localId].lastEditAt || null : null };
+      lastEditAt: anterior ? anterior.lastEditAt || null : null };
+    // Token de compartilhamento sobrevive a push/pull (senão o link "sumiria"
+    // da tela a cada edição, mesmo continuando válido na nuvem).
+    if (anterior && anterior.shareToken) estado.map[localId].shareToken = anterior.shareToken;
     var i = estado.localOnlyIds.indexOf(localId);
     if (i >= 0) estado.localOnlyIds.splice(i, 1);
     hashAnterior[localId] = hash; }
@@ -17480,6 +17777,7 @@ const NUVEM = (() => { 'use strict';
       default: return Promise.resolve(); } }
 
   function syncNow(opts) { opts = opts || {};
+    if (viewer) return Promise.resolve(false); // aba de link compartilhado: nada sincroniza
     if (!sessao) { if (opts.reason === 'manual') abrirModal(); return Promise.resolve(false); }
     if (!ehHttp()) { definirStatus('offline');
       if (opts.reason === 'manual') toast('A sincronização só funciona no site publicado (https).');
@@ -17495,7 +17793,15 @@ const NUVEM = (() => { 'use strict';
 
     syncEmAndamento = sessaoFresca().then(function (ok) { if (!ok || !sessao) throw erroDeRede(new Error('sessão indisponível'));
       adotarUsuario(sessao.user.id);
-      return apiFetch('/rest/v1/sheets?select=id,sys,name,data,version,updated_at' + '&order=updated_at.asc&limit=1000'); }).then(function (linhas) {
+      // share_token vem junto p/ o link aparecer igual em todos os aparelhos.
+      // Se o SQL da Fase 1.5 ainda não rodou, a coluna não existe: tenta de
+      // novo sem ela em vez de quebrar a sincronização inteira.
+      return apiFetch('/rest/v1/sheets?select=id,sys,name,data,version,updated_at,share_token' +
+          '&order=updated_at.asc&limit=1000').catch(function (e) {
+        if (e && /share_token|PGRST204|42703/i.test(String(e.message || ''))) {
+          return apiFetch('/rest/v1/sheets?select=id,sys,name,data,version,updated_at' +
+            '&order=updated_at.asc&limit=1000'); }
+        throw e; }); }).then(function (linhas) {
       var nuvem = Array.isArray(linhas) ? linhas : [];
       var acoes = planSync(fichas, nuvem, estado, { userId: sessao.user.id });
       var ctx = { fichas: fichas, localPorId: {}, nuvemPorId: {}, enviadas: 0, baixadas: 0, conflitos: 0, apagadasNuvem: 0,
@@ -17524,6 +17830,13 @@ const NUVEM = (() => { 'use strict';
         // num sync limpo seguinte elas somem (o backup continua guardado).
         Object.keys(estado.map).forEach(function (localId) { if (ctx.marcados[localId]) return;
           if (estado.map[localId].oversized && estado.map[localId].hash) { delete estado.map[localId].oversized; } });
+        // Token de compartilhamento: a nuvem manda (criado/revogado em outro
+        // aparelho reflete aqui). Linha sem a coluna (SQL 1.5 pendente) não mexe.
+        nuvem.forEach(function (linha) { if (!('share_token' in linha)) return;
+          Object.keys(estado.map).forEach(function (localId) { var entrada = estado.map[localId];
+            if (entrada && entrada.cloudId === linha.id) {
+              if (ehUuid(linha.share_token)) entrada.shareToken = linha.share_token.toLowerCase();
+              else delete entrada.shareToken; } }); });
         return ctx; }); }).then(function (ctx) { estado.lastSyncAt = Date.now();
       salvarEstado();
       if (ctx.mudouLocal) { persistirLocais();
@@ -17553,7 +17866,7 @@ const NUVEM = (() => { 'use strict';
       return r; });
     return syncEmAndamento; }
 
-  function agendarSync(motivo, atraso) { if (!sessao || !ehHttp()) return;
+  function agendarSync(motivo, atraso) { if (!sessao || !ehHttp() || viewer) return;
     if (timerSync) clearTimeout(timerSync);
     timerSync = setTimeout(function () { timerSync = null;
       syncNow({ reason: motivo || 'agendado' }); }, atraso || 2500); }
@@ -17574,7 +17887,12 @@ const NUVEM = (() => { 'use strict';
     try { if (typeof localStorage === 'undefined' || !localStorage || typeof localStorage.setItem !== 'function') return;
       if (localStorage.setItem.__nvWrapped) { hookInstalado = true; return; }
       var original = localStorage.setItem.bind(localStorage);
-      var embrulhado = function (chave, valor) { var r = original(chave, valor);
+      var embrulhado = function (chave, valor) {
+        // Visualizador somente leitura: a ficha compartilhada vive só em
+        // memória e NUNCA entra nas fichas deste aparelho. Qualquer save()
+        // disparado pela renderização/abas é descartado nesta aba.
+        if (viewer && chave === K_FICHAS) return undefined;
+        var r = original(chave, valor);
         try { if (chave === K_FICHAS && !suprimirHook) { ultimoSaveLocal = Date.now();
             if (timerCarimbo) clearTimeout(timerCarimbo);
             timerCarimbo = setTimeout(function () { timerCarimbo = null;
@@ -17592,10 +17910,15 @@ const NUVEM = (() => { 'use strict';
     syncNow({ reason: motivo }); }
 
   function instalarGatilhos() { try { document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) syncSePassou30s('visibilidade'); });
+        if (document.hidden) return;
+        if (viewer && !viewer.encerrado) { // voltou para a aba: atualiza já
+          if (Date.now() - (viewer.ultimaBusca || 0) > 5000) buscarCompartilhada(true);
+          return; }
+        syncSePassou30s('visibilidade'); });
       document.addEventListener('keydown', function (ev) { if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) fecharModal(); });
     } catch (e) { /* ignora */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
+        window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); });
         window.addEventListener('focus', function () { syncSePassou30s('foco'); });
         window.addEventListener('online', function () { syncNow({ reason: 'online' }); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
@@ -17603,6 +17926,160 @@ const NUVEM = (() => { 'use strict';
             carimbarEdicoes(ultimoSaveLocal);
             agendarSync('outra-aba', 1500); } }); } } catch (e) { /* ignora */ }
   }
+
+  /* ============== visualizador somente leitura (Fase 1.5) ================= */
+  var POLL_VIEWER_MS = 15000;
+  var guardaViewerInstalada = false;
+
+  function infoCliqueViewer(alvo) { function perto(sel) { try {
+        return !!(alvo && typeof alvo.closest === 'function' && alvo.closest(sel)); }
+      catch (e) { return false; } }
+    var act = null;
+    try { var comAct = alvo && typeof alvo.closest === 'function' ? alvo.closest('[data-act]') : null;
+      act = comAct && comAct.getAttribute ? comAct.getAttribute('data-act') : null; } catch (e) { /* ignora */ }
+    return { act: act, noBanner: perto('#nv-share-banner'), ehSummary: perto('summary'),
+      ehAba: perto('nav button, .tabs button, .sheet-tabs button, [role="tab"]') }; }
+
+  function instalarGuardaViewer() { if (guardaViewerInstalada) return;
+    guardaViewerInstalada = true;
+    try { document.addEventListener('click', function (ev) { if (!viewer) return;
+        if (viewerClickAllowed(infoCliqueViewer(ev.target))) return;
+        ev.preventDefault(); ev.stopPropagation();
+        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); }, true);
+      ['input', 'change', 'submit'].forEach(function (tipo) {
+        document.addEventListener(tipo, function (ev) { if (!viewer) return;
+          ev.preventDefault(); ev.stopPropagation();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); }, true); });
+      document.addEventListener('keydown', function (ev) { if (!viewer) return;
+        var alvo = ev.target, tag = alvo && alvo.tagName ? String(alvo.tagName).toUpperCase() : '';
+        if ((tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') &&
+            ev.key !== 'Tab' && ev.key !== 'Escape') { ev.preventDefault(); ev.stopPropagation(); } }, true);
+    } catch (e) { /* CSS + memória já seguram o essencial */ }
+    try { if (typeof window !== 'undefined' && window && window.addEventListener) {
+        window.addEventListener('hashchange', function () { if (!viewer || !viewer.sheet) return;
+          // Voltar/avançar do navegador não sai do visualizador: restaura a
+          // rota da ficha e redesenha (a view() do app já rodou antes).
+          if (!parseSheetRoute(rotaAtual())) { renderizarViewer(false); } }); } } catch (e) { /* ignora */ }
+  }
+
+  function bannerViewerHtml() { var quem = viewer && viewer.ownerName
+      ? 'Ficha compartilhada por ' + escHtml(viewer.ownerName)
+      : 'Ficha compartilhada';
+    var quando = viewer && viewer.updatedAt
+      ? '<span class="nv-share-quando">atualizada ' +
+        escHtml(formatarQuando(toMs(viewer.updatedAt))) + ' · atualiza sozinha</span>' : '';
+    var casa = '/';
+    try { casa = location.pathname || '/'; } catch (e) { /* ignora */ }
+    return '<span>👁️ <b>' + quem + '</b> — somente leitura</span>' + quando +
+      '<a href="' + escHtml(casa) + '">Ir para o Mesa de RPG</a>'; }
+
+  function atualizarBannerViewer() { if (!navegadorReal() || !viewer) return;
+    try { injetarCss();
+      var banner = document.getElementById('nv-share-banner');
+      if (!banner || !banner.parentNode) { banner = document.createElement('div');
+        banner.id = 'nv-share-banner';
+        banner.className = 'nv-share-banner noprint';
+        var app = document.getElementById('app');
+        if (app && app.parentNode && app.parentNode.insertBefore) {
+          app.parentNode.insertBefore(banner, app);
+        } else document.body.appendChild(banner); }
+      banner.innerHTML = bannerViewerHtml(); } catch (e) { /* ignora */ }
+  }
+
+  function telaViewer(html) { try { var app = document.getElementById('app');
+      if (app) app.innerHTML = html; } catch (e) { /* ignora */ }
+    atualizarBannerViewer(); }
+
+  function erroViewerHtml(titulo, texto) { var casa = '/';
+    try { casa = location.pathname || '/'; } catch (e) { /* ignora */ }
+    return '<div class="nv-viewer-erro"><h1>' + escHtml(titulo) + '</h1>' +
+      '<p class="lead">' + escHtml(texto) + '</p>' +
+      '<p><a class="btn" href="' + escHtml(casa) + '">Ir para o Mesa de RPG</a></p></div>'; }
+
+  // Desenha a ficha compartilhada com o renderizador do próprio app
+  // (sheet() despacha os 12 sistemas). A cópia vive só em viewer.sheet/cur:
+  // fora de chars, fora do localStorage, fora da sincronização.
+  function renderizarViewer(preservarScroll) { if (!viewer || !viewer.sheet) return false;
+    var y = 0;
+    try { y = (typeof window !== 'undefined' && window && window.scrollY) || 0; } catch (e) { /* ignora */ }
+    try { document.documentElement.dataset.sys = viewer.sys === 'vtm' ? '' : (viewer.sys || '');
+      var app = document.getElementById('app');
+      if (app && app.classList && app.classList.add) app.classList.add('play'); // trava .playhide
+      cur = viewer.sheet; // mesmo escopo de script do app hospedeiro
+      var rota = SYS_PARA_ROTA[viewer.sys] || 'vampiro';
+      try { if (typeof history !== 'undefined' && history && history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search +
+            '#' + rota + '/ficha/' + encodeURIComponent(viewer.sheet.id || 'compartilhada')); } } catch (e) { /* ignora */ }
+      if (typeof sheet !== 'function') throw new Error('renderizador indisponível');
+      sheet();
+      atualizarBannerViewer();
+      if (preservarScroll && y) { try { window.scrollTo(0, y); } catch (e) { /* ignora */ } }
+      return true; } catch (e) { telaViewer(erroViewerHtml('Não consegui mostrar esta ficha',
+        'A ficha compartilhada chegou, mas a tela dela falhou ao abrir neste ' +
+        'aparelho. Tente recarregar a página.'));
+      return false; }
+  }
+
+  function aplicarLinhaCompartilhada(linha) { var dados = cloneJson(linha.data);
+    if (!isObj(dados)) return false;
+    dados.sys = linha.sys || sysOf(dados);
+    if (dados.done !== undefined) dados.done = 1; // mostra a ficha, nunca o wizard
+    if (!dados.id) dados.id = 'compartilhada';
+    var hash = hashSheet(dados);
+    var mudou = !viewer.sheet || viewer.hash !== hash;
+    if (viewer.sheet) { var abaDoVisitante = viewer.sheet.tab;
+      mergeSheetInPlace(viewer.sheet, dados, viewer.sheet.id);
+      if (abaDoVisitante !== undefined) viewer.sheet.tab = abaDoVisitante; // aba de quem vê não pula
+    } else viewer.sheet = dados;
+    viewer.sys = dados.sys;
+    viewer.ownerName = linha.ownerName;
+    viewer.updatedAt = linha.updatedAt;
+    viewer.hash = hash;
+    return mudou; }
+
+  function agendarPollViewer() { if (!viewer || viewer.encerrado) return;
+    if (viewer.timer) clearTimeout(viewer.timer);
+    viewer.timer = setTimeout(function () { if (!viewer || viewer.encerrado) return;
+      var oculta = false;
+      try { oculta = !!document.hidden; } catch (e) { /* ignora */ }
+      if (oculta) { agendarPollViewer(); return; } // aba oculta: não gasta rede
+      buscarCompartilhada(true); }, POLL_VIEWER_MS); }
+
+  function buscarCompartilhada(ehPoll) { if (!viewer || viewer.encerrado) return Promise.resolve(false);
+    viewer.ultimaBusca = Date.now();
+    return apiFetch('/rest/v1/rpc/get_shared_sheet', { method: 'POST',
+        body: { p_token: viewer.token } }).then(function (resp) {
+      if (!viewer || viewer.encerrado) return false;
+      var linha = normalizarLinhaCompartilhada(resp);
+      if (!linha) { // token inválido, revogado ou ficha apagada
+        viewer.encerrado = true;
+        telaViewer(erroViewerHtml('Este link não está mais disponível',
+          'A ficha pode ter parado de ser compartilhada, o link pode ter ' +
+          'sido trocado ou a ficha foi apagada. Peça um link novo para quem ' +
+          'compartilhou com você.'));
+        return false; }
+      var mudou = aplicarLinhaCompartilhada(linha);
+      if (mudou || !ehPoll) renderizarViewer(!!ehPoll);
+      else atualizarBannerViewer();
+      agendarPollViewer();
+      return true; }).catch(function (e) { if (!viewer || viewer.encerrado) return false;
+      if (!ehPoll || !viewer.sheet) { telaViewer(erroViewerHtml(
+          'Não consegui carregar a ficha compartilhada',
+          'Confira sua conexão e recarregue a página. Se o problema ' +
+          'continuar, peça o link de novo para quem compartilhou.')); }
+      agendarPollViewer(); // tenta de novo no próximo ciclo
+      return false; }); }
+
+  function iniciarViewer(token) { viewer = { token: token, sheet: null, sys: null,
+      ownerName: null, updatedAt: null, hash: null, timer: null,
+      encerrado: false, ultimaBusca: 0 };
+    try { if (document.body && document.body.classList) document.body.classList.add('nv-viewer'); } catch (e) { /* ignora */ }
+    instalarGuardaViewer();
+    atualizarPill();
+    atualizarBotaoCompartilhar();
+    telaViewer('<div class="nv-viewer-erro"><h1>👁️ Ficha compartilhada</h1>' +
+      '<p class="lead">Carregando a ficha…</p></div>');
+    return buscarCompartilhada(false); }
 
   /* ================================ init =================================== */
   var initTentativas = 0;
@@ -17612,9 +18089,16 @@ const NUVEM = (() => { 'use strict';
       injetarCss();
       instalarHookDeSave();
       instalarGatilhos();
+      // Link compartilhado (?ficha=<token>): visualizador somente leitura,
+      // sem callback de login, sem sync e sem tocar nas fichas deste aparelho.
+      var tokenCompartilhado = null;
+      try { tokenCompartilhado = ehHttp() ? parseShareToken(location.search) : null; } catch (e) { /* ignora */ }
+      if (tokenCompartilhado) { iniciarViewer(tokenCompartilhado);
+        return; }
       if (ensureIds(fichasLocais()) > 0) persistirLocais();
       fichasLocais().forEach(function (sh) { if (isObj(sh) && sh.id) hashAnterior[sh.id] = hashSheet(sh); });
       atualizarPill();
+      atualizarBotaoCompartilhar();
       // Callback de login primeiro; só depois o primeiro sync.
       tratarCallback().then(function () { if (sessao) { atualizarPill();
           renderizarSeSeguro();
@@ -17630,7 +18114,15 @@ const NUVEM = (() => { 'use strict';
   // function assinarRealtimeFase2(campaignId) { /* ver cabeçalho */ }
 
   var api = { barHtml: barHtml, open: abrirModal, close: fecharModal, syncNow: syncNow, signInGoogle: signInGoogle, signInEmail: signInEmail,
-    signOut: signOut, acceptMigration: aceitarMigracao, declineMigration: recusarMigracao, state: function () { return { loggedIn: !!sessao,
+    signOut: signOut, acceptMigration: aceitarMigracao, declineMigration: recusarMigracao,
+    share: abrirCompartilhar, createShareLink: function () { return criarLinkCompartilhamento(false); },
+    revokeShareLink: revogarLinkCompartilhamento, shareState: function () { return shareCtx
+        ? { localId: shareCtx.localId, token: shareCtx.token, link: shareCtx.link,
+            carregando: !!shareCtx.carregando, erro: shareCtx.erro || '' } : null; },
+    viewerState: function () { return viewer ? { ativo: true, sys: viewer.sys,
+        nome: viewer.sheet ? nameOf(viewer.sheet) : null, ownerName: viewer.ownerName,
+        updatedAt: viewer.updatedAt, encerrado: !!viewer.encerrado } : { ativo: false }; },
+    state: function () { return { loggedIn: !!sessao,
         user: sessao ? cloneJson(sessao.user) : null, status: statusAtual, lastSyncAt: estado.lastSyncAt || null,
         pendingMigration: pendentesMigracao(), localCount: fichasLocais().length, cloudCount: Object.keys(estado.map).length,
         conflitos: conflitos.length, lixeira: lixeira.length, migrationDone: !!(sessao && estado.migrationDoneFor === sessao.user.id) }; }, _pure: {
@@ -17638,6 +18130,8 @@ const NUVEM = (() => { 'use strict';
       countPendingMigration: countPendingMigration, mergeSheetInPlace: mergeSheetInPlace, estimateBytes: estimateBytes, isOversized: isOversized,
       buildAuthorizeUrl: buildAuthorizeUrl, buildRedirectTo: buildRedirectTo, parseAuthCallback: parseAuthCallback, normalizeUser: normalizeUser,
       base64UrlEncode: base64UrlEncode, generateCodeVerifier: generateCodeVerifier, codeChallenge: codeChallenge, capArray: capArray, toMs: toMs,
+      ehUuid: ehUuid, parseShareToken: parseShareToken, buildShareLink: buildShareLink, parseSheetRoute: parseSheetRoute,
+      normalizarLinhaCompartilhada: normalizarLinhaCompartilhada, viewerClickAllowed: viewerClickAllowed,
       SYS_LIST: SYS_LIST.slice(), LIMITE_BYTES: LIMITE_BYTES } };
 
   // Init adiado e só em navegador real (http/https/file). No harness de
