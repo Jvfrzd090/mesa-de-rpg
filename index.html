@@ -17334,6 +17334,117 @@ const NUVEM = (() => { 'use strict';
     return /campaign_session|PGRST205|42P01/i.test(msg) &&
       /does not exist|not find|schema cache|relation/i.test(msg); }
 
+
+  /* ------------- Fase 6 (puro): bestiário sync + próxima sessão -------- */
+  function ehTabelaFase6Ausente(e) { var msg = String((e && e.message) || '');
+    return /user_creatures|next_session|PGRST205|42P01|42703/i.test(msg) &&
+      /does not exist|not find|schema cache|relation|column/i.test(msg); }
+  function nomeCriatura(c) { if (!isObj(c)) return '';
+    var cand = [c.name, c.nome, c.n];
+    for (var i = 0; i < cand.length; i++)
+      if (typeof cand[i] === 'string' && cand[i].trim()) return cand[i].trim().slice(0, 200);
+    return 'Criatura sem nome'; }
+  function tempoCriatura(c) { if (!isObj(c)) return 0;
+    var v = c._updatedAt || c.updatedAt || c.updated_at;
+    var t = typeof v === 'number' ? v : (typeof v === 'string' ? Date.parse(v) : NaN);
+    return isFinite(t) ? t : 0; }
+  // Plano de sincronização do bestiário (puro/testável).
+  // locais: [{sys, chave, lista}]  nuvem: linhas user_creatures
+  // conhecido: mapa "sys|chave|localId" -> {cloudId, hash, em}
+  // Ações: baixar (nuvem->local), enviar (local->nuvem), apagarLocal
+  // (tombstone), apagarNuvem (sumiu local), nada.
+  function planBestiarioSync(locais, nuvem, conhecido, agora) {
+    var acoes = [], mapa = isObj(conhecido) ? conhecido : {};
+    var nuvemPorChave = {};
+    (Array.isArray(nuvem) ? nuvem : []).forEach(function (r) {
+      if (!isObj(r) || !r.id) return;
+      // local_id guarda "chave|id" p/ fm ter duas fontes sem colidir
+      nuvemPorChave[r.sys + '|' + r.local_id] = r; });
+    var vistosLocal = {};
+    (Array.isArray(locais) ? locais : []).forEach(function (fonte) {
+      (Array.isArray(fonte.lista) ? fonte.lista : []).forEach(function (c) {
+        if (!isObj(c) || c.id === null || c.id === undefined || c.id === '') return;
+        var localId = fonte.chave + '|' + String(c.id);
+        var chaveMapa = fonte.sys + '|' + localId;
+        vistosLocal[chaveMapa] = true;
+        var linha = nuvemPorChave[chaveMapa];
+        var hash = hashSheet(c);
+        var conhecidoItem = mapa[chaveMapa];
+        var mudouLocal = !conhecidoItem || conhecidoItem.hash !== hash;
+        var tempoLocal = tempoCriatura(c) || (mudouLocal ? agora : 0);
+        if (!linha) { acoes.push({ tipo: 'enviar', sys: fonte.sys,
+          chave: fonte.chave, localId: localId, criatura: c, hash: hash,
+          em: tempoLocal || agora }); return; }
+        var tempoNuvem = toMs(linha.updated_at);
+        if (linha.deleted_at) {
+          if (tempoLocal > toMs(linha.deleted_at)) {
+            acoes.push({ tipo: 'enviar', sys: fonte.sys, chave: fonte.chave,
+              localId: localId, criatura: c, hash: hash, cloudId: linha.id,
+              version: (linha.version || 1) + 1, em: tempoLocal });
+          } else acoes.push({ tipo: 'apagarLocal', sys: fonte.sys,
+            chave: fonte.chave, localId: localId, cloudId: linha.id });
+          return; }
+        if (!mudouLocal && conhecidoItem && conhecidoItem.cloudId === linha.id) {
+          // sem mudança local: só baixa se a nuvem andou
+          if (tempoNuvem > (conhecidoItem.em || 0))
+            acoes.push({ tipo: 'baixar', sys: fonte.sys, chave: fonte.chave,
+              localId: localId, linha: linha });
+          return; }
+        if (tempoLocal >= tempoNuvem) {
+          acoes.push({ tipo: 'enviar', sys: fonte.sys, chave: fonte.chave,
+            localId: localId, criatura: c, hash: hash, cloudId: linha.id,
+            version: (linha.version || 1) + 1, em: tempoLocal || agora });
+        } else acoes.push({ tipo: 'baixar', sys: fonte.sys,
+          chave: fonte.chave, localId: localId, linha: linha });
+      }); });
+    // Conhecidas que sumiram do local -> tombstone na nuvem
+    Object.keys(mapa).forEach(function (chaveMapa) {
+      if (vistosLocal[chaveMapa]) return;
+      var linha = nuvemPorChave[chaveMapa];
+      if (linha && !linha.deleted_at)
+        acoes.push({ tipo: 'apagarNuvem', cloudId: linha.id,
+          sys: linha.sys, localId: linha.local_id });
+      else if (!linha) acoes.push({ tipo: 'esquecer', chaveMapa: chaveMapa }); });
+    // Da nuvem que não existem local nem são conhecidas -> baixar
+    Object.keys(nuvemPorChave).forEach(function (chaveMapa) {
+      if (vistosLocal[chaveMapa] || mapa[chaveMapa]) return;
+      var linha = nuvemPorChave[chaveMapa];
+      if (linha.deleted_at) return;
+      var sep = String(linha.local_id).indexOf('|');
+      acoes.push({ tipo: 'baixar', sys: linha.sys,
+        chave: sep > 0 ? String(linha.local_id).slice(0, sep) : linha.sys + '-bestiario',
+        localId: linha.local_id, linha: linha }); });
+    return acoes; }
+  function validarProximaSessao(quando, local, link) {
+    var q = String(quando || '').trim();
+    var l = String(local || '').trim().slice(0, 200);
+    var k = String(link || '').trim().slice(0, 1000);
+    if (!q && !l && !k) return { ok: true, limpar: true,
+      next_session_at: null, next_session_place: null, next_session_link: null };
+    var ms = q ? Date.parse(q) : NaN;
+    if (q && !isFinite(ms)) return { ok: false,
+      erro: 'Data/hora da próxima sessão inválida.' };
+    if (k && !/^https?:\/\/[^\s]+$/i.test(k)) return { ok: false,
+      erro: 'O link da sessão precisa começar com http:// ou https://.' };
+    return { ok: true, limpar: false,
+      next_session_at: q ? new Date(ms).toISOString() : null,
+      next_session_place: l || null, next_session_link: k || null }; }
+  function textoContagemSessao(iso, agoraMs) { var ms = toMs(iso);
+    if (!ms) return '';
+    var diff = ms - (agoraMs || Date.now());
+    var abs = Math.abs(diff), min = Math.round(abs / 60000);
+    var quando = new Date(ms).toLocaleString('pt-BR',
+      { weekday: 'short', day: '2-digit', month: '2-digit',
+        hour: '2-digit', minute: '2-digit' });
+    if (diff < -2 * 3600000) return 'Última sessão marcada: ' + quando;
+    if (diff <= 0) return 'É agora! (' + quando + ')';
+    var rel;
+    if (min < 60) rel = 'em ' + Math.max(1, min) + ' min';
+    else if (min < 60 * 24) rel = 'em ' + Math.round(min / 60) + ' h';
+    else { var dias = Math.round(min / (60 * 24));
+      rel = dias === 1 ? 'amanhã' : 'em ' + dias + ' dias'; }
+    return quando + ' · ' + rel; }
+
   /* ------------- bestiário -> combate (Lote 1, puro) --------------------- */
   // Registro extensível sistema -> fontes do bestiário. Cada fonte é
   // { id, rotulo, chave } (criadas pelo mestre, localStorage) ou
@@ -18987,6 +19098,8 @@ const NUVEM = (() => { 'use strict';
     if (c.hidden_from_players && !ehMestre) { html += '<p class="nv-sub">👁️ O mestre ' +
         'ocultou os agentes: você só vê a sua própria ficha nesta campanha.</p>'; }
 
+    html += proximaSessaoHtml();
+
     // Jogadores
     html += '<div class="nv-camp-sec"><h2>Jogadores</h2>' +
       atual.membros.map(function (m) { var eu = sessao && m.user_id === sessao.user.id;
@@ -19105,7 +19218,7 @@ const NUVEM = (() => { 'use strict';
       (opts.dados ? ',data' : '') + ')';
     function buscar() { return Promise.all([
         apiFetch('/rest/v1/campaigns?id=eq.' + enc +
-          '&select=id,owner,name,sys,cover_url,created_at,updated_at,hidden_from_players'),
+          '&select=id,owner,name,sys,cover_url,created_at,updated_at,hidden_from_players,next_session_at,next_session_place,next_session_link'),
         apiFetch('/rest/v1/campaign_members?campaign_id=eq.' + enc +
           '&select=user_id,role,joined_at&order=joined_at.asc'),
         apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' + enc +
@@ -19126,7 +19239,8 @@ const NUVEM = (() => { 'use strict';
     return sessaoFresca().then(buscar)
       .catch(function (e) { // SQL da Fase 3 ainda não rodado: sem a coluna
         // hidden_from_players a campanha continua abrindo (Fase 2 intacta).
-        if (!/hidden_from_players/.test(String(e && e.message || ''))) throw e;
+        if (!/hidden_from_players|next_session/.test(String(e && e.message || ''))) throw e;
+        camp.fase6Indisponivel = /next_session/.test(String(e && e.message || ''));
         return Promise.all([
           apiFetch('/rest/v1/campaigns?id=eq.' + enc +
             '&select=id,owner,name,sys,cover_url,created_at,updated_at'),
@@ -21269,6 +21383,7 @@ const NUVEM = (() => { 'use strict';
       if (acabouDeLogar && ctx.pendentesMigracao > 0 && !modalAberto) { abrirModal(); // pergunta de migração, uma vez, logo após o login
       }
       acabouDeLogar = false;
+      syncBestiario(false);
       return true; }).catch(function (e) { if (e && e.offline) definirStatus('offline');
       else if (sessao) definirStatus('erro', (e && e.message) || '');
       atualizarPill();
@@ -21276,6 +21391,211 @@ const NUVEM = (() => { 'use strict';
       return false; }).then(function (r) { syncEmAndamento = null;
       return r; });
     return syncEmAndamento; }
+
+  /* ============ Fase 6: bestiário sincronizado (runtime) =============== */
+  var K_BEST_SYNC = 'mesa-bestiario-sync';
+  var bestSync = { estado: 'local', msg: '', emAndamento: null, ultima: 0 };
+  function fontesBestiarioLocais() { var fontes = [];
+    Object.keys(BESTIARIO_REGISTRO).forEach(function (sys) {
+      BESTIARIO_REGISTRO[sys].fontes.forEach(function (f) {
+        if (!f.chave) return;
+        var lista = lerJson(f.chave, []);
+        fontes.push({ sys: sys, chave: f.chave,
+          lista: Array.isArray(lista) ? lista : [] }); }); });
+    return fontes; }
+  function gravarListaBestiario(chave, lista) {
+    suprimirHook = true;
+    try { lsSet(chave, JSON.stringify(lista)); } finally { suprimirHook = false; } }
+  function syncBestiario(manual) {
+    if (!sessao || !ehHttp() || viewer) {
+      bestSync.estado = 'local';
+      bestSync.msg = 'Bestiário só neste aparelho (entre na conta para sincronizar).';
+      atualizarStatusBestiario();
+      return Promise.resolve(false); }
+    if (bestSync.emAndamento) return bestSync.emAndamento;
+    bestSync.estado = 'sincronizando'; atualizarStatusBestiario();
+    var agora = Date.now();
+    bestSync.emAndamento = sessaoFresca().then(function () {
+      return apiFetch('/rest/v1/user_creatures?owner=eq.' +
+        encodeURIComponent(sessao.user.id) +
+        '&select=id,sys,local_id,name,data,version,deleted_at,updated_at&limit=2000');
+    }).then(function (nuvem) {
+      var conhecido = lerJson(K_BEST_SYNC, {});
+      if (!isObj(conhecido)) conhecido = {};
+      var fontes = fontesBestiarioLocais();
+      var acoes = planBestiarioSync(fontes, Array.isArray(nuvem) ? nuvem : [],
+        conhecido, agora);
+      var porChave = {};
+      fontes.forEach(function (f) { porChave[f.chave] = f.lista.slice(); });
+      var mudouLocal = false, pedidos = [];
+      acoes.forEach(function (a) {
+        var chaveMapa = a.sys + '|' + a.localId;
+        if (a.tipo === 'baixar') {
+          var dados = cloneJson(a.linha.data);
+          if (!isObj(dados)) return;
+          var idLocal = String(a.localId).slice(String(a.chave).length + 1);
+          dados.id = isNaN(Number(idLocal)) || idLocal === '' ? idLocal
+            : (String(Number(idLocal)) === idLocal ? Number(idLocal) : idLocal);
+          dados._updatedAt = toMs(a.linha.updated_at);
+          var lista = porChave[a.chave] || (porChave[a.chave] = []);
+          var achou = -1;
+          lista.forEach(function (c, i) {
+            if (String(c.id) === String(dados.id)) achou = i; });
+          if (achou >= 0) lista[achou] = dados; else lista.push(dados);
+          conhecido[chaveMapa] = { cloudId: a.linha.id,
+            hash: hashSheet(dados), em: toMs(a.linha.updated_at) };
+          mudouLocal = true;
+        } else if (a.tipo === 'apagarLocal') {
+          var idApagar = String(a.localId).slice(String(a.chave).length + 1);
+          var antes = (porChave[a.chave] || []).length;
+          porChave[a.chave] = (porChave[a.chave] || []).filter(function (c) {
+            return String(c.id) !== idApagar; });
+          if (porChave[a.chave].length !== antes) mudouLocal = true;
+          conhecido[chaveMapa] = { cloudId: a.cloudId, hash: '', em: agora };
+        } else if (a.tipo === 'enviar') {
+          var criatura = cloneJson(a.criatura);
+          criatura._updatedAt = a.em || agora;
+          var corpo = { sys: a.sys, local_id: a.localId,
+            name: nomeCriatura(criatura), data: criatura,
+            version: a.version || 1, deleted_at: null };
+          var pedido = a.cloudId
+            ? apiFetch('/rest/v1/user_creatures?id=eq.' +
+                encodeURIComponent(a.cloudId),
+                { method: 'PATCH', body: corpo, prefer: 'return=representation' })
+            : apiFetch('/rest/v1/user_creatures',
+                { method: 'POST', body: Object.assign({ owner: sessao.user.id }, corpo),
+                  prefer: 'return=representation' });
+          pedidos.push(pedido.then(function (rows) {
+            var linha = Array.isArray(rows) ? rows[0] : rows;
+            conhecido[chaveMapa] = { cloudId: linha && linha.id ? linha.id : a.cloudId,
+              hash: hashSheet(criatura), em: linha ? toMs(linha.updated_at) : agora };
+            // carimba _updatedAt local p/ próximas comparações
+            var lista2 = porChave[a.chave] || [];
+            lista2.forEach(function (c) {
+              if (String(c.id) === String(criatura.id)) c._updatedAt = criatura._updatedAt; });
+            mudouLocal = true;
+          }));
+        } else if (a.tipo === 'apagarNuvem') {
+          pedidos.push(apiFetch('/rest/v1/user_creatures?id=eq.' +
+            encodeURIComponent(a.cloudId),
+            { method: 'PATCH', body: { deleted_at: new Date(agora).toISOString() },
+              prefer: 'return=representation' }).then(function () {
+            conhecido[a.sys + '|' + a.localId] =
+              { cloudId: a.cloudId, hash: '', em: agora }; }));
+        } else if (a.tipo === 'esquecer') delete conhecido[a.chaveMapa];
+      });
+      return Promise.all(pedidos).then(function () {
+        if (mudouLocal) Object.keys(porChave).forEach(function (chave) {
+          gravarListaBestiario(chave, porChave[chave]); });
+        gravarJson(K_BEST_SYNC, conhecido);
+        camp.bestItens = null; // seletor do combate relê
+        bestSync.estado = 'sincronizado'; bestSync.ultima = Date.now();
+        bestSync.msg = '☁️ Bestiário sincronizado ' +
+          new Date(bestSync.ultima).toLocaleTimeString('pt-BR',
+            { hour: '2-digit', minute: '2-digit' }) + '.';
+        atualizarStatusBestiario();
+        if (manual) toast('Bestiário sincronizado.');
+        return true; });
+    }).catch(function (e) {
+      if (ehTabelaFase6Ausente(e)) { bestSync.estado = 'ativando';
+        bestSync.msg = 'Sincronização do bestiário sendo ativada — por enquanto ele fica só neste aparelho.';
+      } else if (e && e.offline) { bestSync.estado = 'offline';
+        bestSync.msg = 'Sem internet: bestiário salvo neste aparelho, sincroniza quando voltar.';
+      } else { bestSync.estado = 'erro';
+        bestSync.msg = 'Não deu para sincronizar o bestiário agora; ele continua salvo neste aparelho.'; }
+      atualizarStatusBestiario();
+      if (manual) toast(bestSync.msg);
+      return false;
+    }).then(function (r) { bestSync.emAndamento = null; return r; });
+    return bestSync.emAndamento; }
+  function statusBestiarioHtml() {
+    var msg = bestSync.msg || (sessao
+      ? '☁️ Bestiário sincroniza com a sua conta entre aparelhos.'
+      : 'Bestiário só neste aparelho (entre na conta para sincronizar).');
+    return '<p class="nv-sub" id="nv-best-status" role="status">' + escHtml(msg) +
+      (sessao ? ' <button type="button" class="nv-btn" ' +
+        'onclick="NUVEM.syncBestiario(true)">Sincronizar bestiário agora</button>' : '') +
+      '</p>'; }
+  function atualizarStatusBestiario() { try {
+    var els = document.querySelectorAll ? document.querySelectorAll('#nv-best-status') : [];
+    Array.prototype.forEach.call(els, function (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = statusBestiarioHtml();
+      if (tmp.firstChild && el.parentNode) el.parentNode.replaceChild(tmp.firstChild, el); });
+  } catch (e) { /* */ } }
+  // Injeta o status nas telas de criador (rotas dos hubs do registro).
+  function injetarStatusBestiario() { try {
+    if (!navegadorReal() || document.getElementById('nv-best-status')) return;
+    var hash = rotaAtual(), achou = false;
+    Object.keys(BESTIARIO_REGISTRO).forEach(function (sys) {
+      if (hash === BESTIARIO_REGISTRO[sys].hubRota) achou = true; });
+    if (!achou) return;
+    var app = document.getElementById('app');
+    if (app && app.insertAdjacentHTML) {
+      injetarCss();
+      app.insertAdjacentHTML('afterbegin', statusBestiarioHtml()); }
+  } catch (e) { /* */ } }
+
+  /* ============ Fase 6: próxima sessão da campanha (runtime) =========== */
+  function proximaSessaoHtml() { var atual = camp.atual; if (!atual) return '';
+    var c = atual.campanha, ehMestre = atual.papel === 'gm';
+    if (camp.fase6Indisponivel && !ehMestre) return '';
+    var html = '<div class="nv-camp-sec"><h2>📅 Próxima sessão</h2>';
+    if (c.next_session_at || c.next_session_place || c.next_session_link) {
+      html += '<p><b>' + escHtml(textoContagemSessao(c.next_session_at) ||
+        'Data a definir') + '</b>' +
+        (c.next_session_place ? '<br>📍 ' + escHtml(c.next_session_place) : '') +
+        (c.next_session_link ? '<br>🔗 <a href="' + escHtml(c.next_session_link) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          escHtml(c.next_session_link) + '</a>' : '') + '</p>';
+    } else html += '<p class="nv-sub">' + (ehMestre
+      ? 'Nenhuma sessão marcada. Marque abaixo para a mesa ver a contagem regressiva.'
+      : 'O mestre ainda não marcou a próxima sessão.') + '</p>';
+    if (camp.fase6Indisponivel) {
+      html += '<p class="nv-sub">Recurso sendo ativado no servidor.</p></div>';
+      return html; }
+    if (ehMestre) {
+      var valorLocal = '';
+      if (c.next_session_at) { var d = new Date(toMs(c.next_session_at));
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        valorLocal = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' +
+          p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+      html += '<label for="nv-prox-quando">Data e hora</label>' +
+        '<input type="datetime-local" id="nv-prox-quando" value="' + valorLocal + '">' +
+        '<label for="nv-prox-local">Local (opcional)</label>' +
+        '<input type="text" id="nv-prox-local" maxlength="200" value="' +
+        escHtml(c.next_session_place || '') + '" placeholder="Ex.: casa do João / Discord">' +
+        '<label for="nv-prox-link">Link (opcional)</label>' +
+        '<input type="url" id="nv-prox-link" maxlength="1000" value="' +
+        escHtml(c.next_session_link || '') + '" placeholder="https://…">' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.salvarProximaSessao()">Marcar próxima sessão</button>' +
+        '<button type="button" class="nv-btn" ' +
+        'onclick="NUVEM.limparProximaSessao()">Limpar</button></div>'; }
+    return html + '</div>'; }
+  function gravarProximaSessao(corpo) { if (!ehMestreAtual()) return Promise.resolve(false);
+    return apiFetch('/rest/v1/campaigns?id=eq.' +
+      encodeURIComponent(camp.atual.campanha.id),
+      { method: 'PATCH', body: corpo, prefer: 'return=representation' })
+      .then(function () { camp.fase6Indisponivel = false;
+        Object.assign(camp.atual.campanha, corpo);
+        camp.msg = corpo.next_session_at || corpo.next_session_place
+          ? 'Próxima sessão marcada.' : 'Próxima sessão limpa.';
+        renderCampanha(); return true; })
+      .catch(function (e) { if (ehTabelaFase6Ausente(e)) {
+          camp.fase6Indisponivel = true;
+          toast('Recurso sendo ativado no servidor — tente de novo em breve.');
+        } else toast(erroCampanhaAmigavel(e));
+        renderCampanha(); return false; }); }
+  function salvarProximaSessao() { var v = validarProximaSessao(
+      valorCampo('nv-prox-quando'), valorCampo('nv-prox-local'),
+      valorCampo('nv-prox-link'));
+    if (!v.ok) { toast(v.erro); return Promise.resolve(false); }
+    return gravarProximaSessao({ next_session_at: v.next_session_at,
+      next_session_place: v.next_session_place,
+      next_session_link: v.next_session_link }); }
+  function limparProximaSessao() { return gravarProximaSessao(
+    { next_session_at: null, next_session_place: null, next_session_link: null }); }
 
   function agendarSync(motivo, atraso) { if (!sessao || !ehHttp() || viewer) return;
     if (timerSync) clearTimeout(timerSync);
@@ -21334,7 +21654,7 @@ const NUVEM = (() => { 'use strict';
       document.addEventListener('keydown', function (ev) { if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) fecharModal(); });
     } catch (e) { /* ignora */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
-        window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); });
+        window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); setTimeout(injetarStatusBestiario, 60); });
         window.addEventListener('focus', function () { syncSePassou30s('foco'); });
         window.addEventListener('online', function () { syncNow({ reason: 'online' }); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
@@ -21652,6 +21972,9 @@ const NUVEM = (() => { 'use strict';
     alternarLiberacaoResumo: alternarLiberacaoResumo,
     salvarMinhaNota: salvarMinhaNota, apagarMinhaNota: apagarMinhaNota,
     apagarSessao: apagarSessao,
+    syncBestiario: syncBestiario,
+    bestiarioState: function () { return { estado: bestSync.estado, msg: bestSync.msg, ultima: bestSync.ultima }; },
+    salvarProximaSessao: salvarProximaSessao, limparProximaSessao: limparProximaSessao,
     rascunhoSessao: rascunhoSessao, rascunhoNovaSessao: rascunhoNovaSessao,
     sessaoState: function () { return {
         indisponivel: !!camp.sessoesIndisponivel, erro: camp.sessoesErro || '',
@@ -21736,6 +22059,10 @@ const NUVEM = (() => { 'use strict';
       validarTextoSessao: validarTextoSessao, normalizarSessao: normalizarSessao,
       formatarDataSessao: formatarDataSessao, ordenarSessoes: ordenarSessoes,
       ehTabelaSessoesAusente: ehTabelaSessoesAusente,
+      ehTabelaFase6Ausente: ehTabelaFase6Ausente,
+      planBestiarioSync: planBestiarioSync, nomeCriatura: nomeCriatura,
+      validarProximaSessao: validarProximaSessao,
+      textoContagemSessao: textoContagemSessao,
       registroBestiario: registroBestiario,
       BESTIARIO_REGISTRO: BESTIARIO_REGISTRO,
       criaturaParaCombatente: criaturaParaCombatente,
@@ -22428,13 +22755,15 @@ const BACKUP = (() => { 'use strict';
     ['mesa-nuvem-lixeira', 'Lixeira da sincronização'],
     ['mesa-nuvem-retratos-combate', 'Retratos de NPCs de combate'],
     ['fm-bestiario-migrado', 'F&M — marca de migração do bestiário'],
+    ['mesa-recentes', 'Recentes e favoritos da home'],
   ];
   var PERMITIDAS = {};
   CHAVES.forEach(function (par) { PERMITIDAS[par[0]] = par[1]; });
   // Explicitamente fora (documentado p/ auditoria/teste):
   var PROIBIDAS = ['mesa-nuvem-sessao', 'mesa-nuvem-pkce', 'mesa-nuvem-estado',
     'mesa-nuvem-convite-pendente', 'mesa-nuvem-ficha-campanha',
-    'mesa-nuvem-rolagens', 'mesa-backup', 'pwa-instalar-dispensado'];
+    'mesa-nuvem-rolagens', 'mesa-backup', 'pwa-instalar-dispensado',
+    'mesa-historico-fichas', 'mesa-bestiario-sync'];
 
   var SISTEMAS = { vtm: 'Vampiro', rna: 'Runarcana', op: 'Ordem Paranormal',
     mg: 'Malditos Goblins', hh: 'Hashira Handbook', cbr: 'Cyberpunk RED',
@@ -22590,6 +22919,18 @@ const BACKUP = (() => { 'use strict';
         var r = mesclarListas(pLocal.ok ? pLocal.valor : [], importado);
         store.set(chave, JSON.stringify(r.lista));
         resumo[chave] = r.stats;
+      } else if (chave === 'mesa-recentes' && importado && typeof importado === 'object' &&
+          pLocal.ok && pLocal.valor && typeof pLocal.valor === 'object') {
+        var rec = pLocal.valor, favs = (rec.favoritos || []).slice();
+        (importado.favoritos || []).forEach(function (id) {
+          if (favs.indexOf(id) < 0) favs.push(id); });
+        var recentes = (rec.recentes || []).concat(importado.recentes || [])
+          .sort(function (a, b) { return (b.em || 0) - (a.em || 0); })
+          .filter(function (r, i, arr) { return r && r.id &&
+            arr.findIndex(function (x) { return x && x.id === r.id; }) === i; })
+          .slice(0, 12);
+        store.set(chave, JSON.stringify({ recentes: recentes, favoritos: favs }));
+        resumo[chave] = { adicionados: 0, atualizados: 1, mantidos: 0 };
       } else if (txtLocal == null) {
         store.set(chave, JSON.stringify(importado));
         resumo[chave] = { adicionados: contar(importado), atualizados: 0, mantidos: 0 };
@@ -22893,6 +23234,435 @@ const BACKUP = (() => { 'use strict';
       resumoContagens: resumoContagens, tempoItem: tempoItem },
   };
 })();
+
+// Extras (2026-12-15): busca global na home, "Continuar de onde parou"
+// (recentes + favoritos) e histórico local de versões da ficha.
+// Tudo local/offline, sem rede. Chaves:
+//   'mesa-recentes'          {recentes:[{id,em}], favoritos:[id]} (backup ✓)
+//   'mesa-historico-fichas'  {sheetId:[{em,nome,sys,dados}]} — FORA do
+//                            backup de propósito (tamanho); retrato não
+//                            entra no snapshot (restaurar mantém o atual).
+const EXTRAS = (() => { 'use strict';
+
+  var K_REC = 'mesa-recentes', K_HIST = 'mesa-historico-fichas';
+  var SYS_NOMES = { vtm: 'Vampiro', rna: 'Runarcana', op: 'Ordem Paranormal',
+    mg: 'Malditos Goblins', hh: 'Hashira Handbook', cbr: 'Cyberpunk RED',
+    t20: 'Tormenta 20', dnd5e: 'D&D 5e', pf2e: 'Pathfinder 2e',
+    fm: 'Feiticeiros & Maldições', alien: 'Alien RPG', coc: 'Chamado de Cthulhu' };
+  var SYS_ROTAS = { vtm: 'vampiro', rna: 'runarcana', op: 'ordemparanormal',
+    mg: 'malditosgoblins', hh: 'hashirahandbook', cbr: 'cyberpunkred',
+    t20: 'tormenta20', dnd5e: 'dnd5e', pf2e: 'pathfinder2e',
+    fm: 'feiticeirosemaldicoes', alien: 'alienrpg', coc: 'chamadodecthulhu' };
+  var ROTA_SYS = {}; Object.keys(SYS_ROTAS).forEach(function (s) { ROTA_SYS[SYS_ROTAS[s]] = s; });
+  // Bestiários locais: chave -> [sys, rota do criador, rótulo]
+  var BESTIARIOS = [
+    ['fm-bestiario', 'fm', '#feiticeirosemaldicoes/mestre', 'Onis criados'],
+    ['fm-inimigos', 'fm', '#feiticeirosemaldicoes/mestre', 'Inimigos do Grimório'],
+    ['op-bestiario', 'op', '#ordemparanormal/ameacas', 'Ameaças criadas'],
+    ['dnd5e-bestiario', 'dnd5e', '#dnd5e/monstros', 'Monstros criados'],
+    ['pf2e-bestiario', 'pf2e', '#pathfinder2e/criaturas', 'Criaturas criadas'],
+    ['t20-bestiario', 't20', '#tormenta20/monstros', 'Monstros criados'],
+    ['cbr-bestiario', 'cbr', '#cyberpunkred/inimigos', 'Inimigos criados'],
+    ['rna-bestiario', 'rna', '#runarcana/criaturas', 'Criaturas criadas'],
+    ['vtm-bestiario', 'vtm', '#vampiro/antagonistas', 'Antagonistas criados'],
+    ['mg-bestiario', 'mg', '#malditosgoblins/criaturas', 'Inimigos criados'],
+    ['hh-bestiario', 'hh', '#hashirahandbook/criaturas', 'Demônios criados'],
+    ['alien-bestiario', 'alien', '#alienrpg/criaturas', 'Criaturas criadas'],
+    ['coc-bestiario', 'coc', '#chamadodecthulhu/criaturas', 'Criaturas criadas'] ];
+  // Raízes de catálogo do livro já carregadas pelo site (busca por nome).
+  var CATALOGOS = [ ['fm', 'FM'], ['op', 'OP'], ['dnd5e', 'DND5E'],
+    ['pf2e', 'PF2E'], ['t20', 'T20'], ['cbr', 'CBR'], ['coc', 'COC'],
+    ['alien', 'ALIEN'], ['hh', 'HH'], ['mg', 'MG'] ];
+  var HIST_MAX = 10, HIST_INTERVALO_MS = 60000;
+
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lerJson(k, padrao) { try { var v = JSON.parse(lsGet(k) || 'null');
+    return v === null || v === undefined ? padrao : v; } catch (e) { return padrao; } }
+  function escHtml(s) { return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function semAcento(s) { s = String(s || '').toLowerCase();
+    try { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return s; } }
+  function nomeDe(o) { if (!isObj(o)) return '';
+    var c = [o.name, o.nome, o.n, o.characterName, o.personagem];
+    for (var i = 0; i < c.length; i++)
+      if (typeof c[i] === 'string' && c[i].trim()) return c[i].trim();
+    return ''; }
+  function sysDe(f) { return isObj(f) && typeof f.sys === 'string' && f.sys
+    ? f.sys.toLowerCase() : 'vtm'; }
+  function fichas() { try { if (typeof chars !== 'undefined' && Array.isArray(chars)) return chars; }
+    catch (e) { /* */ }
+    var v = lerJson('vtm5', []); return Array.isArray(v) ? v : []; }
+  function rotaFicha(f) { return '#' + (SYS_ROTAS[sysDe(f)] || 'vampiro') +
+    '/ficha/' + encodeURIComponent(f.id) + (f.done === 0 || f.done === false ? '/criar' : ''); }
+  function parseRotaFicha(hash) { var m = /^#([a-z0-9]+)\/ficha\/([^\/]+)/.exec(String(hash || ''));
+    if (!m || !ROTA_SYS[m[1]]) return null;
+    var id = m[2]; try { id = decodeURIComponent(id); } catch (e) { /* */ }
+    return id && id !== 'criar' ? { sys: ROTA_SYS[m[1]], id: id } : null; }
+
+  /* ---------------- recentes + favoritos (puro) ---------------- */
+  function sanearRecentes(v) { var out = { recentes: [], favoritos: [] };
+    if (!isObj(v)) return out;
+    (Array.isArray(v.recentes) ? v.recentes : []).forEach(function (r) {
+      if (isObj(r) && r.id) out.recentes.push({ id: String(r.id), em: Number(r.em) || 0 }); });
+    (Array.isArray(v.favoritos) ? v.favoritos : []).forEach(function (id) {
+      if (id && out.favoritos.indexOf(String(id)) < 0) out.favoritos.push(String(id)); });
+    return out; }
+  function registrarRecente(estado, id, agora, teto) { var e = sanearRecentes(estado);
+    e.recentes = e.recentes.filter(function (r) { return r.id !== String(id); });
+    e.recentes.unshift({ id: String(id), em: agora || Date.now() });
+    e.recentes = e.recentes.slice(0, teto || 12);
+    return e; }
+  function alternarFavorito(estado, id) { var e = sanearRecentes(estado);
+    var i = e.favoritos.indexOf(String(id));
+    if (i >= 0) e.favoritos.splice(i, 1); else e.favoritos.push(String(id));
+    return e; }
+  // Favoritos primeiro (na ordem marcada), depois recentes; só fichas
+  // que ainda existem; sem duplicar.
+  function montarContinuar(estado, listaFichas, teto) { var e = sanearRecentes(estado);
+    var porId = {}; (listaFichas || []).forEach(function (f) {
+      if (isObj(f) && f.id) porId[String(f.id)] = f; });
+    var out = [], vistos = {};
+    e.favoritos.forEach(function (id) { if (porId[id] && !vistos[id]) {
+      vistos[id] = true; out.push({ ficha: porId[id], favorito: true, em: 0 }); } });
+    e.recentes.forEach(function (r) { if (porId[r.id] && !vistos[r.id]) {
+      vistos[r.id] = true; out.push({ ficha: porId[r.id], favorito: false, em: r.em }); } });
+    return out.slice(0, teto || 8); }
+
+  /* ---------------- histórico de versões (puro) ---------------- */
+  function assinatura(dados) { try { return JSON.stringify(dados); } catch (e) { return ''; } }
+  function dadosSnapshot(ficha) { if (!isObj(ficha)) return null;
+    var copia = {}; Object.keys(ficha).forEach(function (k) {
+      if (k === '_retrato' || k === 'img' || k === 'imgsrc') return;
+      copia[k] = ficha[k]; });
+    try { return JSON.parse(JSON.stringify(copia)); } catch (e) { return null; } }
+  // Acrescenta snapshot se mudou e passou o intervalo (ou forçado).
+  function acrescentarSnapshot(hist, ficha, agora, forcar) {
+    var h = isObj(hist) ? hist : {};
+    if (!isObj(ficha) || !ficha.id) return { hist: h, gravou: false };
+    var dados = dadosSnapshot(ficha); if (!dados) return { hist: h, gravou: false };
+    var lista = Array.isArray(h[ficha.id]) ? h[ficha.id].slice() : [];
+    var ultimo = lista[0];
+    if (ultimo && assinatura(ultimo.dados) === assinatura(dados))
+      return { hist: h, gravou: false };
+    if (ultimo && !forcar && agora - (ultimo.em || 0) < HIST_INTERVALO_MS)
+      return { hist: h, gravou: false };
+    lista.unshift({ em: agora, nome: nomeDe(ficha) || 'Sem nome',
+      sys: sysDe(ficha), dados: dados });
+    h[ficha.id] = lista.slice(0, HIST_MAX);
+    return { hist: h, gravou: true }; }
+  // Restaurar: dados do snapshot + retrato ATUAL preservado.
+  function dadosRestaurados(snapshot, fichaAtual) {
+    if (!isObj(snapshot) || !isObj(snapshot.dados)) return null;
+    var dados; try { dados = JSON.parse(JSON.stringify(snapshot.dados)); }
+    catch (e) { return null; }
+    if (isObj(fichaAtual)) { ['_retrato', 'img', 'imgsrc'].forEach(function (k) {
+      if (fichaAtual[k] !== undefined) dados[k] = fichaAtual[k]; }); }
+    return dados; }
+
+  /* ---------------- busca global (puro + índice) ---------------- */
+  function pontuar(nome, q) { var n = semAcento(nome);
+    if (!q || !n) return -1;
+    if (n === q) return 100;
+    if (n.indexOf(q) === 0) return 80;
+    if (n.indexOf(' ' + q) >= 0) return 60;
+    if (n.indexOf(q) >= 0) return 40;
+    return -1; }
+  function buscarItens(itens, consulta, tetoPorGrupo) {
+    var q = semAcento(consulta).trim();
+    if (q.length < 2) return [];
+    var grupos = {}, ordem = [];
+    (itens || []).forEach(function (item) {
+      var p = Math.max(pontuar(item.nome, q),
+        item.sub ? pontuar(item.sub, q) - 15 : -1);
+      if (p < 0) return;
+      if (!grupos[item.grupo]) { grupos[item.grupo] = []; ordem.push(item.grupo); }
+      grupos[item.grupo].push(Object.assign({}, item, { pontos: p })); });
+    return ordem.map(function (g) { return { grupo: g,
+      itens: grupos[g].sort(function (a, b) { return b.pontos - a.pontos ||
+        a.nome.localeCompare(b.nome); }).slice(0, tetoPorGrupo || 8) }; })
+      .filter(function (g) { return g.itens.length; }); }
+  // Varre estruturas de catálogo (arrays de objetos com nome) até a
+  // profundidade 3; acessores MAIÚSCULOS que são função são chamados.
+  function coletarCatalogo(sys, raiz, rotuloSys) { var itens = [], vistos = {};
+    function andar(obj, caminho, prof, pilha) {
+      if (!obj || typeof obj !== 'object' || prof > 3 || pilha.indexOf(obj) >= 0) return;
+      pilha.push(obj);
+      Object.keys(obj).forEach(function (k) { var v;
+        try { v = obj[k]; } catch (e) { return; }
+        if (typeof v === 'function' && /^[A-Z][A-Z0-9]*$/.test(k)) {
+          try { v = v(); } catch (e) { return; } }
+        if (Array.isArray(v)) {
+          v.forEach(function (o) { if (!isObj(o)) return;
+            var nome = nomeDe(o); if (!nome || nome.length > 90) return;
+            var chave = sys + '|' + semAcento(nome) + '|' + caminho + k;
+            if (vistos[chave]) return; vistos[chave] = true;
+            itens.push({ grupo: 'Catálogos', nome: nome, sys: sys,
+              sub: rotuloSys + ' · ' + k, rota: '#' + (SYS_ROTAS[sys] || '') }); });
+        } else if (v && typeof v === 'object') andar(v, caminho + k + '.', prof + 1, pilha);
+      });
+      pilha.pop(); }
+    andar(raiz, '', 0, []);
+    return itens; }
+  var indiceCatalogo = null;
+  function itensCatalogo() { if (indiceCatalogo) return indiceCatalogo;
+    var itens = [];
+    CATALOGOS.forEach(function (par) { try {
+      var raiz = (typeof window !== 'undefined' && window) ? window[par[1]] : null;
+      if (!raiz && typeof eval === 'function') { try { raiz = eval(par[1]); } catch (e) { /* */ } }
+      if (raiz) itens = itens.concat(coletarCatalogo(par[0], raiz, SYS_NOMES[par[0]]));
+    } catch (e) { /* sistema sem catálogo acessível */ } });
+    indiceCatalogo = itens;
+    return itens; }
+  function itensBusca() { var itens = [];
+    fichas().forEach(function (f) { if (!isObj(f) || !f.id) return;
+      itens.push({ grupo: 'Minhas fichas', nome: nomeDe(f) || 'Sem nome',
+        sys: sysDe(f), sub: SYS_NOMES[sysDe(f)] || sysDe(f), rota: rotaFicha(f) }); });
+    BESTIARIOS.forEach(function (b) { var lista = lerJson(b[0], []);
+      (Array.isArray(lista) ? lista : []).forEach(function (c) {
+        var nome = nomeDe(c); if (!nome) return;
+        itens.push({ grupo: 'Minhas criaturas', nome: nome, sys: b[1],
+          sub: (SYS_NOMES[b[1]] || b[1]) + ' · ' + b[3], rota: b[2] }); }); });
+    Object.keys(SYS_NOMES).forEach(function (sys) {
+      itens.push({ grupo: 'Sistemas', nome: SYS_NOMES[sys], sys: sys,
+        sub: 'Abrir o hub do sistema', rota: '#' + SYS_ROTAS[sys] }); });
+    return itens.concat(itensCatalogo()); }
+
+  /* ------------------------------ UI ------------------------------ */
+  var CSS = [
+    '.ex-card{margin:0 0 14px;padding:12px 14px;border:1px solid var(--c-line,var(--line,#383432));',
+    'border-radius:14px;background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0))}',
+    '.ex-card h2{margin:0 0 8px;font-size:1.05rem}',
+    '.ex-busca{width:100%;min-height:48px;padding:10px 14px;border-radius:999px;font-size:16px;',
+    'border:1px solid var(--c-line,var(--line,#383432));background:transparent;color:inherit}',
+    '.ex-grupo{margin:12px 0 4px;color:var(--c-muted,var(--mute,#a39d96));font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}',
+    '.ex-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:48px;',
+    'padding:8px 10px;border:0;border-bottom:1px solid var(--c-line,var(--line,#383432));background:transparent;color:inherit;cursor:pointer;font:inherit}',
+    '.ex-item b{display:block}.ex-item small{color:var(--c-muted,var(--mute,#a39d96))}',
+    '.ex-nota{color:var(--c-muted,var(--mute,#a39d96));font-size:.88rem;margin:8px 0 0}',
+    '.ex-grade{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x mandatory}',
+    '.ex-ficha{flex:0 0 132px;scroll-snap-align:start;border:1px solid var(--c-line,var(--line,#383432));',
+    'border-radius:14px;padding:10px;background:transparent;color:inherit;cursor:pointer;text-align:left;font:inherit}',
+    '.ex-ficha img,.ex-mono{width:52px;height:52px;border-radius:50%;object-fit:cover;display:flex;',
+    'align-items:center;justify-content:center;font-weight:800;font-size:1.2rem;background:var(--c-accent-soft,rgba(127,127,127,.18));color:var(--c-ink)}',
+    '.ex-ficha b{display:block;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ex-chip{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;',
+    'background:var(--c-accent-soft,rgba(127,127,127,.18));color:var(--c-ink);border:1px solid var(--c-line,var(--line,#383432))}',
+    '.ex-estrela{float:right;border:0;background:transparent;cursor:pointer;font-size:1.25rem;min-width:44px;min-height:44px;color:var(--c-accent-text,var(--brand,#0b657d))}',
+    '.ex-barra{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}',
+    '.ex-btn{min-height:44px;padding:8px 14px;border-radius:999px;cursor:pointer;font:600 .95rem var(--body,system-ui,sans-serif);',
+    'border:1px solid var(--c-line,var(--line,#383432));background:transparent;color:var(--c-ink,var(--ink,#e8e4e0))}',
+    '.ex-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}',
+    '.ex-caixa{max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:16px;padding:18px;',
+    'background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0));border:1px solid var(--c-line,var(--line,#383432))}',
+    '@media print{.ex-card,.ex-barra,.ex-modal{display:none!important}}'
+  ].join('');
+  function injetarCss() { if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById && document.getElementById('ex-css')) return;
+    var st = document.createElement('style'); st.id = 'ex-css'; st.textContent = CSS;
+    document.head.appendChild(st); }
+  function toast(msg) { try { if (typeof window !== 'undefined' &&
+      typeof window.toast === 'function') { window.toast(msg); return; } } catch (e) { /* */ }
+    try { alert(msg); } catch (e) { /* */ } }
+  function retratoDe(f) { var v = f && (f._retrato || f.img);
+    return typeof v === 'string' && /^data:image\//.test(v) ? v : null; }
+  function estadoRec() { return sanearRecentes(lerJson(K_REC, null)); }
+  function salvarRec(e) { lsSet(K_REC, JSON.stringify(e)); }
+
+  var buscaAtual = '';
+  function resultadosHtml() { if (semAcento(buscaAtual).trim().length < 2)
+      return '<p class="ex-nota">Busque nas suas fichas, nas criaturas que você criou e nos catálogos dos sistemas (F&amp;M, Ordem Paranormal, D&amp;D, Pathfinder, Tormenta e mais). Sem internet, direto deste aparelho.</p>';
+    var grupos = buscarItens(itensBusca(), buscaAtual, 8);
+    if (!grupos.length) return '<p class="ex-nota">Nada encontrado para “' +
+      escHtml(buscaAtual) + '”. Tente outro nome — a busca ignora acentos.</p>';
+    return grupos.map(function (g) {
+      return '<div class="ex-grupo">' + escHtml(g.grupo) + '</div>' +
+        g.itens.map(function (i) {
+          return '<button type="button" class="ex-item" data-ex-rota="' + escHtml(i.rota) + '">' +
+            '<span><b>' + escHtml(i.nome) + '</b><small>' + escHtml(i.sub || '') +
+            '</small></span></button>'; }).join(''); }).join(''); }
+  function continuarHtml() { var itens = montarContinuar(estadoRec(), fichas(), 8);
+    if (!itens.length) return '';
+    return '<section class="ex-card noprint" id="ex-continuar"><h2>▶️ Continuar de onde parou</h2>' +
+      '<div class="ex-grade">' + itens.map(function (i) { var f = i.ficha;
+        var foto = retratoDe(f);
+        return '<div class="ex-ficha" role="button" tabindex="0" data-ex-rota="' + escHtml(rotaFicha(f)) + '">' +
+          '<button type="button" class="ex-estrela" data-ex-fav="' + escHtml(f.id) +
+          '" aria-label="' + (i.favorito ? 'Desfavoritar' : 'Favoritar') + ' ' +
+          escHtml(nomeDe(f) || 'ficha') + '">' + (i.favorito ? '★' : '☆') + '</button>' +
+          (foto ? '<img src="' + foto + '" alt="">'
+                : '<span class="ex-mono" aria-hidden="true">' +
+                  escHtml((nomeDe(f) || '?').charAt(0).toUpperCase()) + '</span>') +
+          '<b>' + escHtml(nomeDe(f) || 'Sem nome') + '</b>' +
+          '<span class="ex-chip">' + escHtml(SYS_NOMES[sysDe(f)] || sysDe(f)) + '</span></div>';
+      }).join('') + '</div>' +
+      '<p class="ex-nota">★ fixa a ficha aqui. Recentes e favoritos ficam neste aparelho e entram no backup completo.</p></section>'; }
+  function homeHtml() {
+    return '<section class="ex-card noprint" id="ex-busca-card"><h2>🔎 Busca global</h2>' +
+      '<input class="ex-busca" id="ex-busca" type="search" inputmode="search" ' +
+      'placeholder="Ficha, criatura, poder, magia, item…" aria-label="Busca global" value="' +
+      escHtml(buscaAtual) + '"><div id="ex-resultados">' + resultadosHtml() + '</div></section>' +
+      continuarHtml(); }
+  function ligarHome(card) { var inp = document.getElementById('ex-busca');
+    if (inp && !inp.__exLigado) { inp.__exLigado = true;
+      inp.addEventListener('input', function () { buscaAtual = inp.value;
+        var r = document.getElementById('ex-resultados');
+        if (r) { r.innerHTML = resultadosHtml(); ligarCliques(r); } }); }
+    ligarCliques(card); }
+  function ligarCliques(raiz) { if (!raiz || !raiz.querySelectorAll) return;
+    Array.prototype.forEach.call(raiz.querySelectorAll('[data-ex-rota]'), function (el) {
+      if (el.__exLigado) return; el.__exLigado = true;
+      el.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('[data-ex-fav]')) return;
+        location.hash = el.getAttribute('data-ex-rota'); }); });
+    Array.prototype.forEach.call(raiz.querySelectorAll('[data-ex-fav]'), function (el) {
+      if (el.__exLigado) return; el.__exLigado = true;
+      el.addEventListener('click', function (ev) { ev.stopPropagation();
+        salvarRec(alternarFavorito(estadoRec(), el.getAttribute('data-ex-fav')));
+        atualizarUi(true); }); }); }
+
+  /* ---------------- histórico: UI + hooks ---------------- */
+  function fichaAtual() { var rota = parseRotaFicha(
+      typeof location !== 'undefined' ? location.hash : '');
+    if (!rota) return null;
+    var achada = null;
+    fichas().forEach(function (f) { if (String(f.id) === rota.id) achada = f; });
+    return achada; }
+  function snapshotAtual(forcar) { var f = fichaAtual(); if (!f) return false;
+    var r = acrescentarSnapshot(lerJson(K_HIST, {}), f, Date.now(), !!forcar);
+    if (r.gravou) lsSet(K_HIST, JSON.stringify(r.hist));
+    return r.gravou; }
+  function fecharModal() { var m = document.getElementById('ex-modal');
+    if (m && m.remove) m.remove(); }
+  function abrirHistorico() { var f = fichaAtual(); if (!f) return;
+    snapshotAtual(true);
+    var lista = (lerJson(K_HIST, {})[f.id] || []);
+    fecharModal();
+    var modal = document.createElement('div');
+    modal.id = 'ex-modal'; modal.className = 'ex-modal noprint';
+    var caixa = document.createElement('div'); caixa.className = 'ex-caixa';
+    caixa.innerHTML = '<h3>🕘 Histórico desta ficha</h3>' +
+      '<p>Versões guardadas <b>neste aparelho</b> (até ' + HIST_MAX +
+      ', sem o retrato — restaurar mantém o retrato atual). O histórico não entra no backup completo.</p>' +
+      (lista.length ? lista.map(function (s, i) {
+        return '<div class="ex-item" style="cursor:default"><span style="flex:1"><b>' +
+          escHtml(new Date(s.em).toLocaleString('pt-BR')) + '</b><small>' +
+          escHtml(s.nome || '') + ' · ' + escHtml(SYS_NOMES[s.sys] || s.sys || '') +
+          '</small></span><button type="button" class="ex-btn" data-ex-restaurar="' + i +
+          '">Restaurar</button></div>'; }).join('')
+        : '<p>Nenhuma versão guardada ainda — edite a ficha e volte aqui.</p>') +
+      '<div style="display:flex;justify-content:flex-end;margin-top:12px">' +
+      '<button type="button" class="ex-btn" id="ex-fechar">Fechar</button></div>';
+    modal.appendChild(caixa);
+    modal.addEventListener('click', function (ev) { if (ev.target === modal) fecharModal(); });
+    document.body.appendChild(modal);
+    var fechar = document.getElementById('ex-fechar');
+    if (fechar) fechar.addEventListener('click', fecharModal);
+    Array.prototype.forEach.call(caixa.querySelectorAll('[data-ex-restaurar]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var snap = lista[Number(btn.getAttribute('data-ex-restaurar'))];
+        if (!snap) return;
+        if (typeof confirm === 'function' && !confirm(
+          'Restaurar a versão de ' + new Date(snap.em).toLocaleString('pt-BR') +
+          '? A versão atual entra no histórico antes, então dá para voltar.')) return;
+        snapshotAtual(true);
+        var dados = dadosRestaurados(snap, f); if (!dados) return;
+        var listaFichas = fichas();
+        for (var i = 0; i < listaFichas.length; i++)
+          if (String(listaFichas[i].id) === String(f.id)) listaFichas[i] = dados;
+        try { if (typeof cur !== 'undefined') cur = dados; } catch (e) { /* */ }
+        lsSet('vtm5', JSON.stringify(listaFichas));
+        fecharModal();
+        toast('Versão restaurada. Recarregando a ficha…');
+        setTimeout(function () { try { location.reload(); } catch (e) { /* */ } }, 600);
+      }); }); }
+  function barraFichaHtml(f) { var fav = estadoRec().favoritos.indexOf(String(f.id)) >= 0;
+    return '<div class="ex-barra noprint" id="ex-barra-ficha">' +
+      '<button type="button" class="ex-btn" id="ex-fav-ficha">' +
+      (fav ? '★ Favorita' : '☆ Favoritar') + '</button>' +
+      '<button type="button" class="ex-btn" id="ex-hist-ficha">🕘 Histórico</button></div>'; }
+
+  var ultimaRotaFicha = null;
+  function atualizarUi(forcarHome) { try {
+    if (typeof document === 'undefined' || !document.querySelector) return;
+    injetarCss();
+    var hash = typeof location !== 'undefined' ? location.hash : '';
+    var rota = parseRotaFicha(hash);
+    if (rota && rota.id !== ultimaRotaFicha) { ultimaRotaFicha = rota.id;
+      salvarRec(registrarRecente(estadoRec(), rota.id, Date.now()));
+      setTimeout(function () { snapshotAtual(false); }, 400); }
+    if (!rota) ultimaRotaFicha = null;
+    // Home: barra de conta presente e sem rota de sistema/campanha
+    var barra = document.querySelector('.nv-bar');
+    var ehHome = !!barra && (!hash || hash === '#' || hash === '#home');
+    var existente = document.getElementById('ex-home');
+    if (ehHome && (!existente || forcarHome)) {
+      var wrap = existente || document.createElement('div');
+      wrap.id = 'ex-home'; wrap.innerHTML = homeHtml();
+      if (!existente && barra.parentNode)
+        barra.parentNode.insertBefore(wrap, barra.nextSibling || null);
+      ligarHome(wrap);
+    } else if (!ehHome && existente && existente.remove) existente.remove();
+    // Ficha aberta: barra favorito/histórico no topo do #app
+    var barraFicha = document.getElementById('ex-barra-ficha');
+    if (rota) { var f = fichaAtual();
+      if (f && !barraFicha) { var app = document.getElementById('app');
+        if (app && app.insertAdjacentHTML) {
+          app.insertAdjacentHTML('afterbegin', barraFichaHtml(f));
+          var bf = document.getElementById('ex-fav-ficha');
+          if (bf) bf.addEventListener('click', function () {
+            salvarRec(alternarFavorito(estadoRec(), f.id));
+            var fav = estadoRec().favoritos.indexOf(String(f.id)) >= 0;
+            bf.textContent = fav ? '★ Favorita' : '☆ Favoritar'; });
+          var bh = document.getElementById('ex-hist-ficha');
+          if (bh) bh.addEventListener('click', abrirHistorico);
+        } }
+    } else if (barraFicha && barraFicha.remove) barraFicha.remove();
+  } catch (e) { /* extras nunca quebram o app */ } }
+
+  function instalarHookHistorico() { try {
+    if (typeof localStorage === 'undefined' || !localStorage.setItem) return;
+    if (localStorage.setItem.__exWrapped) return;
+    var original = localStorage.setItem.bind(localStorage);
+    var embrulhado = function (chave, valor) {
+      var r = original(chave, valor);
+      try { if (chave === 'vtm5') snapshotAtual(false); } catch (e) { /* */ }
+      return r; };
+    embrulhado.__exWrapped = true;
+    // Preserva marcas de outros hooks (nuvem) encadeando por cima deles.
+    if (localStorage.setItem.__nvWrapped) embrulhado.__nvWrapped = true;
+    localStorage.setItem = embrulhado;
+  } catch (e) { /* sem hook: snapshot ao abrir/histórico cobre */ } }
+
+  function init() { try {
+    instalarHookHistorico();
+    atualizarUi();
+    var app = document.getElementById && document.getElementById('app');
+    if (app && typeof MutationObserver !== 'undefined')
+      new MutationObserver(function () { atualizarUi(); })
+        .observe(app, { childList: true });
+    if (typeof window !== 'undefined' && window.addEventListener)
+      window.addEventListener('hashchange', function () {
+        snapshotAtual(true); atualizarUi(); });
+  } catch (e) { /* inerte sem DOM */ } }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading' && document.addEventListener)
+      document.addEventListener('DOMContentLoaded', init);
+    else init(); }
+
+  return { abrirHistorico: abrirHistorico, atualizarUi: atualizarUi,
+    _test: { semAcento: semAcento, pontuar: pontuar, buscarItens: buscarItens,
+      coletarCatalogo: coletarCatalogo, sanearRecentes: sanearRecentes,
+      registrarRecente: registrarRecente, alternarFavorito: alternarFavorito,
+      montarContinuar: montarContinuar, dadosSnapshot: dadosSnapshot,
+      acrescentarSnapshot: acrescentarSnapshot,
+      dadosRestaurados: dadosRestaurados, parseRotaFicha: parseRotaFicha,
+      rotaFicha: rotaFicha, homeHtml: homeHtml, HIST_MAX: HIST_MAX } };
+})();
+try { if (typeof window !== 'undefined' && window) window.EXTRAS = EXTRAS; } catch (e) { /* */ }
+if (typeof module !== 'undefined' && module.exports) module.exports = EXTRAS._test;
 
 addEventListener('hashchange',view);view();
 </script>
