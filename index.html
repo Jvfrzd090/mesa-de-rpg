@@ -379,6 +379,13 @@ input,select{min-height:44px}
 :root[data-sys="fm"] .choice b{color:var(--ink)}
 :root[data-sys="fm"] .choice span{color:var(--mut)}
 :root[data-sys="fm"] .choice.main{border-color:var(--fm)}
+:root[data-sys="fm"] .fm-mestre-tabs{display:flex;gap:6px;background:var(--rs);border:1px solid var(--ln);border-radius:12px;padding:4px;margin:10px 0}
+:root[data-sys="fm"] .fm-mestre-tabs a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;text-align:center;padding:8px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:700}
+:root[data-sys="fm"] .fm-mestre-tabs a.on{background:var(--fm);color:#fff}
+:root[data-sys="fm"][data-theme="dark"] .fm-mestre-tabs a.on{color:#17122b}
+@media (prefers-color-scheme:dark){:root[data-sys="fm"]:not([data-theme="light"]) .fm-mestre-tabs a.on{color:#17122b}}
+:root[data-sys="fm"] .fm-mestre-tabs a:focus-visible{outline:3px solid var(--fm);outline-offset:2px}
+:root[data-sys="fm"] .fm-mestre-exp{font-weight:400;font-size:.85em;opacity:.85}
 
 /* ===== Expansão Caçadores & Demônios (estética Taisho, .fm-exp) ===== */
 :root[data-sys="fm"] .fm-exp{--bg:#f7f1e3;--pn:#fffdf4;--ink:#241a12;--mut:#7a6a55;--ln:#e0cfa8;--fm:#c8102e;--rs:#fbe7e4;--ok:#c8102e;background:var(--bg);border-radius:14px;padding:10px}
@@ -398,12 +405,12 @@ input,select{min-height:44px}
 :root[data-sys="fm"] .fm-exp-sub{margin:0;color:rgba(255,255,255,.92);font-size:.92rem}
 :root[data-sys="fm"] .fm-exp h2{border-bottom:2px solid var(--ln);padding-bottom:4px}
 :root[data-sys="fm"] .fm-exp h3{color:var(--fm)}
+:root[data-sys="fm"][data-theme="dark"] .fm-exp .fm-mestre-tabs a.on{color:#1a1a1a}
+@media (prefers-color-scheme:dark){:root[data-sys="fm"]:not([data-theme="light"]) .fm-exp .fm-mestre-tabs a.on{color:#1a1a1a}}
 :root[data-sys="fm"][data-fmexp="1"]{--bg:#f7f1e3;--pn:#fffdf4;--ink:#241a12;--mut:#7a6a55;--ln:#e0cfa8;--fm:#c8102e;--rs:#fbe7e4;--ok:#c8102e;--hero-acc:#c8102e;--panel:#fffdf4;--line:#e0cfa8;--mute:#7a6a55;--blood:#c8102e;--blood2:#c8102e;--link:#c8102e}
 :root[data-sys="fm"][data-fmexp="1"][data-theme="dark"]{--bg:#171310;--pn:#201914;--ink:#f3e9dc;--mut:#b8a894;--ln:#4a3a28;--fm:#ff6b5e;--rs:#3a1a16;--ok:#ff6b5e;--hero-acc:#ff6b5e;--panel:#201914;--line:#4a3a28;--mute:#b8a894;--blood:#ff6b5e;--blood2:#ff6b5e;--link:#ff6b5e;--onacc:#1a1a1a}
 @media (prefers-color-scheme:dark){:root[data-sys="fm"][data-fmexp="1"]:not([data-theme="light"]){--bg:#171310;--pn:#201914;--ink:#f3e9dc;--mut:#b8a894;--ln:#4a3a28;--fm:#ff6b5e;--rs:#3a1a16;--ok:#ff6b5e;--hero-acc:#ff6b5e;--panel:#201914;--line:#4a3a28;--mute:#b8a894;--blood:#ff6b5e;--blood2:#ff6b5e;--link:#ff6b5e;--onacc:#1a1a1a}}
-:root[data-sys="fm"] .choice.mestre{border-color:#c8102e}
-:root[data-sys="fm"][data-theme="dark"] .choice.mestre{border-color:#ff6b5e}
-@media (prefers-color-scheme:dark){:root[data-sys="fm"] .choice.mestre:not([data-theme="light"]){border-color:#ff6b5e}}
+:root[data-sys="fm"] .choice.mestre{border-color:var(--fm)}
 /* ===== fim Feiticeiros & Maldições ===== */
 /* ===== Alien RPG — escopo :root[data-sys="alien"] ===== */
 :root[data-sys="alien"]{--bg:#e9efe6;--pn:#fbfdf7;--ink:#1c2416;--mut:#55684c;--ln:#c9d8bf;--alien:#2e5e1e;--rs:#d8e8cd;--ok:#2e5e1e}
@@ -11919,7 +11926,7 @@ function bestImportJson(txt) {
   toast(n ? n + (n === 1 ? ' Oni importado para o bestiário.' : ' Onis importados para o bestiário.') : 'Nenhum Oni novo para importar.');
   return n;
 }
-function bestImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { bestImportJson(String(r.result || '')); mestreView(); }; r.readAsText(f); } catch (e) { } }
+function bestImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { bestImportJson(String(r.result || '')); mestreView('cd'); }; r.readAsText(f); } catch (e) { } }
 const ONI_TIPOS = {
   lacaios: { n: 'Lacaio', ndMin: 1, ndMax: 7, regen: 1 },
   comum: { n: 'Comum', ndMin: 1, ndMax: 15, regen: 2 },
@@ -11980,9 +11987,9 @@ function oniOpen(edit) {
   ONI.edit = edit == null ? null : edit;
   if (ONI.edit != null && getBest()[ONI.edit]) ONI.draft = JSON.parse(JSON.stringify(getBest()[ONI.edit]));
   else { ONI.draft = oniNewDraft(); oniApplyTable(ONI.draft); ONI.draft.posto = postoND(ONI.draft.nd); }
-  ONI.postoEdit = false; ONI.open = true; mestreView();
+  ONI.postoEdit = false; ONI.open = true; mestreView('cd');
 }
-function oniClose() { ONI.open = false; ONI.draft = null; ONI.edit = null; mestreView(); }
+function oniClose() { ONI.open = false; ONI.draft = null; ONI.edit = null; mestreView('cd'); }
 function oniSet(k, v) {
   if (!ONI.draft) return;
   if (k === 'posto') ONI.postoEdit = true;
@@ -11991,7 +11998,7 @@ function oniSet(k, v) {
   if (k === 'kek.d') { ONI.draft.kek.d = v; return; }
   ONI.draft[k] = v;
 }
-function oniSetR(k, v) { oniSet(k, v); mestreView(); }
+function oniSetR(k, v) { oniSet(k, v); mestreView('cd'); }
 function oniSetTipo(v) {
   if (!ONI.draft || !ONI_TIPOS[v]) return;
   ONI.draft.tipo = v;
@@ -11999,7 +12006,7 @@ function oniSetTipo(v) {
   ONI.draft.nd = Math.max(T.ndMin, Math.min(T.ndMax, +ONI.draft.nd || T.ndMin));
   oniApplyTable(ONI.draft);
   if (!ONI.postoEdit) ONI.draft.posto = postoND(ONI.draft.nd);
-  mestreView();
+  mestreView('cd');
 }
 function oniSetND(v) {
   if (!ONI.draft) return;
@@ -12007,16 +12014,16 @@ function oniSetND(v) {
   ONI.draft.nd = Math.max(T.ndMin, Math.min(T.ndMax, +v || T.ndMin));
   oniApplyTable(ONI.draft);
   if (!ONI.postoEdit) ONI.draft.posto = postoND(ONI.draft.nd);
-  mestreView();
+  mestreView('cd');
 }
-function oniToggleMelhorado() { if (!ONI.draft) return; ONI.draft.melhorado = !ONI.draft.melhorado; oniApplyTable(ONI.draft); mestreView(); }
-function oniToggleCar(n) { if (!ONI.draft) return; const i = ONI.draft.cardem.indexOf(n); if (i >= 0) ONI.draft.cardem.splice(i, 1); else ONI.draft.cardem.push(n); mestreView(); }
-function oniToggleDesp(n) { if (!ONI.draft) return; const i = ONI.draft.desp.indexOf(n); if (i >= 0) ONI.draft.desp.splice(i, 1); else ONI.draft.desp.push(n); mestreView(); }
-function oniAddAcao() { if (!ONI.draft) return; ONI.draft.acoes.push({ n: '', tipo: 'Ação', custo: '', d: '' }); mestreView(); }
-function oniRmAcao(i) { if (!ONI.draft) return; ONI.draft.acoes.splice(i, 1); mestreView(); }
+function oniToggleMelhorado() { if (!ONI.draft) return; ONI.draft.melhorado = !ONI.draft.melhorado; oniApplyTable(ONI.draft); mestreView('cd'); }
+function oniToggleCar(n) { if (!ONI.draft) return; const i = ONI.draft.cardem.indexOf(n); if (i >= 0) ONI.draft.cardem.splice(i, 1); else ONI.draft.cardem.push(n); mestreView('cd'); }
+function oniToggleDesp(n) { if (!ONI.draft) return; const i = ONI.draft.desp.indexOf(n); if (i >= 0) ONI.draft.desp.splice(i, 1); else ONI.draft.desp.push(n); mestreView('cd'); }
+function oniAddAcao() { if (!ONI.draft) return; ONI.draft.acoes.push({ n: '', tipo: 'Ação', custo: '', d: '' }); mestreView('cd'); }
+function oniRmAcao(i) { if (!ONI.draft) return; ONI.draft.acoes.splice(i, 1); mestreView('cd'); }
 function oniSetAcao(i, k, v) { if (ONI.draft && ONI.draft.acoes[i]) ONI.draft.acoes[i][k] = v; }
-function oniAddCarac() { if (!ONI.draft) return; ONI.draft.carac.push({ n: '', d: '' }); mestreView(); }
-function oniRmCarac(i) { if (!ONI.draft) return; ONI.draft.carac.splice(i, 1); mestreView(); }
+function oniAddCarac() { if (!ONI.draft) return; ONI.draft.carac.push({ n: '', d: '' }); mestreView('cd'); }
+function oniRmCarac(i) { if (!ONI.draft) return; ONI.draft.carac.splice(i, 1); mestreView('cd'); }
 function oniSetCarac(i, k, v) { if (ONI.draft && ONI.draft.carac[i]) ONI.draft.carac[i][k] = v; }
 function oniSave() {
   const d = ONI.draft;
@@ -12029,9 +12036,9 @@ function oniSave() {
   bestSave(list);
   toast(d.n + ' salvo no bestiário da mesa.');
   ONI.open = false; ONI.draft = null; ONI.edit = null;
-  mestreView();
+  mestreView('cd');
 }
-function oniRm(i) { const list = getBest(); list.splice(i, 1); bestSave(list); mestreView(); }
+function oniRm(i) { const list = getBest(); list.splice(i, 1); bestSave(list); mestreView('cd'); }
 function oniForm() {
   const d = ONI.draft; if (!d) return '';
   const T = ONI_TIPOS[d.tipo];
@@ -13026,23 +13033,41 @@ function tabExp() {
   const cc = FMX.criacaoCriaturas || {};
   const tabCri = t => { const L = (t || {}).linhas || []; if (!L.length) return ''; return `<div style="overflow-x:auto"><table><thead><tr><th>ND</th><th>Acerto</th><th>Dano</th><th>Defesa</th><th>Res. forte</th><th>Res. média</th><th>Res. fraca</th><th>PV</th><th>CD</th></tr></thead><tbody>${L.map(r => `<tr><td>${r.nd}</td><td>${esc(r.acerto)}</td><td>${r.dano}</td><td>${r.defesa}</td><td>${esc(r.resForte)}</td><td>${esc(r.resMedia)}</td><td>${esc(r.resFraca)}</td><td>${r.pv}</td><td>${r.cd}</td></tr>`).join('')}</tbody></table></div><p class="m">${tx(t.nota || '')}</p>`; };
   h += `<div class="card"><h2>Criação de criaturas</h2><p class="m">${tx(cc.intro || '')}</p>${xdt('Passo 3', 'criação', cc.passo3 || '')}${xdt('Passo 4', 'criação', cc.passo4 || '')}<h3>Lacaios (ND 1–7)</h3><p class="m">${tx(((cc.tabelas || {}).lacaios || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).lacaios)}<h3>Comum (ND 1–15)</h3><p class="m">${tx(((cc.tabelas || {}).comum || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).comum)}<h3>Desafio (ND 5–23)</h3><p class="m">${tx(((cc.tabelas || {}).desafio || {}).intro || '')}</p>${tabCri((cc.tabelas || {}).desafio)}</div>`;
-  h += `<div class="card"><h2>Criador de Onis <span class="fm-tag">ferramenta do mestre</span></h2><p class="m">O Criador de Onis e o bestiário da mesa agora ficam no cartão “Mestre” da tela inicial de Feiticeiros &amp; Maldições — a ferramenta é da campanha, não desta ficha.</p><div class="bar"><a class="btn" href="#feiticeirosemaldicoes/mestre">Abrir o Criador de Onis</a></div></div>`;
+  h += `<div class="card"><h2>Criador de Onis <span class="fm-tag">ferramenta do mestre</span></h2><p class="m">O Criador de Onis e o bestiário da mesa agora ficam no cartão “Mestre” da tela inicial de Feiticeiros &amp; Maldições — a ferramenta é da campanha, não desta ficha.</p><div class="bar"><a class="btn" href="#feiticeirosemaldicoes/mestre/cd">Abrir o Criador de Onis</a></div></div>`;
   h += bestiarioLivroHtml() + adaptandoTextoHtml();
   h += `<div class="card"><h2>Avisos da versão 0.1c</h2><p class="m">Limitações declaradas no próprio livro da expansão:</p>${(FMX.avisos || []).map(a => `<p>• ${esc(a)}</p>`).join('')}</div>`;
   return h;
 }
-// ================= Visão de Mestre (Criador de Onis, expansão) =================
-// O Criador de Onis é ferramenta do mestre, não recurso de ficha: fica no
-// cartão "Mestre" do hub de F&M (o João não o encontrou dentro da 7ª aba).
-// A visão é sempre da expansão — por isso o tema Taisho fica ligado aqui
-// (syncExpTheme(true) + wrapper .fm-exp), sem depender de uma ficha.
-function mestreView() {
+// ================= Visão de Mestre =================
+// Correção do João (2026-12-15): a Área do Mestre engloba primeiro o
+// sistema BASE (identidade roxa, Grimório das Maldições); a expansão
+// Caçadores & Demônios mora numa aba adicional (#.../mestre/cd), e só
+// nela o tema Taisho liga. Sem sufixo = sempre base (não lembra a última
+// aba: entrar no Mestre nunca joga o usuário na expansão).
+function mestreTab() {
+  const h = String((typeof location !== 'undefined' && location.hash) || '').slice(1).split('/');
+  return h[1] === 'mestre' && h[2] === 'cd' ? 'cd' : 'base';
+}
+function mestreTabsHtml(tab) {
+  return `<nav class="fm-mestre-tabs" aria-label="Área do Mestre: sistema base ou expansão"><a href="#feiticeirosemaldicoes/mestre"${tab === 'base' ? ' class="on" aria-current="page"' : ''}>Feiticeiros &amp; Maldições</a><a href="#feiticeirosemaldicoes/mestre/cd"${tab === 'cd' ? ' class="on" aria-current="page"' : ''}>Caçadores &amp; Demônios <span class="fm-mestre-exp">(expansão)</span></a></nav>`;
+}
+function mestreView(tabArg) {
   migrateOnis();
-  syncExpTheme(true);
-  document.getElementById('app').innerHTML = `<div class="fm-exp">${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Mestre']])}${expHero()}
-  <div class="card"><h2>Mestre — Caçadores &amp; Demônios</h2><p class="m">Ferramentas do Narrador: Grimório das Maldições (criação de inimigos ND 1–30 e Galeria) e, da expansão Caçadores &amp; Demônios (0.1c), o Criador de Onis e o bestiário da mesa. O bestiário da campanha fica salvo neste navegador — use “Exportar bestiário” para baixar uma cópia.</p>
+  const tab = (tabArg === 'cd' || tabArg === 'base') ? tabArg : mestreTab();
+  const app = document.getElementById('app');
+  if (tab === 'cd') {
+    syncExpTheme(true);
+    app.innerHTML = `<div class="fm-exp">${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Mestre', '#feiticeirosemaldicoes/mestre'], ['Caçadores & Demônios']])}${mestreTabsHtml(tab)}${expHero()}
+  <div class="card"><h2>Mestre — Caçadores &amp; Demônios <span class="fm-tag">expansão</span></h2><p class="m">Ferramentas do Narrador da expansão Caçadores &amp; Demônios (0.1c): o Criador de Onis e o bestiário da mesa. O bestiário da campanha fica salvo neste navegador — use “Exportar bestiário” para baixar uma cópia. As ferramentas do sistema base (Grimório das Maldições) ficam na aba Feiticeiros &amp; Maldições, acima.</p>
   <div class="bar"><button class="btn" onclick="FM.bestExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="FM.bestImportFile(this)"></label></div></div>
-  ${grimHtml()}${oniCreatorHtml()}${oniBestiarioHtml()}${bestiarioLivroHtml()}<div class="card"><h2>Exemplo de fã — Hibi/Kintsugi <span class="fm-tag">Fã</span></h2><p class="m">Criatura pronta do Adaptando C&D: Hibi, Lua Inferior 5, ND 8 (Desafio), PV 180, Defesa 27, PE 32, acerto +16, dano 26, CD 25, Regeneração 24, RD 4. Texto integral na aba Caçadores &amp; Demônios de uma ficha com a expansão.</p><div class="bar"><button class="btn ghost" onclick="FM.addHibi()">Adicionar Hibi ao bestiário da mesa</button></div></div></div>`;
+  ${oniCreatorHtml()}${oniBestiarioHtml()}${bestiarioLivroHtml()}<div class="card"><h2>Exemplo de fã — Hibi/Kintsugi <span class="fm-tag">Fã</span></h2><p class="m">Criatura pronta do Adaptando C&D: Hibi, Lua Inferior 5, ND 8 (Desafio), PV 180, Defesa 27, PE 32, acerto +16, dano 26, CD 25, Regeneração 24, RD 4. Texto integral na aba Caçadores &amp; Demônios de uma ficha com a expansão.</p><div class="bar"><button class="btn ghost" onclick="FM.addHibi()">Adicionar Hibi ao bestiário da mesa</button></div></div></div>`;
+    document.title = 'Mestre — Caçadores & Demônios — Feiticeiros & Maldições — Mesa de RPG';
+    return;
+  }
+  syncExpTheme(false);
+  app.innerHTML = `${crumbs([['Feiticeiros & Maldições', '#feiticeirosemaldicoes'], ['Mestre']])}${mestreTabsHtml(tab)}
+  <div class="card"><h2>Mestre — Feiticeiros &amp; Maldições</h2><p class="m">Ferramentas do Narrador do sistema base: o Grimório das Maldições, com a criação de inimigos ND 1–30, a Galeria e os inimigos da mesa. A expansão Caçadores &amp; Demônios (Criador de Onis e bestiário da mesa) fica na aba ao lado, acima.</p></div>
+  ${grimHtml()}`;
   document.title = 'Mestre — Feiticeiros & Maldições — Mesa de RPG';
 }
 // ================= Hub (lista de fichas) =================
@@ -13276,22 +13301,22 @@ const grimBT = nd => nd <= 4 ? 2 : nd <= 8 ? 3 : nd <= 12 ? 4 : nd <= 16 ? 5 : 6
 function grimRow(pat, nd) { const p = (FMGR().patamares || []).find(x => x.id === pat); return p ? (p.vida || []).find(r => r.nd === +nd) || null : null; }
 let INI = { open: false, edit: null, draft: null, q: '' };
 function iniNewDraft() { return { id: '', n: '', grau: '4° Grau', patamar: 'comum', nd: 1, origem: 'Espírito Amaldiçoado', tamanho: 'Médio', atr: { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, PRE: 10 }, defesa: '', acerto: '', dano: '', cd: '', per: '', trs: '', resist: '', imun: '', acoes: [], carac: [], notas: '' }; }
-function iniOpen(edit) { INI.edit = edit == null ? null : edit; INI.draft = INI.edit != null && getInimigos()[INI.edit] ? JSON.parse(JSON.stringify(getInimigos()[INI.edit])) : iniNewDraft(); INI.open = true; mestreView(); }
-function iniClose() { INI.open = false; INI.draft = null; INI.edit = null; mestreView(); }
+function iniOpen(edit) { INI.edit = edit == null ? null : edit; INI.draft = INI.edit != null && getInimigos()[INI.edit] ? JSON.parse(JSON.stringify(getInimigos()[INI.edit])) : iniNewDraft(); INI.open = true; mestreView('base'); }
+function iniClose() { INI.open = false; INI.draft = null; INI.edit = null; mestreView('base'); }
 function iniSet(k, v) { if (!INI.draft) return; if (k.indexOf('atr.') === 0) INI.draft.atr[k.slice(4)] = +v || 0; else INI.draft[k] = v; }
-function iniSetR(k, v) { iniSet(k, v); mestreView(); }
-function iniSetPat(v) { if (!INI.draft) return; const p = (FMGR().patamares || []).find(x => x.id === v); if (!p) return; INI.draft.patamar = v; INI.draft.nd = Math.max(p.ndMin, Math.min(p.ndMax, +INI.draft.nd || p.ndMin)); mestreView(); }
-function iniSetND(v) { if (!INI.draft) return; const p = (FMGR().patamares || []).find(x => x.id === INI.draft.patamar); INI.draft.nd = Math.max(p ? p.ndMin : 1, Math.min(p ? p.ndMax : 30, +v || 1)); mestreView(); }
-function iniAddAcao() { if (INI.draft) { INI.draft.acoes.push({ n: '', tipo: 'Ação', custo: '', d: '' }); mestreView(); } }
-function iniRmAcao(i) { if (INI.draft) { INI.draft.acoes.splice(i, 1); mestreView(); } }
+function iniSetR(k, v) { iniSet(k, v); mestreView('base'); }
+function iniSetPat(v) { if (!INI.draft) return; const p = (FMGR().patamares || []).find(x => x.id === v); if (!p) return; INI.draft.patamar = v; INI.draft.nd = Math.max(p.ndMin, Math.min(p.ndMax, +INI.draft.nd || p.ndMin)); mestreView('base'); }
+function iniSetND(v) { if (!INI.draft) return; const p = (FMGR().patamares || []).find(x => x.id === INI.draft.patamar); INI.draft.nd = Math.max(p ? p.ndMin : 1, Math.min(p ? p.ndMax : 30, +v || 1)); mestreView('base'); }
+function iniAddAcao() { if (INI.draft) { INI.draft.acoes.push({ n: '', tipo: 'Ação', custo: '', d: '' }); mestreView('base'); } }
+function iniRmAcao(i) { if (INI.draft) { INI.draft.acoes.splice(i, 1); mestreView('base'); } }
 function iniSetAcao(i, k, v) { if (INI.draft && INI.draft.acoes[i]) INI.draft.acoes[i][k] = v; }
 function iniAddCarac(nome) {
   if (!INI.draft || !nome) return;
   const g = (FMGR().galeria || []).find(x => x.n === nome);
   INI.draft.carac.push({ n: nome, d: g ? g.d : '' });
-  mestreView();
+  mestreView('base');
 }
-function iniRmCarac(i) { if (INI.draft) { INI.draft.carac.splice(i, 1); mestreView(); } }
+function iniRmCarac(i) { if (INI.draft) { INI.draft.carac.splice(i, 1); mestreView('base'); } }
 function iniSetCarac(i, k, v) { if (INI.draft && INI.draft.carac[i]) INI.draft.carac[i][k] = v; }
 function iniVida(d) { const r = grimRow(d.patamar, d.nd); return r ? r.vidaBase + r.vidaCoef * (+d.atr.CON || 10) : null; }
 function iniSave() {
@@ -13303,9 +13328,9 @@ function iniSave() {
   if (INI.edit != null && list[INI.edit]) list[INI.edit] = d; else list.push(d);
   iniSaveList(list);
   toast(d.n + ' salvo nos inimigos da mesa.');
-  INI.open = false; INI.draft = null; INI.edit = null; mestreView();
+  INI.open = false; INI.draft = null; INI.edit = null; mestreView('base');
 }
-function iniRm(i) { const l = getInimigos(); l.splice(i, 1); iniSaveList(l); mestreView(); }
+function iniRm(i) { const l = getInimigos(); l.splice(i, 1); iniSaveList(l); mestreView('base'); }
 function iniExport() { try { dl('mesa-rpg-fm-inimigos.json', JSON.stringify(getInimigos())); toast('Inimigos exportados.'); } catch (e) { toast('Não foi possível exportar.'); } }
 function iniImportJson(txt) {
   let arr; try { arr = JSON.parse(txt); } catch (e) { toast('Arquivo de inimigos inválido.'); return 0; }
@@ -13316,7 +13341,7 @@ function iniImportJson(txt) {
   toast(n ? n + ' inimigo(s) importado(s).' : 'Nenhum inimigo novo para importar.');
   return n;
 }
-function iniImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { iniImportJson(String(r.result || '')); mestreView(); }; r.readAsText(f); } catch (e) { } }
+function iniImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { iniImportJson(String(r.result || '')); mestreView('base'); }; r.readAsText(f); } catch (e) { } }
 function iniForm() {
   const d = INI.draft; if (!d) return '';
   const pats = FMGR().patamares || [];
@@ -13387,7 +13412,7 @@ function addHibi() {
   list.push({ id: 'hibi-adaptando', n: 'Hibi, o Remendador', intro: 'Lua Inferior 5 — Kekkijutsu Kintsugi (exemplo completo do Adaptando C&D, Fã). Fissuras: até 3 por criatura, somem no fim do combate. Fraqueza Porcelana Frágil: Vulnerável a Impacto (Benefício −1 PE já aplicado). Artes: Rachadura Dourada (1 PE), Estilhaços de Porcelana (2 PE, cone 9 m), Costura de Ouro (3 PE, Contido sem dano), Vaso Remendado (2 PE, Ação Bônus), Mugen Kintsugi (8 PE, Suprema, 1×/combate) e Forma Única Hibi Giri (5 PE). Até 2 Artes por rodada.', tipo: 'desafio', nd: 8, posto: 'Lua Inferior 5', tamanho: 'Médio', acerto: '+16', dano: '26', defesa: '27', resF: '', resM: '', resFr: '', pv: '180', cd: '25', gf: '', regen: '24', pe: '32', rd: 'RD 4 a Dano Físico', atr: { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, PRE: 10 }, ini: '', ate: '', trs: '', per: '', sede: '', cardem: [], kek: { n: 'Kintsugi', d: 'Ouro nas Rachaduras — ver texto integral do Adaptando C&D (Fã) na aba Caçadores & Demônios.', conceito: 'Kintsugi (Ouro nas Rachaduras)', artes: [], fraq: 'Vulnerabilidade', benef: 'menos1' }, desp: ['Lua Inferior'], acoes: [], carac: [], notas: 'Exemplo do suplemento de fã Adaptando C&D — confira o texto integral antes de usar.', origem: 'fã' });
   bestSave(list);
   toast('Hibi adicionado ao bestiário da mesa (Fã).');
-  mestreView();
+  mestreView('cd');
 }
 
 return {
@@ -13404,7 +13429,7 @@ return {
   oniOpen, oniClose, oniSet, oniSetR, oniSetTipo, oniSetND, oniToggleMelhorado, oniToggleCar, oniToggleDesp,
   oniAddAcao, oniRmAcao, oniSetAcao, oniAddCarac, oniRmCarac, oniSetCarac, oniSave, oniRm,
   oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniCarDesc, ONI_TIPOS,
-  getONI: () => ONI, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
+  getONI: () => ONI, mestreTab, mestreTabsHtml, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
   toggleEdit, editBase, adjBase, editLv, editOri, editCla, editEsp, editExp, editPts, editPanelHtml, cap, curV,
   togglePlay, playHtml, playAdj, adjTmp, deathToggle, isPlay: () => FPLAY,
@@ -21609,7 +21634,8 @@ const NUVEM = (() => { 'use strict';
     if (!navegadorReal() || document.getElementById('nv-best-status')) return;
     var hash = rotaAtual(), achou = false;
     Object.keys(BESTIARIO_REGISTRO).forEach(function (sys) {
-      if (hash === BESTIARIO_REGISTRO[sys].hubRota) achou = true; });
+      var rotaHub = BESTIARIO_REGISTRO[sys].hubRota;
+      if (hash === rotaHub || hash.indexOf(rotaHub + '/') === 0) achou = true; });
     if (!achou) return;
     var app = document.getElementById('app');
     if (app && app.insertAdjacentHTML) {
@@ -21736,6 +21762,7 @@ const NUVEM = (() => { 'use strict';
     } catch (e) { /* ignora */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
         window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); setTimeout(injetarStatusBestiario, 60); });
+        setTimeout(injetarStatusBestiario, 120); // carregamento direto numa rota de criador
         window.addEventListener('focus', function () { syncSePassou30s('foco'); });
         window.addEventListener('online', function () { syncNow({ reason: 'online' }); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
@@ -23339,7 +23366,7 @@ const EXTRAS = (() => { 'use strict';
   var ROTA_SYS = {}; Object.keys(SYS_ROTAS).forEach(function (s) { ROTA_SYS[SYS_ROTAS[s]] = s; });
   // Bestiários locais: chave -> [sys, rota do criador, rótulo]
   var BESTIARIOS = [
-    ['fm-bestiario', 'fm', '#feiticeirosemaldicoes/mestre', 'Onis criados'],
+    ['fm-bestiario', 'fm', '#feiticeirosemaldicoes/mestre/cd', 'Onis criados'],
     ['fm-inimigos', 'fm', '#feiticeirosemaldicoes/mestre', 'Inimigos do Grimório'],
     ['op-bestiario', 'op', '#ordemparanormal/ameacas', 'Ameaças criadas'],
     ['dnd5e-bestiario', 'dnd5e', '#dnd5e/monstros', 'Monstros criados'],
