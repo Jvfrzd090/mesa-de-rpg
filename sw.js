@@ -13,7 +13,7 @@
 //   fixa './index.html' — token/código nunca vira chave de cache.
 'use strict';
 
-var VERSION = '037cf8d897ac';
+var VERSION = '940624e93bda';
 var CACHE = 'mechamaru-' + VERSION;
 var SHELL = [
   './',
