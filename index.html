@@ -22384,6 +22384,516 @@ const CRIATURAS = (() => { 'use strict';
     lista, config: cfg, _pure: { normalizar, filtrar, retratoOk, CONFIG } };
 })();
 
+// Backup completo local (2026-12-15): exporta/importa TODOS os dados
+// locais do Projeto: Mechamaru num arquivo JSON só — fichas de todos os
+// sistemas (chave 'vtm5', retratos incluídos), bestiários/criaturas
+// criadas, perseguição do CoC, conflitos/lixeira da nuvem (cópias de
+// fichas) e cache de retratos de combate. Motivação: hoje exportar é por
+// ficha/bestiário; perder o celular/navegador (ou reinstalar o PWA /
+// trocar de endereço) perdia tudo que não estava sincronizado.
+//
+// SEGURANÇA: whitelist fechada de chaves (CHAVES abaixo). NUNCA entram
+// sessão/tokens ('mesa-nuvem-sessao', 'mesa-nuvem-pkce'), estado de sync
+// ('mesa-nuvem-estado'), convite pendente nem preferências — o arquivo de
+// backup pode ser guardado/compartilhado sem vazar credencial. Na
+// importação, chave fora da whitelist é ignorada (e avisada na prévia).
+//
+// Importar: prévia com contagens -> Mesclar (padrão; dedupe por id, ficha
+// mais nova vence por _updatedAt/updatedAt/updated_at; criatura sem data
+// mantém a local; nada é apagado) ou Substituir (apaga os dados locais
+// das chaves do backup e grava os do arquivo; exige digitar SUBSTITUIR e
+// baixa antes um backup de segurança do estado atual). Arquivo inválido
+// = erro amigável, nada muda. Funciona offline e em file://.
+const BACKUP = (() => { 'use strict';
+
+  var VERSAO = 1;
+  // chave -> rótulo pt-BR (ordem = ordem da prévia)
+  var CHAVES = [
+    ['vtm5', 'Fichas (todos os sistemas)'],
+    ['fm-bestiario', 'F&M — Onis criados'],
+    ['fm-inimigos', 'F&M — Inimigos do Grimório'],
+    ['op-bestiario', 'Ordem Paranormal — Ameaças criadas'],
+    ['dnd5e-bestiario', 'D&D 5e — Monstros criados'],
+    ['pf2e-bestiario', 'Pathfinder 2e — Criaturas criadas'],
+    ['t20-bestiario', 'Tormenta 20 — Monstros criados'],
+    ['cbr-bestiario', 'Cyberpunk RED — Inimigos criados'],
+    ['rna-bestiario', 'Runarcana — Criaturas criadas'],
+    ['vtm-bestiario', 'Vampiro — Antagonistas criados'],
+    ['mg-bestiario', 'Malditos Goblins — Inimigos criados'],
+    ['hh-bestiario', 'Hashira Handbook — Demônios criados'],
+    ['alien-bestiario', 'Alien RPG — Criaturas criadas'],
+    ['coc-bestiario', 'Chamado de Cthulhu — Criaturas criadas'],
+    ['coc-perseguicao', 'Chamado de Cthulhu — Perseguição'],
+    ['mesa-nuvem-conflitos', 'Cópias de conflito da sincronização'],
+    ['mesa-nuvem-lixeira', 'Lixeira da sincronização'],
+    ['mesa-nuvem-retratos-combate', 'Retratos de NPCs de combate'],
+    ['fm-bestiario-migrado', 'F&M — marca de migração do bestiário'],
+  ];
+  var PERMITIDAS = {};
+  CHAVES.forEach(function (par) { PERMITIDAS[par[0]] = par[1]; });
+  // Explicitamente fora (documentado p/ auditoria/teste):
+  var PROIBIDAS = ['mesa-nuvem-sessao', 'mesa-nuvem-pkce', 'mesa-nuvem-estado',
+    'mesa-nuvem-convite-pendente', 'mesa-nuvem-ficha-campanha',
+    'mesa-nuvem-rolagens', 'mesa-backup', 'pwa-instalar-dispensado'];
+
+  var SISTEMAS = { vtm: 'Vampiro', rna: 'Runarcana', op: 'Ordem Paranormal',
+    mg: 'Malditos Goblins', hh: 'Hashira Handbook', cbr: 'Cyberpunk RED',
+    t20: 'Tormenta 20', dnd5e: 'D&D 5e', pf2e: 'Pathfinder 2e',
+    fm: 'Feiticeiros & Maldições', alien: 'Alien RPG', coc: 'Chamado de Cthulhu' };
+
+  /* ------------------------- helpers puros ------------------------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { localStorage.setItem(k, v); }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } }
+
+  function parseSeguro(txt) {
+    if (typeof txt !== 'string') return { ok: false };
+    try { return { ok: true, valor: JSON.parse(txt) }; }
+    catch (e) { return { ok: false }; }
+  }
+  function contar(valor) {
+    if (Array.isArray(valor)) return valor.length;
+    if (valor && typeof valor === 'object') return Object.keys(valor).length;
+    return valor == null ? 0 : 1;
+  }
+  function fichasPorSistema(fichas) {
+    var out = {};
+    (Array.isArray(fichas) ? fichas : []).forEach(function (f) {
+      var sys = (f && typeof f.sys === 'string' && f.sys) ? f.sys : 'vtm';
+      out[sys] = (out[sys] || 0) + 1;
+    });
+    return out;
+  }
+  function tempoItem(o) {
+    if (!o || typeof o !== 'object') return 0;
+    var campos = ['_updatedAt', 'updatedAt', 'updated_at', 'lastEditAt'];
+    var maior = 0;
+    campos.forEach(function (c) {
+      var v = o[c];
+      var t = (typeof v === 'number') ? v : (typeof v === 'string' ? Date.parse(v) : NaN);
+      if (isFinite(t) && t > maior) maior = t;
+    });
+    return maior;
+  }
+
+  // Monta o objeto do backup a partir de um leitor de chaves (get(k)->txt).
+  function montarBackup(get, agora) {
+    var dados = {}, brutos = {}, contagens = { fichas_total: 0,
+      fichas_por_sistema: {}, chaves: {} };
+    CHAVES.forEach(function (par) {
+      var chave = par[0];
+      var txt = get(chave);
+      if (txt == null || txt === '') return;
+      var p = parseSeguro(txt);
+      if (p.ok) {
+        dados[chave] = p.valor;
+        contagens.chaves[chave] = contar(p.valor);
+      } else { // valor não-JSON (ex.: flag '1'): guarda cru, sem perder
+        brutos[chave] = txt;
+        contagens.chaves[chave] = 1;
+      }
+    });
+    var fichas = Array.isArray(dados.vtm5) ? dados.vtm5 : [];
+    contagens.fichas_total = fichas.length;
+    contagens.fichas_por_sistema = fichasPorSistema(fichas);
+    var backup = {
+      app: 'Projeto: Mechamaru',
+      tipo: 'backup-completo',
+      versao: VERSAO,
+      exportado_em: (agora || new Date()).toISOString(),
+      contagens: contagens,
+      dados: dados,
+    };
+    if (Object.keys(brutos).length) backup.dados_brutos = brutos;
+    return backup;
+  }
+
+  // Valida o objeto lido do arquivo. Retorna {ok, erro?, ignoradas[]}.
+  function validarBackup(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj))
+      return { ok: false, erro: 'Este arquivo não é um backup do Projeto: Mechamaru.' };
+    if (obj.tipo !== 'backup-completo' || !obj.dados || typeof obj.dados !== 'object')
+      return { ok: false, erro: 'Este arquivo não é um backup completo do Projeto: Mechamaru (pode ser exportação de uma ficha ou bestiário só).' };
+    if (typeof obj.versao === 'number' && obj.versao > VERSAO)
+      return { ok: false, erro: 'Este backup foi feito por uma versão mais nova do site. Atualize a página e tente de novo.' };
+    var ignoradas = [];
+    [obj.dados, obj.dados_brutos || {}].forEach(function (mapa) {
+      Object.keys(mapa).forEach(function (k) {
+        if (!PERMITIDAS[k] && ignoradas.indexOf(k) < 0) ignoradas.push(k);
+      });
+    });
+    var uteis = Object.keys(obj.dados).filter(function (k) { return PERMITIDAS[k]; });
+    if (!uteis.length && !Object.keys(obj.dados_brutos || {}).length)
+      return { ok: false, erro: 'Este backup está vazio — nada para importar.' };
+    return { ok: true, ignoradas: ignoradas };
+  }
+
+  // Mescla duas listas por id: item novo entra; id repetido fica com o
+  // mais novo (tempoItem); sem data dos dois lados, mantém o local.
+  // Item sem id: entra se não houver um idêntico (JSON igual).
+  function mesclarListas(local, importada) {
+    var out = (Array.isArray(local) ? local : []).slice();
+    var posPorId = {}, vistos = {};
+    out.forEach(function (o, i) {
+      if (o && o.id != null && o.id !== '') posPorId[String(o.id)] = i;
+      try { vistos[JSON.stringify(o)] = true; } catch (e) { /* */ }
+    });
+    var stats = { adicionados: 0, atualizados: 0, mantidos: 0 };
+    (Array.isArray(importada) ? importada : []).forEach(function (o) {
+      if (!o || typeof o !== 'object') { stats.mantidos++; return; }
+      var id = (o.id != null && o.id !== '') ? String(o.id) : null;
+      if (id && posPorId[id] != null) {
+        var atual = out[posPorId[id]];
+        if (tempoItem(o) > tempoItem(atual)) { out[posPorId[id]] = o; stats.atualizados++; }
+        else stats.mantidos++;
+        return;
+      }
+      var assinatura = null;
+      try { assinatura = JSON.stringify(o); } catch (e) { /* */ }
+      if (!id && assinatura && vistos[assinatura]) { stats.mantidos++; return; }
+      if (id) posPorId[id] = out.length;
+      if (assinatura) vistos[assinatura] = true;
+      out.push(o); stats.adicionados++;
+    });
+    return { lista: out, stats: stats };
+  }
+
+  // Aplica o backup sobre um armazenamento {get,set,del} (testável).
+  // modo: 'mesclar' | 'substituir'. Retorna resumo por chave.
+  function aplicarBackup(backup, modo, store) {
+    var resumo = {};
+    CHAVES.forEach(function (par) {
+      var chave = par[0];
+      var temDados = backup.dados && Object.prototype.hasOwnProperty.call(backup.dados, chave);
+      var temBruto = backup.dados_brutos &&
+        Object.prototype.hasOwnProperty.call(backup.dados_brutos, chave);
+      if (modo === 'substituir') {
+        if (temDados) { store.set(chave, JSON.stringify(backup.dados[chave]));
+          resumo[chave] = { substituido: contar(backup.dados[chave]) }; }
+        else if (temBruto) { store.set(chave, String(backup.dados_brutos[chave]));
+          resumo[chave] = { substituido: 1 }; }
+        else { store.del(chave); resumo[chave] = { apagado: true }; }
+        return;
+      }
+      // mesclar: nada é apagado
+      if (!temDados && !temBruto) return;
+      var txtLocal = store.get(chave);
+      if (temBruto) {
+        if (txtLocal == null) { store.set(chave, String(backup.dados_brutos[chave]));
+          resumo[chave] = { adicionados: 1, atualizados: 0, mantidos: 0 }; }
+        else resumo[chave] = { adicionados: 0, atualizados: 0, mantidos: 1 };
+        return;
+      }
+      var importado = backup.dados[chave];
+      var pLocal = parseSeguro(txtLocal == null ? '' : txtLocal);
+      if (Array.isArray(importado) && (txtLocal == null || Array.isArray(pLocal.valor))) {
+        var r = mesclarListas(pLocal.ok ? pLocal.valor : [], importado);
+        store.set(chave, JSON.stringify(r.lista));
+        resumo[chave] = r.stats;
+      } else if (txtLocal == null) {
+        store.set(chave, JSON.stringify(importado));
+        resumo[chave] = { adicionados: contar(importado), atualizados: 0, mantidos: 0 };
+      } else {
+        // objeto solto (ex.: perseguição): mantém o local, nunca sobrescreve
+        resumo[chave] = { adicionados: 0, atualizados: 0, mantidos: contar(importado) };
+      }
+    });
+    return resumo;
+  }
+
+  function nomeArquivo(agora) {
+    var d = agora || new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'mechamaru-backup-' + d.getFullYear() + '-' + p(d.getMonth() + 1) +
+      '-' + p(d.getDate()) + '.json';
+  }
+  function resumoContagens(backup) {
+    var c = (backup && backup.contagens) || {};
+    var linhas = [];
+    var fichas = backup && backup.dados && Array.isArray(backup.dados.vtm5)
+      ? backup.dados.vtm5 : [];
+    var porSys = fichasPorSistema(fichas);
+    linhas.push(fichas.length + (fichas.length === 1 ? ' ficha' : ' fichas') +
+      (Object.keys(porSys).length
+        ? ' (' + Object.keys(porSys).sort().map(function (s) {
+            return (SISTEMAS[s] || s) + ': ' + porSys[s]; }).join(' · ') + ')'
+        : ''));
+    CHAVES.slice(1).forEach(function (par) {
+      var v = backup && backup.dados ? backup.dados[par[0]] : undefined;
+      var bruto = backup && backup.dados_brutos ? backup.dados_brutos[par[0]] : undefined;
+      if (v === undefined && bruto === undefined) return;
+      linhas.push(par[1] + ': ' + (v === undefined ? 1 : contar(v)));
+    });
+    return linhas;
+  }
+
+  /* ------------------------------ UI ------------------------------ */
+  var CSS = [
+    '.bk-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;',
+    'padding:12px 14px;border:1px dashed var(--c-line,var(--line,#383432));border-radius:14px;',
+    'background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0))}',
+    '.bk-tx{flex:1 1 220px;min-width:0}.bk-tx b{display:block}',
+    '.bk-tx span{color:var(--c-muted,var(--mute,#a39d96));font-size:.92rem}',
+    '.bk-acoes{display:flex;gap:8px;flex-wrap:wrap}',
+    '.bk-btn{min-height:44px;padding:8px 14px;border-radius:999px;cursor:pointer;',
+    'border:1px solid var(--c-line,var(--line,#383432));background:transparent;',
+    'color:var(--c-ink,var(--ink,#e8e4e0));font:600 .95rem var(--body,system-ui,sans-serif)}',
+    '.bk-btn.pri{background:var(--brand,#0b657d);border-color:var(--brand,#0b657d);color:var(--on-brand,#fff)}',
+    '.bk-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;',
+    'padding:16px;background:rgba(0,0,0,.55)}',
+    '.bk-caixa{max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:16px;padding:18px;',
+    'background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0));',
+    'border:1px solid var(--c-line,var(--line,#383432));font:400 1rem var(--body,system-ui,sans-serif)}',
+    '.bk-caixa h3{margin:0 0 8px}.bk-caixa ul{margin:8px 0;padding-left:20px}',
+    '.bk-op{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px 12px;',
+    'border:1px solid var(--c-line,var(--line,#383432));border-radius:12px;cursor:pointer}',
+    '.bk-op input{margin-top:3px;min-width:20px;min-height:20px}',
+    '.bk-aviso{color:var(--st-warn,#8a5a00);font-weight:700}',
+    '.bk-caixa input[type=text]{width:100%;min-height:44px;padding:8px 10px;border-radius:10px;',
+    'border:1px solid var(--c-line,var(--line,#383432));background:transparent;color:inherit;font-size:16px}',
+    '.bk-rodape{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}',
+    '@media print{.bk-card,.bk-modal{display:none!important}}',
+  ].join('');
+
+  function injetarCss() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById && document.getElementById('bk-css')) return;
+    var st = document.createElement('style');
+    st.id = 'bk-css'; st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+  function toast(msg) {
+    try { if (typeof window !== 'undefined' && typeof window.toast === 'function') {
+      window.toast(msg); return; } } catch (e) { /* */ }
+    var el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10001;' +
+      'max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#201e1d;color:#e8e4e0;' +
+      'border:1px solid #383432;font:600 .95rem system-ui,sans-serif';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.remove) el.remove(); }, 6000);
+  }
+
+  function baixar(nome, texto) {
+    var blob = new Blob([texto], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.remove) a.remove(); URL.revokeObjectURL(url); }, 4000);
+  }
+  function exportar() {
+    var backup = montarBackup(lsGet, new Date());
+    var texto = JSON.stringify(backup, null, 1);
+    var nome = nomeArquivo(new Date());
+    var total = backup.contagens.fichas_total;
+    // Celular com share sheet de arquivo: oferece compartilhar; senão baixa.
+    var nav = (typeof navigator !== 'undefined') ? navigator : null;
+    var arquivo = null;
+    try { arquivo = new File([texto], nome, { type: 'application/json' }); } catch (e) { /* */ }
+    if (arquivo && nav && nav.canShare && nav.share &&
+        nav.canShare({ files: [arquivo] }) &&
+        typeof window !== 'undefined' && window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches) {
+      nav.share({ files: [arquivo], title: 'Backup completo — Projeto: Mechamaru' })
+        .then(function () { toast('Backup completo compartilhado (' + total + ' fichas).'); })
+        .catch(function (e) {
+          if (e && e.name === 'AbortError') return; // usuário cancelou
+          baixar(nome, texto);
+          toast('Backup completo baixado (' + total + ' fichas).');
+        });
+      return;
+    }
+    baixar(nome, texto);
+    try { localStorage.setItem('mesa-backup', String(Date.now())); } catch (e) { /* */ }
+    toast('Backup completo baixado: ' + nome + ' (' + total + ' fichas). Guarde num lugar seguro.');
+  }
+
+  function fecharModal() {
+    var m = document.getElementById && document.getElementById('bk-modal');
+    if (m && m.remove) m.remove();
+  }
+  function abrirPrevia(backup, ignoradas) {
+    fecharModal();
+    var modal = document.createElement('div');
+    modal.id = 'bk-modal'; modal.className = 'bk-modal noprint';
+    var caixa = document.createElement('div'); caixa.className = 'bk-caixa';
+    var quando = backup.exportado_em
+      ? new Date(backup.exportado_em).toLocaleString('pt-BR') : 'data desconhecida';
+    var linhas = resumoContagens(backup).map(function (l) {
+      var li = document.createElement('li'); li.textContent = l; return li;
+    });
+    var h = document.createElement('h3'); h.textContent = '💾 Importar backup completo';
+    var p = document.createElement('p');
+    p.textContent = 'Backup de ' + quando + '. Ele contém:';
+    var ul = document.createElement('ul');
+    linhas.forEach(function (li) { ul.appendChild(li); });
+    caixa.appendChild(h); caixa.appendChild(p); caixa.appendChild(ul);
+    if (ignoradas && ignoradas.length) {
+      var pi = document.createElement('p'); pi.className = 'bk-aviso';
+      pi.textContent = '⚠ ' + ignoradas.length + ' item(ns) fora da lista permitida serão ignorados (' +
+        ignoradas.join(', ') + ').';
+      caixa.appendChild(pi);
+    }
+    function opcao(valor, titulo, desc, marcada) {
+      var lab = document.createElement('label'); lab.className = 'bk-op';
+      var radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'bk-modo'; radio.value = valor;
+      radio.checked = !!marcada;
+      var tx = document.createElement('span');
+      var b = document.createElement('b'); b.textContent = titulo;
+      var br = document.createElement('br');
+      var sp = document.createElement('span'); sp.textContent = desc;
+      tx.appendChild(b); tx.appendChild(br); tx.appendChild(sp);
+      lab.appendChild(radio); lab.appendChild(tx);
+      return { lab: lab, radio: radio };
+    }
+    var opMesclar = opcao('mesclar', 'Mesclar (recomendado)',
+      'Junta o backup com o que já está neste aparelho. Ficha repetida fica com a versão mais nova; nada é apagado.', true);
+    var opSubst = opcao('substituir', 'Substituir tudo',
+      'Apaga fichas e bestiários locais deste aparelho e grava os do backup. Antes, baixamos um backup de segurança do estado atual.', false);
+    caixa.appendChild(opMesclar.lab); caixa.appendChild(opSubst.lab);
+    var confirma = document.createElement('div');
+    confirma.style.display = 'none';
+    var pc = document.createElement('p'); pc.className = 'bk-aviso';
+    pc.textContent = '⚠ Isto apaga os dados locais atuais. Para confirmar, digite SUBSTITUIR:';
+    var entrada = document.createElement('input');
+    entrada.type = 'text'; entrada.setAttribute('autocomplete', 'off');
+    entrada.setAttribute('aria-label', 'Digite SUBSTITUIR para confirmar');
+    confirma.appendChild(pc); confirma.appendChild(entrada);
+    caixa.appendChild(confirma);
+    opSubst.radio.onchange = opMesclar.radio.onchange = function () {
+      confirma.style.display = opSubst.radio.checked ? '' : 'none';
+      btnOk.disabled = opSubst.radio.checked && entrada.value.trim() !== 'SUBSTITUIR';
+    };
+    entrada.oninput = function () {
+      btnOk.disabled = entrada.value.trim() !== 'SUBSTITUIR';
+    };
+    var rodape = document.createElement('div'); rodape.className = 'bk-rodape';
+    var btnCancelar = document.createElement('button');
+    btnCancelar.type = 'button'; btnCancelar.className = 'bk-btn';
+    btnCancelar.textContent = 'Cancelar'; btnCancelar.onclick = fecharModal;
+    var btnOk = document.createElement('button');
+    btnOk.type = 'button'; btnOk.className = 'bk-btn pri';
+    btnOk.textContent = 'Importar';
+    btnOk.onclick = function () {
+      var modo = opSubst.radio.checked ? 'substituir' : 'mesclar';
+      if (modo === 'substituir' && entrada.value.trim() !== 'SUBSTITUIR') return;
+      try {
+        if (modo === 'substituir') {
+          var seguranca = montarBackup(lsGet, new Date());
+          baixar('mechamaru-backup-antes-de-substituir-' +
+            nomeArquivo(new Date()).replace('mechamaru-backup-', ''),
+            JSON.stringify(seguranca, null, 1));
+        }
+        var resumo = aplicarBackup(backup, modo,
+          { get: lsGet, set: lsSet, del: lsDel });
+        fecharModal();
+        var fichas = resumo.vtm5 || {};
+        var detalhe = modo === 'substituir'
+          ? (fichas.substituido || 0) + ' fichas restauradas.'
+          : (fichas.adicionados || 0) + ' fichas novas, ' +
+            (fichas.atualizados || 0) + ' atualizadas, ' +
+            (fichas.mantidos || 0) + ' mantidas.';
+        toast('Backup importado (' + modo + '): ' + detalhe + ' Recarregando…');
+        setTimeout(function () { try { location.reload(); } catch (e) { /* */ } }, 900);
+      } catch (e) {
+        toast('Não foi possível importar (armazenamento cheio?). Nada foi apagado além do que já tinha entrado.');
+      }
+    };
+    rodape.appendChild(btnCancelar); rodape.appendChild(btnOk);
+    caixa.appendChild(rodape);
+    modal.appendChild(caixa);
+    modal.onclick = function (ev) { if (ev.target === modal) fecharModal(); };
+    document.body.appendChild(modal);
+  }
+
+  function importarTexto(txt) {
+    var p = parseSeguro(txt);
+    if (!p.ok) { toast('Arquivo inválido: não consegui ler este JSON. Nada foi alterado.'); return false; }
+    var v = validarBackup(p.valor);
+    if (!v.ok) { toast(v.erro + ' Nada foi alterado.'); return false; }
+    abrirPrevia(p.valor, v.ignoradas);
+    return true;
+  }
+  function importarArquivo(inp) {
+    var f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    if (f.size > 60 * 1024 * 1024) {
+      toast('Arquivo grande demais para um backup (mais de 60 MB). Nada foi alterado.'); return;
+    }
+    var r = new FileReader();
+    r.onload = function () { importarTexto(String(r.result || '')); };
+    r.onerror = function () { toast('Não consegui ler o arquivo. Nada foi alterado.'); };
+    r.readAsText(f);
+    inp.value = '';
+  }
+
+  // Cartão discreto na home, logo abaixo da barra de conta (.nv-bar) —
+  // mesmo padrão do botão Instalar app (pwa.js): re-render recria a home,
+  // então conferimos a cada mudança do #app.
+  function atualizarUi() {
+    if (typeof document === 'undefined' || !document.querySelector) return;
+    var barra = document.querySelector('.nv-bar');
+    var card = document.getElementById && document.getElementById('bk-card');
+    if (!barra) { if (card && card.remove) card.remove(); return; }
+    if (card) return;
+    card = document.createElement('div');
+    card.id = 'bk-card'; card.className = 'bk-card noprint';
+    var tx = document.createElement('div'); tx.className = 'bk-tx';
+    var b = document.createElement('b'); b.textContent = '💾 Backup completo';
+    var sp = document.createElement('span');
+    sp.textContent = 'Todas as fichas e bestiários deste aparelho num arquivo só — ' +
+      'para guardar, trocar de celular ou reinstalar o app sem perder nada. Sem senhas nem login.';
+    tx.appendChild(b); tx.appendChild(sp);
+    var acoes = document.createElement('div'); acoes.className = 'bk-acoes';
+    var btnExp = document.createElement('button');
+    btnExp.type = 'button'; btnExp.className = 'bk-btn pri';
+    btnExp.textContent = 'Exportar backup'; btnExp.onclick = exportar;
+    var btnImp = document.createElement('button');
+    btnImp.type = 'button'; btnImp.className = 'bk-btn';
+    btnImp.textContent = 'Importar backup';
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.style.display = 'none';
+    inp.setAttribute('aria-label', 'Escolher arquivo de backup');
+    inp.onchange = function () { importarArquivo(inp); };
+    btnImp.onclick = function () { inp.click(); };
+    acoes.appendChild(btnExp); acoes.appendChild(btnImp); acoes.appendChild(inp);
+    card.appendChild(tx); card.appendChild(acoes);
+    if (barra.parentNode && barra.parentNode.insertBefore) {
+      barra.parentNode.insertBefore(card, barra.nextSibling || null);
+    }
+  }
+
+  function init() {
+    try {
+      injetarCss();
+      atualizarUi();
+      var app = document.getElementById && document.getElementById('app');
+      if (app && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(function () { atualizarUi(); })
+          .observe(app, { childList: true });
+      }
+    } catch (e) { /* sem DOM (harness): módulo segue testável */ }
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading' && document.addEventListener)
+      document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+
+  return {
+    exportar: exportar, importarTexto: importarTexto,
+    _test: { CHAVES: CHAVES, PROIBIDAS: PROIBIDAS, montarBackup: montarBackup,
+      validarBackup: validarBackup, mesclarListas: mesclarListas,
+      aplicarBackup: aplicarBackup, nomeArquivo: nomeArquivo,
+      resumoContagens: resumoContagens, tempoItem: tempoItem },
+  };
+})();
+
 addEventListener('hashchange',view);view();
 </script>
 </body>
