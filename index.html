@@ -4482,7 +4482,7 @@ function mxSet(k, v) { if (!MX.draft) return; MX.draft[k] = v; }
 function mxSave() {
   if (!MX.draft || !(MX.draft.n || '').trim()) { toast('Dê um nome ao inimigo.'); return; }
   const d = MX.draft;
-  const c = { id: d.id || ('mg' + Date.now().toString(36)), n: d.n.trim(), com: d.com || '', hab: d.hab || '', noc: d.noc || '', vit: d.vit || '', atk: d.atk || '', def: d.def || '', eq: d.eq || '', esp: d.esp || '', custom: true };
+  const c = { id: d.id || ('mg' + Date.now().toString(36)), n: d.n.trim(), com: d.com || '', hab: d.hab || '', noc: d.noc || '', vit: d.vit || '', atk: d.atk || '', def: d.def || '', eq: d.eq || '', esp: d.esp || '', custom: true, ...(d._overrides !== undefined ? { _overrides: d._overrides } : {}), ...(d._retrato !== undefined ? { _retrato: d._retrato } : {}) };
   const list = getBestMg();
   if (MX.edit != null && list[MX.edit]) list[MX.edit] = c; else list.push(c);
   bestMgSave(list); MX.open = false; MX.draft = null; MX.edit = null;
@@ -4490,6 +4490,8 @@ function mxSave() {
   criaturasMgView();
 }
 function mxRm(i) { const list = getBestMg(); list.splice(i, 1); bestMgSave(list); criaturasMgView(); }
+// Edição rápida direto no cartão: salva no bestiário e redesenha.
+function mxQuick(i, k, v) { if (!['vit', 'def', 'atk', 'hab'].includes(k)) return; const list = getBestMg(); if (!list[i]) return; list[i][k] = v; bestMgSave(list); criaturasMgView(); }
 function mxFormHtml() {
   const d = MX.draft;
   if (!d) return '';
@@ -4506,7 +4508,7 @@ function criaturasMgView() {
   const custom = getBestMg();
   const mine = custom.filter(c => !q || (c.n || '').toLowerCase().includes(q) || (c.esp || '').toLowerCase().includes(q));
   const rival = MGR.RIVAL ? `<p><b>Bando Rival:</b> ${esc(MGR.RIVAL.d || '')}</p>` : '';
-  const row = (e, i, mine2) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(e.n)}</b>${mine2 ? ' <span class="chip">Criado por você</span>' : ''}<div class="m">Combate ${esc(e.com ?? '?')} · Habilidade ${esc(e.hab ?? '?')} · Noção ${esc(e.noc ?? '?')} · Vitalidade ${esc(e.vit ?? '?')}${e.atk ? ` · Ataque +${esc(e.atk)}` : ''}${e.def ? ` · Defesa +${esc(e.def)}` : ''}${e.eq ? ` · ${esc(e.eq)}` : ''}${e.esp ? `<br><b>Especial:</b> ${esc(e.esp)}` : ''}</div></div>${mine2 ? `<div class="row"><button class="btn ghost sm" onclick="MG.mxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="MG.mxRm(${i})">Excluir</button></div>` : ''}</div>`;
+  const row = (e, i, mine2) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(e.n)}</b>${mine2 ? ' <span class="chip">Criado por você</span>' : ''}<div class="m">Combate ${esc(e.com ?? '?')} · Habilidade ${esc(e.hab ?? '?')} · Noção ${esc(e.noc ?? '?')} · Vitalidade ${esc(e.vit ?? '?')}${e.atk ? ` · Ataque +${esc(e.atk)}` : ''}${e.def ? ` · Defesa +${esc(e.def)}` : ''}${e.eq ? ` · ${esc(e.eq)}` : ''}${e.esp ? `<br><b>Especial:</b> ${esc(e.esp)}` : ''}</div></div>${mine2 ? `<div class="row"><button class="btn ghost sm" onclick="MG.mxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="MG.mxRm(${i})">Excluir</button></div><details class="ov-quick" style="flex:1 1 100%"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>Vitalidade<input class="ov-inp" value="${esc(e.vit ?? '')}" onchange="MG.quick(${i},'vit',this.value)"></label><label>Defesa<input class="ov-inp" value="${esc(e.def ?? '')}" onchange="MG.quick(${i},'def',this.value)"></label><label>Ataque<input class="ov-inp" value="${esc(e.atk ?? '')}" onchange="MG.quick(${i},'atk',this.value)"></label><label>Habilidade<input class="ov-inp" value="${esc(e.hab ?? '')}" onchange="MG.quick(${i},'hab',this.value)"></label></div></details>` : ''}</div>`;
   app.innerHTML = `${crumbs([['Malditos Goblins', '#malditosgoblins'], ['Catálogo de Criaturas']])}<h1>Catálogo de Criaturas</h1><p class="lead">Inimigos do livro — ${(MGR.ENEMIES || []).length} inimigos, mais o Bando Rival. Ataque e Defesa são bônus: bônus de ataque e durabilidade total de proteção.</p>
   <div class="bar"><button class="btn" onclick="MG.mxOpen()">+ Criar inimigo</button><button class="btn ghost" onclick="MG.bestMgExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="MG.bestMgImportFile(this)"></label></div>
   ${MX.open ? mxFormHtml() : ''}
@@ -4546,7 +4548,7 @@ function mglist() {
 return {
   blank: blankMg, norm: normMg, load: loadMg, open: openMg, lab: labMg,
   setF, setOcu, setDesc, rollName, rollCar, rollOcu, rollDesc, toggleCar, pickEq, addEqItem, rmEq, adjFer, adjMedo, adjEq, toggleMag,
-  setQ, catHtml, enHtml, doRoll, doAtk, doCast, doCastByName, lvlRoll, rst, go, goTab, fin, edt, render, mgview, mglist, renderSheet, criaturasMgView, mxOpen, mxClose, mxSet, mxSave, mxRm, bestMgExport, bestMgImportFile, bestMgImportJson, getBestMg, setMxQ: (q) => { mxq = q || ''; },
+  setQ, catHtml, enHtml, doRoll, doAtk, doCast, doCastByName, lvlRoll, rst, go, goTab, fin, edt, render, mgview, mglist, renderSheet, criaturasMgView, mxOpen, mxClose, mxSet, mxSave, mxRm, mxQuick, quick: mxQuick, bestMgExport, bestMgImportFile, bestMgImportJson, getBestMg, setMxQ: (q) => { mxq = q || ''; },
   addPoke, addPokeSel, rmPoke, adjPokeFer, rollDungeon, rollMagicItem, save,
   showPoke, mgTabs, elSlug, elBonus, pokeStats, pokeRar, rollElement, rollBicho, pokeNeed, pokeStones,
   pokeSearch, pokeGen, pokeCapture, pokeInitial, pokeEvolve, pokeAtk, setPokeName,
@@ -5376,7 +5378,9 @@ function hxSave() {
     id: d.id || ('hh' + Date.now().toString(36)), nome: d.nome.trim(), nd: d.nd || '', cr: d.cr || '', tipo: d.tipo || '', pv: d.pv || '', deslocamento: d.deslocamento || '',
     atributos: d.atributos || '', imunidades: d.imunidades || '', vulnerabilidades: d.vulnerabilidades || '', pericias: d.pericias || '',
     acoes: String(d.acoes || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.+?)\s*:\s*(.*)$/); return m ? { nome: m[1], texto: m[2] } : { nome: x, texto: '' }; }),
-    fragilizacao: d.fragilizacao || '', custom: true
+    fragilizacao: d.fragilizacao || '', custom: true,
+    ...(d._overrides !== undefined ? { _overrides: d._overrides } : {}),
+    ...(d._retrato !== undefined ? { _retrato: d._retrato } : {})
   };
   const list = getBestHh();
   if (HX.edit != null && list[HX.edit]) list[HX.edit] = c; else list.push(c);
@@ -5385,6 +5389,8 @@ function hxSave() {
   criaturasHhView();
 }
 function hxRm(i) { const list = getBestHh(); list.splice(i, 1); bestHhSave(list); criaturasHhView(); }
+// Edição rápida direto no cartão: salva no bestiário e redesenha.
+function hxQuick(i, k, v) { if (!['pv', 'cr', 'deslocamento'].includes(k)) return; const list = getBestHh(); if (!list[i]) return; list[i][k] = v; bestHhSave(list); criaturasHhView(); }
 function hxFormHtml() {
   const d = HX.draft;
   if (!d) return '';
@@ -5409,7 +5415,7 @@ function criaturasHhView() {
     ${b.imunidades ? `<p class="m">Imunidades: ${esc(b.imunidades)}</p>` : ''}${b.vulnerabilidades ? `<p class="m">Vulnerabilidades: ${esc(b.vulnerabilidades)}</p>` : ''}${b.pericias ? `<p class="m">Perícias: ${esc(b.pericias)}</p>` : ''}
     ${(b.acoes || []).map(a => `<p style="margin:4px 0"><b>${esc(a.nome)}.</b> ${esc(a.texto || '')}</p>`).join('')}
     ${b.fragilizacao ? `<p class="m"><b>Fragilização:</b> ${esc(b.fragilizacao)}</p>` : ''}
-    ${mine2 ? `<div class="bar"><button class="btn ghost sm" onclick="HH.hxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="HH.hxRm(${i})">Excluir</button></div>` : ''}</div>`;
+    ${mine2 ? `<details class="ov-quick"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>PV<input class="ov-inp" value="${esc(b.pv ?? '')}" onchange="HH.quick(${i},'pv',this.value)"></label><label>CR<input class="ov-inp" value="${esc(b.cr ?? '')}" onchange="HH.quick(${i},'cr',this.value)"></label><label>Deslocamento<input class="ov-inp" value="${esc(b.deslocamento ?? '')}" onchange="HH.quick(${i},'deslocamento',this.value)"></label></div></details><div class="bar"><button class="btn ghost sm" onclick="HH.hxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="HH.hxRm(${i})">Excluir</button></div>` : ''}</div>`;
   };
   app.innerHTML = `${crumbs([['Hashira Handbook', '#hashirahandbook'], ['Catálogo de Criaturas']])}<h1>Catálogo de Criaturas</h1><p class="lead">Demônios do livro Pesquisas Kibutsuji (versão de desenvolvimento) — ${(HHK || []).length} demônios. O bloco “Oni 1/8” traz ND 1/4 no livro — inconsistência do original, mantida como está.</p>
   <div class="bar"><button class="btn" onclick="HH.hxOpen()">+ Criar demônio</button><button class="btn ghost" onclick="HH.bestHhExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="HH.bestHhImportFile(this)"></label></div>
@@ -5452,7 +5458,7 @@ return {
   togglePlay, getPlay: () => playMode, toggleEdit, editBase, adjBase, editLv, editRaca, editClasse, editSub, editAnt, editNum, editMan, editSlot, setEqField, editPanelHtml, pvCap, enCap,
   setQ, catHtml, techCatHtml, kekCatHtml, talCatHtml, demHtml, eqCatList,
   doD20, doSkill, doSave, doAttack, doDeathSave, doUseTech, doUseKek, adjPv, adjEn, shortRest, longRest, addXp,
-  addEqItem, rmEq, adjEq, rst, go, goTab, fin, edt, render, hhview, hhlist, renderSheet, save, criaturasHhView, hxOpen, hxClose, hxSet, hxSave, hxRm, bestHhExport, bestHhImportFile, bestHhImportJson, getBestHh, setHxQ: (q) => { hxq = q || ''; },
+  addEqItem, rmEq, adjEq, rst, go, goTab, fin, edt, render, hhview, hhlist, renderSheet, save, criaturasHhView, hxOpen, hxClose, hxSet, hxSave, hxRm, hxQuick, quick: hxQuick, bestHhExport, bestHhImportFile, bestHhImportJson, getBestHh, setHxQ: (q) => { hxq = q || ''; },
   calcPvMax, energiaMax, slotsMax, profBonus, levelForXp, patenteFor, atrTotal, raceBonus, dvOf, dvMax, classOf, subOf, classFeatures, techsFor, techsAll,
   getS: () => S, setS: c => { S = c; },
   HHC: () => HHC, HHR: () => HHR, HHK: () => HHK, HH_AT, HH_SKILLS, HH_STEPS, HH_TABS
@@ -9742,10 +9748,18 @@ function monTipoBase(m) {
   }
   return t.split(/\s+/)[0] || '';
 }
+const MD_MOD_KEYS = ['modFOR', 'modDES', 'modCON', 'modINT', 'modSAB', 'modCAR'];
 function monAtrRow(m) {
   const a = m.atr || [];
   if (!a.length) return '';
-  return `<p><b>FOR</b> ${a[0]} (${fmtMod(modAtr(a[0]))}) &nbsp; <b>DES</b> ${a[1]} (${fmtMod(modAtr(a[1]))}) &nbsp; <b>CON</b> ${a[2]} (${fmtMod(modAtr(a[2]))}) &nbsp; <b>INT</b> ${a[3]} (${fmtMod(modAtr(a[3]))}) &nbsp; <b>SAB</b> ${a[4]} (${fmtMod(modAtr(a[4]))}) &nbsp; <b>CAR</b> ${a[5]} (${fmtMod(modAtr(a[5]))})</p>`;
+  const ov = (m._overrides && typeof m._overrides === 'object' && !Array.isArray(m._overrides)) ? m._overrides : {};
+  const celula = (nome, i) => {
+    const bruto = ov[MD_MOD_KEYS[i]];
+    const manual = bruto !== undefined && bruto !== null && String(bruto).trim() !== '' && isFinite(+bruto);
+    const mod = manual ? +bruto : modAtr(a[i]);
+    return `<b>${nome}</b> ${esc(a[i])} (${fmtMod(mod)}${manual ? ' <span class="ov-manual">manual</span>' : ''})`;
+  };
+  return `<p>${['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map(celula).join(' &nbsp; ')}</p>`;
 }
 function monEntries(list) {
   return (list || []).map(e => `<p style="margin:2px 0"><b>${esc(e.n)}.</b> ${esc(e.d || '')}</p>`).join('');
@@ -9787,7 +9801,8 @@ function monstersView() {
     if (h[2].startsWith('c')) { ci = +h[2].slice(1); m = custom[ci] || null; }
     else { m = monsterOf(+h[2]); }
     if (!m) { location.hash = '#dnd5e/monstros'; return; }
-    app.innerHTML = `${crumbs([['D&D 5e', '#dnd5e'], ['Monstros', '#dnd5e/monstros'], m.n])}${monBlock(m)}${m.custom ? `<div class="bar"><button class="btn" onclick="DND5E.mdOpen(${ci})">Editar</button><button class="btn ghost" onclick="DND5E.mdRm(${ci});location.hash='#dnd5e/monstros'">Excluir</button></div>` : ''}<p><a class="btn ghost" href="#dnd5e/monstros">← Voltar aos monstros</a></p>`;
+    const quick = (m.custom && ci >= 0) ? `<details class="ov-quick"${MD.quick === ci ? ' open' : ''}><summary>✏️ Editar valores</summary><div class="ov-grid">${[['ca', 'CA'], ['pv', 'PV'], ['prof', 'Proficiência']].map(([k, rot]) => `<label>${rot}<input class="ov-inp" value="${esc(m[k] || '')}" onchange="DND5E.mdQuick(${ci},'${k}',this.value)"></label>`).join('')}</div><p class="m">Salva na hora, só neste monstro criado por você.</p></details>` : '';
+    app.innerHTML = `${crumbs([['D&D 5e', '#dnd5e'], ['Monstros', '#dnd5e/monstros'], m.n])}${monBlock(m)}${quick}${m.custom ? `<div class="bar"><button class="btn" onclick="DND5E.mdOpen(${ci})">Editar</button><button class="btn ghost" onclick="DND5E.mdRm(${ci});location.hash='#dnd5e/monstros'">Excluir</button></div>` : ''}<p><a class="btn ghost" href="#dnd5e/monstros">← Voltar aos monstros</a></p>`;
     document.title = m.n + ' — D&D 5e — Mesa de RPG';
     return;
   }
@@ -9841,12 +9856,15 @@ function bestDndImportJson(txt) {
 }
 function bestDndImportFile(inp) { try { const f = inp && inp.files && inp.files[0]; if (!f || typeof FileReader === 'undefined') return; const r = new FileReader(); r.onload = () => { bestDndImportJson(String(r.result || '')); monstersView(); }; r.readAsText(f); } catch (e) { } }
 function mdNewDraft() {
-  return { id: '', n: '', tipo: '', ca: '', pv: '', desloc: '', atr: ['', '', '', '', '', ''], nd: '', xp: '', prof: '', res: '', per: '', vuln: '', resist: '', imun: '', condImun: '', sent: '', idi: '', tracos: '', acoes: '', bonus: '', reacoes: '' };
+  return { id: '', n: '', tipo: '', ca: '', pv: '', desloc: '', atr: ['', '', '', '', '', ''], _overrides: {}, nd: '', xp: '', prof: '', res: '', per: '', vuln: '', resist: '', imun: '', condImun: '', sent: '', idi: '', tracos: '', acoes: '', bonus: '', reacoes: '' };
 }
 function mdOpen(edit) {
   MD.edit = edit == null ? null : edit;
   if (MD.edit != null && getBestDnd()[MD.edit]) MD.draft = JSON.parse(JSON.stringify(getBestDnd()[MD.edit]));
   else MD.draft = mdNewDraft();
+  // modificadores manuais (_overrides) vêm junto no rascunho p/ editar/apagar
+  if (!MD.draft._overrides || typeof MD.draft._overrides !== 'object' || Array.isArray(MD.draft._overrides)) MD.draft._overrides = {};
+  if (!Array.isArray(MD.draft.atr)) MD.draft.atr = ['', '', '', '', '', ''];
   // o rascunho guarda traços/ações como texto; na edição, volta de array para texto
   if (MD.draft.tracos && Array.isArray(MD.draft.tracos)) MD.draft.tracos = MD.draft.tracos.map(e => e.n + ': ' + (e.d || '')).join('\n');
   if (MD.draft.acoes && Array.isArray(MD.draft.acoes)) MD.draft.acoes = MD.draft.acoes.map(e => e.n + ': ' + (e.d || '')).join('\n');
@@ -9857,6 +9875,13 @@ function mdOpen(edit) {
 function mdClose() { MD.open = false; MD.draft = null; MD.edit = null; monstersView(); }
 function mdSet(k, v) { if (!MD.draft) return; MD.draft[k] = v; }
 function mdSetAtr(i, v) { if (!MD.draft) return; MD.draft.atr[i] = v; }
+function mdSetOv(k, v) { if (!MD.draft || !MD_MOD_KEYS.includes(k)) return;
+  MD.draft._overrides = MD.draft._overrides || {}; MD.draft._overrides[k] = v; }
+// Edição rápida no detalhe do monstro criado: grava direto e redesenha.
+function mdQuick(i, k, v) { if (!['ca', 'pv', 'prof'].includes(k)) return;
+  const list = getBestDnd(); if (!list[i]) return;
+  list[i][k] = String(v == null ? '' : v).trim();
+  bestDndSave(list); MD.quick = i; monstersView(); }
 function mdSave() {
   if (!MD.draft || !(MD.draft.n || '').trim()) { toast('Dê um nome ao monstro.'); return; }
   const d = MD.draft;
@@ -9868,6 +9893,22 @@ function mdSave() {
     sent: d.sent || '', idi: d.idi || '', tracos: entries(d.tracos), acoes: entries(d.acoes), bonus: entries(d.bonus), reacoes: entries(d.reacoes),
     src: ['Criado por você'], custom: true
   };
+  const ovBruto = (d._overrides && typeof d._overrides === 'object' && !Array.isArray(d._overrides)) ? d._overrides : {};
+  const ov = {};
+  Object.keys(ovBruto).slice(0, 40).forEach(k => {
+    if (MD_MOD_KEYS.includes(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+    const val = ovBruto[k];
+    if (typeof val === 'string' && val.trim() !== '') ov[String(k).slice(0, 40)] = val.trim();
+    else if (typeof val === 'number' && isFinite(val)) ov[String(k).slice(0, 40)] = val;
+  });
+  MD_MOD_KEYS.forEach((k, i) => {
+    const bruto = ovBruto[k];
+    if (bruto === undefined || bruto === null || String(bruto).trim() === '' || !isFinite(+bruto)) return;
+    const atr = m.atr[i];
+    if (atr !== '' && atr !== undefined && isFinite(+atr) && +bruto === modAtr(+atr)) return; // igual ao cálculo: sem override
+    ov[k] = +bruto;
+  });
+  if (Object.keys(ov).length) m._overrides = ov;
   const list = getBestDnd();
   if (MD.edit != null && list[MD.edit]) list[MD.edit] = m; else list.push(m);
   bestDndSave(list); MD.open = false; MD.draft = null; MD.edit = null;
@@ -9879,10 +9920,17 @@ function mdFormHtml() {
   const d = MD.draft;
   if (!d) return '';
   const atrs = ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a, i) => `<label>${a}<input type="number" value="${esc(d.atr[i] ?? '')}" onchange="DND5E.mdSetAtr(${i},this.value)"></label>`).join('');
+  const ov = d._overrides || {};
+  const mods = ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a, i) => {
+    const calc = (d.atr[i] === '' || d.atr[i] === undefined || d.atr[i] === null || !isFinite(+d.atr[i])) ? 'calculado' : fmtMod(modAtr(+d.atr[i]));
+    return `<label>Mod. ${a}<input class="ov-inp" type="number" value="${esc(ov[MD_MOD_KEYS[i]] ?? '')}" placeholder="${calc}" onchange="DND5E.mdSetOv('${MD_MOD_KEYS[i]}',this.value)"></label>`;
+  }).join('');
   return `<div class="card"><h3>${MD.edit != null ? 'Editar monstro' : 'Criar monstro'}</h3><p class="m">Monstro da sua mesa, salvo neste navegador (não vai para o livro). Traços, ações, ações bônus e reações: uma por linha, no formato “Nome: descrição”.</p>
   <div class="row"><label style="flex:2">Nome<input value="${esc(d.n)}" onchange="DND5E.mdSet('n',this.value)" placeholder="Nome do monstro"></label><label style="flex:2">Tipo<input value="${esc(d.tipo)}" onchange="DND5E.mdSet('tipo',this.value)" placeholder="Humanoide Médio, morto-vivo"></label></div>
   <div class="row"><label>CA<input value="${esc(d.ca)}" onchange="DND5E.mdSet('ca',this.value)"></label><label>PV<input value="${esc(d.pv)}" onchange="DND5E.mdSet('pv',this.value)"></label><label>Deslocamento<input value="${esc(d.desloc)}" onchange="DND5E.mdSet('desloc',this.value)" placeholder="9 m"></label><label>ND<input value="${esc(d.nd)}" onchange="DND5E.mdSet('nd',this.value)"></label><label>XP<input value="${esc(d.xp)}" onchange="DND5E.mdSet('xp',this.value)"></label><label>Bônus de Proficiência<input value="${esc(d.prof)}" onchange="DND5E.mdSet('prof',this.value)"></label></div>
   <div class="row">${atrs}</div>
+  <p class="m">Modificadores manuais (opcional): todos os valores são editáveis — preencha só se o modificador for diferente do calculado pelo atributo (o número clarinho no campo é o cálculo). Apagar o valor manual volta ao cálculo.</p>
+  <div class="ov-grid">${mods}</div>
   <div class="row"><label style="flex:1">Testes de Resistência<input value="${esc(d.res)}" onchange="DND5E.mdSet('res',this.value)"></label><label style="flex:1">Perícias<input value="${esc(d.per)}" onchange="DND5E.mdSet('per',this.value)"></label></div>
   <div class="row"><label style="flex:1">Vulnerabilidade<input value="${esc(d.vuln)}" onchange="DND5E.mdSet('vuln',this.value)"></label><label style="flex:1">Resistência a Dano<input value="${esc(d.resist)}" onchange="DND5E.mdSet('resist',this.value)"></label><label style="flex:1">Imunidade a Dano<input value="${esc(d.imun)}" onchange="DND5E.mdSet('imun',this.value)"></label><label style="flex:1">Imunidade a Condição<input value="${esc(d.condImun)}" onchange="DND5E.mdSet('condImun',this.value)"></label></div>
   <div class="row"><label style="flex:1">Sentidos<input value="${esc(d.sent)}" onchange="DND5E.mdSet('sent',this.value)"></label><label style="flex:1">Idiomas<input value="${esc(d.idi)}" onchange="DND5E.mdSet('idi',this.value)"></label></div>
@@ -9925,7 +9973,7 @@ return {
   toggleCond, rst, go, goTab, fin, edt, setQ, catHtml, mgCatHtml, skCatHtml,
   toggleEdit, togglePlay, getPlay: () => PLAY, editBase, adjBase, adjBonusRacial, editRace, editSubrace, editClass, editSubclass, editBg, editNivel, editManual, editNum, editSkill, editExpertise, editSave, editSaveReset, editCastAtr, editArmor, editSlotUsed, editPanelHtml,
   doD20, doStat, doSave, doSkill, doInit, doAttack, doDeathSave, doShortRest, doLongRest, doCast, adjPv, adjPvTemp, adjXp, levelUp,
-  render, dnd5eview, dnd5elist, renderSheet, save, monstersView, monsterOf, monBlock, mdOpen, mdClose, mdSet, mdSetAtr, mdSave, mdRm, bestDndExport, bestDndImportFile, bestDndImportJson, getBestDnd,
+  render, dnd5eview, dnd5elist, renderSheet, save, monstersView, monsterOf, monBlock, mdOpen, mdClose, mdSet, mdSetAtr, mdSetOv, mdSave, mdRm, mdQuick, bestDndExport, bestDndImportFile, bestDndImportJson, getBestDnd,
   modAtr, profBonus, raceAtr, atrEff, modEff, skillMod, skillTrained, skillExpertise, saveProf, saveBonus, castAtr, hitDie, hitDieFixed, pvMax, pvMaxCalc, armorOf, acCalc, acCalcBase, cargaMax, deslocEff, iniMod, spellDC, spellAtk, classSkillChoice, spellSlots, pactSlots, cantripsMax, spellsKnownMax, sorceryPts, invocationsMax, infusionsMax, preparedMax, classSpells, valCol, spellUses, ritualLevel, valSubsMax, valSubsFor,
   getS: () => S, setS: c => { S = c; },
   DNDC: () => DNDC, DNDG: () => DNDG, DND_ATRS, DND_STEPS, DND_TABS
@@ -10988,6 +11036,18 @@ function cdSave() {
     hab: lines(d.hab).map(x => { const m = x.match(/^(.+?)\s*:\s*(.*)$/); return m ? { n: m[1], d: m[2] } : { n: x, d: '' }; }),
     mag: lines(d.mag), out: lines(d.notas), custom: true
   };
+  // valores manuais/retrato que já estavam na criatura não se perdem ao salvar
+  if (d._overrides && typeof d._overrides === 'object' && !Array.isArray(d._overrides)) {
+    const ov = {};
+    Object.keys(d._overrides).slice(0, 40).forEach(k => {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      const val = d._overrides[k];
+      if (typeof val === 'string' && val.trim() !== '') ov[String(k).slice(0, 40)] = val.trim();
+      else if (typeof val === 'number' && isFinite(val)) ov[String(k).slice(0, 40)] = val;
+    });
+    if (Object.keys(ov).length) c._overrides = ov;
+  }
+  if (typeof d._retrato === 'string' && d._retrato) c._retrato = d._retrato;
   const list = getBestPf();
   if (CD.edit != null && list[CD.edit]) list[CD.edit] = c; else list.push(c);
   bestPfSave(list); CD.open = false; CD.draft = null; CD.edit = null;
@@ -10995,11 +11055,19 @@ function cdSave() {
   criaturasView();
 }
 function cdRm(i) { const list = getBestPf(); list.splice(i, 1); bestPfSave(list); criaturasView(); }
+// Edição rápida no detalhe da criatura criada: grava direto (número) e redesenha.
+function cdQuick(idx, k, v) { if (!['pv', 'ca', 'per'].includes(k)) return;
+  const list = getBestPf(); if (!list[idx]) return;
+  const txt = String(v == null ? '' : v).trim();
+  if (txt === '') delete list[idx][k];
+  else if (isFinite(+txt)) list[idx][k] = +txt;
+  else return;
+  bestPfSave(list); CD.quick = idx; criaturasView(); }
 function cdFormHtml() {
   const d = CD.draft;
   if (!d) return '';
   const atrs = ['For', 'Des', 'Con', 'Int', 'Sab', 'Car'].map(a => `<label>${a}<input type="number" value="${d.atr[a] ?? 0}" onchange="PF2E.cdSetAtr('${a}',this.value)"></label>`).join('');
-  return `<div class="card"><h3>${CD.edit != null ? 'Editar criatura' : 'Criar criatura'}</h3><p class="m">Criatura da sua mesa, salva neste navegador (não vai para o livro). Golpes, habilidades, magias e notas: uma por linha, no formato “Nome: descrição”.</p>
+  return `<div class="card"><h3>${CD.edit != null ? 'Editar criatura' : 'Criar criatura'}</h3><p class="m">Criatura da sua mesa, salva neste navegador (não vai para o livro). Todos os valores são editáveis a qualquer momento, aqui ou em “Editar valores” no detalhe. Golpes, habilidades, magias e notas: uma por linha, no formato “Nome: descrição”.</p>
   <div class="row"><label style="flex:2">Nome<input value="${esc(d.n)}" onchange="PF2E.cdSet('n',this.value)" placeholder="Nome da criatura"></label><label>Nível<input type="number" value="${esc(d.nv)}" onchange="PF2E.cdSet('nv',this.value)"></label><label>Fonte<input value="${esc(d.src)}" onchange="PF2E.cdSet('src',this.value)"></label></div>
   <div class="row"><label>Raridade<select onchange="PF2E.cdSet('rar',this.value)">${['', 'INCOMUM', 'RARO', 'ÚNICO'].map(r => `<option value="${r}"${d.rar === r ? ' selected' : ''}>${r || 'Comum'}</option>`).join('')}</select></label><label>Alinhamento<input value="${esc(d.ali)}" onchange="PF2E.cdSet('ali',this.value)" placeholder="N, NB, CM…"></label><label>Tamanho<select onchange="PF2E.cdSet('tam',this.value)">${['MINÚSCULO', 'DIMINUTO', 'PEQUENO', 'MÉDIO', 'GRANDE', 'ENORME', 'IMENSO'].map(t => `<option value="${t}"${d.tam === t ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>Traços (separados por vírgula)<input value="${esc(d.tr)}" onchange="PF2E.cdSet('tr',this.value)" placeholder="ANIMAL, HUMANOIDE"></label></div>
   <div class="row"><label>Percepção<input type="number" value="${esc(d.per)}" onchange="PF2E.cdSet('per',this.value)"></label><label style="flex:2">Sentidos<input value="${esc(d.sen)}" onchange="PF2E.cdSet('sen',this.value)" placeholder="visão no escuro"></label><label style="flex:2">Idiomas<input value="${esc(d.idi)}" onchange="PF2E.cdSet('idi',this.value)"></label></div>
@@ -11022,7 +11090,9 @@ function criaturasView() {
     if (h[2].startsWith('c')) { c = custom[+h[2].slice(1)] || null; }
     else { c = criaturaOf(+h[2]); }
     if (!c) { location.hash = '#pathfinder2e/criaturas'; return; }
-    app.innerHTML = `${crumbs([['Pathfinder 2e', '#pathfinder2e'], ['Catálogo de Criaturas', '#pathfinder2e/criaturas'], c.n])}${pf2eBlock(c)}${c.custom ? `<div class="bar"><button class="btn" onclick="PF2E.cdOpen(${custom.indexOf(c)})">Editar</button><button class="btn ghost" onclick="PF2E.cdRm(${custom.indexOf(c)});location.hash='#pathfinder2e/criaturas'">Excluir</button></div>` : ''}<p><a class="btn ghost" href="#pathfinder2e/criaturas">← Voltar ao catálogo</a></p>`;
+    const ci = c.custom ? custom.indexOf(c) : -1;
+    const quick = ci >= 0 ? `<details class="ov-quick"${CD.quick === ci ? ' open' : ''}><summary>✏️ Editar valores</summary><div class="ov-grid">${[['pv', 'PV'], ['ca', 'CA'], ['per', 'Percepção (iniciativa)']].map(([k, rot]) => `<label>${rot}<input class="ov-inp" type="number" value="${esc(c[k] ?? '')}" onchange="PF2E.cdQuick(${ci},'${k}',this.value)"></label>`).join('')}</div><p class="m">Salva na hora, só nesta criatura criada por você.</p></details>` : '';
+    app.innerHTML = `${crumbs([['Pathfinder 2e', '#pathfinder2e'], ['Catálogo de Criaturas', '#pathfinder2e/criaturas'], c.n])}${pf2eBlock(c)}${quick}${c.custom ? `<div class="bar"><button class="btn" onclick="PF2E.cdOpen(${ci})">Editar</button><button class="btn ghost" onclick="PF2E.cdRm(${ci});location.hash='#pathfinder2e/criaturas'">Excluir</button></div>` : ''}<p><a class="btn ghost" href="#pathfinder2e/criaturas">← Voltar ao catálogo</a></p>`;
     document.title = c.n + ' — Pathfinder 2e — Mesa de RPG';
     return;
   }
@@ -11087,7 +11157,7 @@ return {
   toggleEdit, togglePlay, getPlay: () => PLAY, editPanelHtml, editAtr, adjAtr, editBoost, editNivel, editAncestry, editClass, editBg, editArchetype, editFlaw, editKeyPick, editProf, editPvMaxManual, editNum,
   doD20, doStat, doSave, doSkill, doPerception, doInit, doAttack, doRecovery, doRest, doCast, adjPv, adjXp, levelUp,
   render, pf2eview, pf2elist, renderSheet, save,
-  criaturasView, criaturaOf, pf2eBlock, cdOpen, cdClose, cdSet, cdSetAtr, cdSave, cdRm, bestPfExport, bestPfImportFile, bestPfImportJson, getBestPf, setCQ: (q, src, nv, tr) => { cq = q || ''; cSrc = src || ''; cNv = nv || ''; cTr = tr || ''; },
+  criaturasView, criaturaOf, pf2eBlock, cdOpen, cdClose, cdSet, cdSetAtr, cdSave, cdRm, cdQuick, bestPfExport, bestPfImportFile, bestPfImportJson, getBestPf, setCQ: (q, src, nv, tr) => { cq = q || ''; cSrc = src || ''; cNv = nv || ''; cTr = tr || ''; },
   modAtr, atrEff, atrBaseCalc, modEff, keyAtr, traditionOf, profBonus, skillRank, skillMod, saveRank, saveMod, armorProfRank, armorOf, shieldOf, weaponOf, acCalc, pvMax, pvMaxCalc, classSkillCount, classFixedSkills, bgSkill, bgLore, bgBoostOptions, spellsPerDay, spellSlots, cantripsMax, spellRank, spellDC, spellAtk, isCaster, hasFocus, focusSpellsFor, classFeatsFor, ancFeatsFor, skillFeatsFor, genFeatsFor, degreeLabel, perceptionRank, weaponAtkRank,
   getS: () => S, setS: c => { S = c; },
   PF2EC: () => PF2EC, PF2EG: () => PF2EG, PF2EB: () => PF2EB, PF2E_ATRS, PF2E_STEPS, PF2E_TABS, PF2E_RANKS
@@ -11959,6 +12029,24 @@ function postoND(nd) {
 function oniMaxCar(nd) { nd = +nd || 1; return 1 + (nd >= 4 ? 1 : 0) + (nd >= 8 ? 1 : 0) + (nd >= 12 ? 1 : 0); }
 // Passo 4: movimento base 9 m, +1,5 m por ponto de modificador de Destreza.
 function oniMov(des) { return 9 + 1.5 * md(+des || 10); }
+// Valores manuais de criatura (Oni e Grimório): _overrides guarda o que o
+// mestre editou à mão. Sem _overrides (criaturas antigas/Hibi), tudo segue
+// o cálculo/tabela como antes. No Oni, campo de tabela guarda `true` (o
+// valor mora no próprio campo) e mov/maxCar guardam o valor; no Grimório,
+// cada chave guarda o valor manual (string).
+function ovHas(o, k) { return !!(o && o._overrides && Object.prototype.hasOwnProperty.call(o._overrides, k) && o._overrides[k] !== false && o._overrides[k] != null && o._overrides[k] !== ''); }
+function ovMark(o, k) { return ovHas(o, k) ? ' <span class="ov-manual">manual</span>' : ''; }
+function ovClean(o) { if (o && o._overrides && !Object.keys(o._overrides).length) delete o._overrides; }
+function ovEq(a, b) {
+  if (b == null) return String(a ?? '').trim() === '';
+  const sa = String(a ?? '').trim(), sb = String(b).trim();
+  return sa === sb || (sa !== '' && sb !== '' && isFinite(+sa) && isFinite(+sb) && +sa === +sb);
+}
+function ovReopen(attr, i) { try { const el = document.querySelector('details[' + attr + '="' + i + '"]'); if (el) { el.open = true; const q = el.querySelector('details.ov-quick'); if (q) q.open = true; } } catch (e) { } }
+const ONI_TABLE_FIELDS = ['acerto', 'dano', 'defesa', 'resF', 'resM', 'resFr', 'pv', 'cd', 'regen', 'pe', 'rd'];
+function oniMovEff(o) { return ovHas(o, 'mov') ? o._overrides.mov : oniMov(((o || {}).atr || {}).DES); }
+function oniMaxCarEff(o) { return ovHas(o, 'maxCar') && isFinite(+o._overrides.maxCar) ? +o._overrides.maxCar : oniMaxCar((o || {}).nd); }
+function fmtMov(v) { const s = String(v ?? '').trim(); return !s ? '—' : (/m$/i.test(s) ? s : s + ' m'); }
 function oniCarDesc(n) {
   const c = ((FMX.carDemon || {}).comuns || []).concat((FMX.carDemon || {}).lendarias || []).find(x => x.n === n);
   return c ? c.d : '';
@@ -11971,16 +12059,25 @@ function oniNewDraft() {
 // das notas das tabelas: regeneração (Lacaio ND, Comum 2×ND, Desafio 3×ND;
 // Comum melhorado/"Incomum": 3×ND, RD ND/2 e PV dobrado), PE do Desafio
 // (4 por ND) e RD do Desafio (metade do ND, só contra dano físico).
-function oniApplyTable(d) {
+function oniTableVals(d) {
   const row = criaRow(d.tipo, d.nd), T = ONI_TIPOS[d.tipo];
-  if (!row || !T) return d;
-  d.acerto = row.acerto; d.dano = String(row.dano); d.defesa = String(row.defesa);
-  d.resF = row.resForte; d.resM = row.resMedia; d.resFr = row.resFraca;
-  d.pv = String(d.tipo === 'comum' && d.melhorado ? row.pv * 2 : row.pv);
-  d.cd = String(row.cd);
-  d.regen = String((d.tipo === 'comum' && d.melhorado ? 3 : T.regen) * d.nd);
-  d.pe = d.tipo === 'desafio' ? String(4 * d.nd) : '';
-  d.rd = (d.tipo === 'desafio' || (d.tipo === 'comum' && d.melhorado)) ? 'RD ' + Math.floor(d.nd / 2) + ' a Dano Físico' : '';
+  if (!row || !T) return null;
+  return {
+    acerto: row.acerto, dano: String(row.dano), defesa: String(row.defesa),
+    resF: row.resForte, resM: row.resMedia, resFr: row.resFraca,
+    pv: String(d.tipo === 'comum' && d.melhorado ? row.pv * 2 : row.pv),
+    cd: String(row.cd),
+    regen: String((d.tipo === 'comum' && d.melhorado ? 3 : T.regen) * d.nd),
+    pe: d.tipo === 'desafio' ? String(4 * d.nd) : '',
+    rd: (d.tipo === 'desafio' || (d.tipo === 'comum' && d.melhorado)) ? 'RD ' + Math.floor(d.nd / 2) + ' a Dano Físico' : '',
+  };
+}
+// Trocar tipo/ND/melhorado recalcula só o que não foi editado à mão:
+// campo em _overrides fica como o mestre deixou.
+function oniApplyTable(d) {
+  const vals = oniTableVals(d);
+  if (!vals) return d;
+  ONI_TABLE_FIELDS.forEach(k => { if (!ovHas(d, k)) d[k] = vals[k]; });
   return d;
 }
 function oniOpen(edit) {
@@ -11992,13 +12089,55 @@ function oniOpen(edit) {
 function oniClose() { ONI.open = false; ONI.draft = null; ONI.edit = null; mestreView('cd'); }
 function oniSet(k, v) {
   if (!ONI.draft) return;
+  const d = ONI.draft;
   if (k === 'posto') ONI.postoEdit = true;
-  if (k.indexOf('atr.') === 0) { ONI.draft.atr[k.slice(4)] = +v || 0; return; }
-  if (k === 'kek.n') { ONI.draft.kek.n = v; return; }
-  if (k === 'kek.d') { ONI.draft.kek.d = v; return; }
-  ONI.draft[k] = v;
+  if (k.indexOf('atr.') === 0) { d.atr[k.slice(4)] = +v || 0; return; }
+  if (k === 'kek.n') { d.kek.n = v; return; }
+  if (k === 'kek.d') { d.kek.d = v; return; }
+  // Movimento e máx. de características: o override guarda o valor
+  // (campo vazio volta ao cálculo).
+  if (k === 'mov' || k === 'maxCar') {
+    const s = String(v ?? '').trim();
+    if (!s) { if (d._overrides) delete d._overrides[k]; ovClean(d); }
+    else { d._overrides = d._overrides || {}; d._overrides[k] = s; }
+    return;
+  }
+  d[k] = v;
+  // Campo da tabela editado à mão: marca manual para oniApplyTable não
+  // sobrescrever ao trocar tipo/ND/melhorado (inclusive deixar em branco).
+  if (ONI_TABLE_FIELDS.includes(k)) { d._overrides = d._overrides || {}; d._overrides[k] = true; }
 }
 function oniSetR(k, v) { oniSet(k, v); mestreView('cd'); }
+// ↺ cálculo: sem chave, volta tudo à tabela; com chave, só aquele campo
+// (os demais valores — manuais ou de criatura antiga — ficam intactos).
+function oniOvReset(k) {
+  if (!ONI.draft) return;
+  const d = ONI.draft;
+  if (!k) { delete d._overrides; oniApplyTable(d); }
+  else {
+    if (d._overrides) delete d._overrides[k];
+    ovClean(d);
+    if (ONI_TABLE_FIELDS.includes(k)) { const vals = oniTableVals(d); if (vals) d[k] = vals[k]; }
+  }
+  mestreView('cd');
+}
+// Edição rápida direto no cartão do bestiário: salva na lista e marca manual.
+function oniOvCard(i, k, v) {
+  const list = getBest(), o = list[i];
+  if (!o) return;
+  const s = String(v ?? '').trim();
+  if (k === 'mov') {
+    if (!s) { if (o._overrides) delete o._overrides.mov; }
+    else { o._overrides = o._overrides || {}; o._overrides.mov = s; }
+  } else {
+    o[k] = s;
+    o._overrides = o._overrides || {}; o._overrides[k] = true;
+  }
+  ovClean(o);
+  bestSave(list);
+  mestreView('cd');
+  ovReopen('data-oni-card', i);
+}
 function oniSetTipo(v) {
   if (!ONI.draft || !ONI_TIPOS[v]) return;
   ONI.draft.tipo = v;
@@ -12029,6 +12168,7 @@ function oniSave() {
   const d = ONI.draft;
   if (!d || !String(d.n || '').trim()) { toast('Dê um nome ao Oni.'); return; }
   d.n = d.n.trim(); d.nd = +d.nd || 1;
+  ovClean(d);
   if (!d.id) d.id = 'oni' + Date.now().toString(36);
   const list = getBest();
   if (ONI.edit != null && list[ONI.edit]) list[ONI.edit] = d;
@@ -12044,14 +12184,17 @@ function oniForm() {
   const T = ONI_TIPOS[d.tipo];
   const comuns = ((FMX.carDemon || {}).comuns || []);
   const lend = ((FMX.carDemon || {}).lendarias || []);
-  const mxCar = oniMaxCar(d.nd);
+  const mxCar = oniMaxCarEff(d), mxCarCalc = oniMaxCar(d.nd);
   const sede = (FMX.sede || []).find(s => s.n === d.sede);
   const desp = (FMX.despertares || {}).lista || [];
   const mov = oniMov(d.atr.DES);
-  const num = (k, lbl, ph) => `<label style="flex:1">${lbl}<input type="number" value="${esc(d[k])}" oninput="FM.oniSet('${k}',this.value)" placeholder="${ph || ''}"></label>`;
-  const txt = (k, lbl, ph) => `<label style="flex:1">${lbl}<input value="${esc(d[k])}" oninput="FM.oniSet('${k}',this.value)" placeholder="${ph || ''}"></label>`;
+  const anyOv = !!(d._overrides && Object.keys(d._overrides).length);
+  const rst = k => ovHas(d, k) ? `<button type="button" class="btn ghost sm" onclick="FM.oniOvReset('${k}')">↺ cálculo</button>` : '';
+  const fld = (k, lbl, ph, type) => `<label style="flex:1">${lbl}${ovMark(d, k)}<input ${type === 'number' ? 'type="number" ' : ''}class="ov-inp" value="${esc(d[k])}" oninput="FM.oniSet('${k}',this.value)" placeholder="${esc(ph || '')}"${ONI_TABLE_FIELDS.includes(k) ? ` title="${ovHas(d, k) ? 'Valor manual — trocar tipo/ND/melhorado não sobrescreve' : 'Preenchido pela tabela; editar marca como manual'}"` : ''}>${rst(k)}</label>`;
+  const num = (k, lbl, ph) => fld(k, lbl, ph, 'number');
+  const txt = (k, lbl, ph) => fld(k, lbl, ph, 'text');
   return `<div class="card" style="border:2px solid var(--hero-acc)"><h3>${ONI.edit != null ? 'Editar Oni' : 'Novo Oni'}</h3>
-  <p class="m">Os números base vêm das tabelas do capítulo Criação de Criaturas (Passos 3 e 4 da 0.1c) e são preenchidos ao escolher o tipo e o ND — ajuste qualquer um livremente, o site não trava. Os Passos 1 e 2 seguem o Grimório das Maldições 0.6v, referenciado pela expansão mas não transcrito nela: preencha os atributos e os demais campos à vontade.</p>
+  <p class="m">Os números base vêm das tabelas do capítulo Criação de Criaturas (Passos 3 e 4 da 0.1c) e são preenchidos ao escolher o tipo e o ND — ajuste qualquer um livremente, o site não trava: valor editado fica marcado como <span class="ov-manual">manual</span> e trocar tipo/ND/melhorado não sobrescreve (use “↺ cálculo” para voltar à tabela). Os Passos 1 e 2 seguem o Grimório das Maldições 0.6v, referenciado pela expansão mas não transcrito nela: preencha os atributos e os demais campos à vontade.</p>
   <label>Nome<input value="${esc(d.n)}" oninput="FM.oniSet('n',this.value)" placeholder="Ex.: Oni do Pântano"></label>
   <label>Descrição / apresentação<textarea oninput="FM.oniSet('intro',this.value)" placeholder="Como o Oni aparece, o que os caçadores sabem dele...">${esc(d.intro)}</textarea></label>
   <div class="row"><label style="flex:1">Tipo / patamar<select onchange="FM.oniSetTipo(this.value)">${Object.keys(ONI_TIPOS).map(k => `<option value="${k}"${k === d.tipo ? ' selected' : ''}>${ONI_TIPOS[k].n} (ND ${ONI_TIPOS[k].ndMin}–${ONI_TIPOS[k].ndMax})</option>`).join('')}</select></label>
@@ -12061,6 +12204,7 @@ function oniForm() {
   ${d.tipo === 'comum' ? `<label class="at"><input type="checkbox" ${d.melhorado ? 'checked' : ''} onclick="FM.oniToggleMelhorado()"> <span style="flex:1"><b>Comum melhorado (“Incomum”)</b><br><span class="m">Versão mais forte de um Comum (nota da tabela): regeneração vira o triplo do ND, ganha RD igual à metade do ND e a vida dobra.</span></span></label>` : ''}
   ${d.tipo === 'desafio' ? `<p class="m">Desafios (nota da tabela): no máximo 3 Ações e 2 Ações Rápidas; no máximo 2 Artes ou Formas por rodada; não recebem nenhum tipo de Resistência Amaldiçoada; Guarda Firme com vida temporária de 2 × ND.</p>` : ''}
   <h3>Números base (tabela)</h3>
+  <div class="bar"><button type="button" class="btn ghost sm" onclick="FM.oniOvReset()"${anyOv ? '' : ' disabled'}>Voltar tudo ao cálculo</button></div>
   <div class="row">${txt('acerto', 'Acerto', '+13')}${num('dano', 'Dano')}${num('defesa', 'Defesa')}</div>
   <div class="row">${txt('resF', 'Res. forte', '+11')}${txt('resM', 'Res. média', '+7')}${txt('resFr', 'Res. fraca', '+4')}</div>
   <div class="row">${num('pv', 'PV')}${num('cd', 'CD (efeitos)')}${num('gf', 'Golpe Final (CD)', '36')}</div>
@@ -12069,7 +12213,8 @@ function oniForm() {
   <h3>Atributos e movimento</h3>
   <div class="row">${ONI_ATR.slice(0, 3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.oniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
   <div class="row">${ONI_ATR.slice(3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.oniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
-  <p class="m">Movimento: <b>${mov} m</b> (base 9 m + 1,5 m por ponto de modificador de Destreza — Passo 4). O livro usa DEX (Destreza) e CAR (Presença) no bestiário.</p>
+  <div class="ov-grid"><div class="ov-field"><label>Movimento (m)${ovMark(d, 'mov')}<input class="ov-inp" inputmode="decimal" value="${esc(oniMovEff(d))}" placeholder="${mov}" title="Cálculo: ${mov} m (base 9 m + 1,5 m por ponto de modificador de Destreza — Passo 4)" onchange="FM.oniSetR('mov',this.value)"></label>${rst('mov')}</div></div>
+  <p class="m">Movimento calculado: <b>${mov} m</b> (base 9 m + 1,5 m por ponto de modificador de Destreza — Passo 4); edite acima para fixar outro valor (apagar o campo volta ao cálculo). O livro usa DEX (Destreza) e CAR (Presença) no bestiário.</p>
   <div class="row">${txt('tamanho', 'Tamanho', 'Médio')}${num('ini', 'Iniciativa')}${num('ate', 'Atenção')}</div>
   <label>Testes de resistência (TRs)<input value="${esc(d.trs)}" oninput="FM.oniSet('trs',this.value)" placeholder="Ex.: Astúcia +13; Fortitude +13; Reflexos +22; Vontade +15"></label>
   <label>Perícias<input value="${esc(d.per)}" oninput="FM.oniSet('per',this.value)" placeholder="Ex.: Persuasão +23; Enganação +23"></label>
@@ -12078,7 +12223,8 @@ function oniForm() {
   ${sede ? `<p class="m">${tx(sede.d)}</p>` : ''}
   <p class="m">A Sede é escolhida apenas narrativamente e não garante nenhum benefício direto (Passo 4); as Características Demoníacas lendárias dependem dela.</p>
   <h3>Características Demoníacas</h3>
-  <p class="m">Uma no ND 1 e mais uma nos NDs 4, 8 e 12 (agora: <b>${Math.min(mxCar, d.cardem.length)} de ${mxCar}</b>).${d.cardem.length > mxCar ? ' <span class="chip over">Mais do que o ND permite — combine com o Narrador.</span>' : ''}</p>
+  <p class="m">Uma no ND 1 e mais uma nos NDs 4, 8 e 12 (agora: <b>${Math.min(mxCar, d.cardem.length)} de ${mxCar}</b>).${d.cardem.length > mxCar ? ' <span class="chip over">Mais do que o limite permite — combine com o Narrador.</span>' : ''}</p>
+  <div class="ov-grid"><div class="ov-field"><label>Máx. de Características Demoníacas${ovMark(d, 'maxCar')}<input class="ov-inp" type="number" min="0" value="${esc(mxCar)}" placeholder="${mxCarCalc}" title="Cálculo pelo ND: ${mxCarCalc} (1 no ND 1, +1 nos NDs 4, 8 e 12)" onchange="FM.oniSetR('maxCar',this.value)"></label>${rst('maxCar')}</div></div>
   ${comuns.map(x => `<label class="at"><input type="checkbox" ${d.cardem.includes(x.n) ? 'checked' : ''} onclick="FM.oniToggleCar('${esc(x.n)}')"> <span style="flex:1"><b>${esc(x.n)}</b><br><span class="m">${tx(x.d)}</span></span></label>`).join('')}
   <p class="m">Lendárias:</p>
   ${lend.map(x => `<label class="at"><input type="checkbox" ${d.cardem.includes(x.n) ? 'checked' : ''} onclick="FM.oniToggleCar('${esc(x.n)}')"> <span style="flex:1"><b>${esc(x.n)}</b> <span class="fm-tag">lendária</span><br><span class="m">${tx(x.d)}</span></span></label>`).join('')}
@@ -12109,11 +12255,13 @@ function oniCard(o, i) {
   const T = ONI_TIPOS[o.tipo] || ONI_TIPOS.comum;
   const sede = (FMX.sede || []).find(s => s.n === o.sede);
   const atr = ONI_ATR.map(a => a + ' ' + (+((o.atr || {})[a]) || 10)).join('; ');
-  const mov = oniMov((o.atr || {}).DES);
-  return `<details><summary><b>${esc(o.n)}</b> <span class="fm-tag">${esc(T.n)} · ND ${o.nd}</span> <span class="fm-tag">bestiário da mesa</span>${o.posto ? ` <span class="m">${esc(o.posto)}</span>` : ''}</summary>
-  <p><b>${esc(T.n)} (ND ${o.nd}${o.posto ? ' — ' + esc(o.posto) : ''})</b> · Pontos de Vida: ${esc(o.pv)} · Defesa: ${esc(o.defesa)} · PE: ${esc(o.pe) || '—'} · Tamanho: ${esc(o.tamanho) || '—'} · Movimento: ${mov} m · Atributos: ${esc(atr)}${o.ini !== '' && o.ini != null ? ' · Iniciativa: ' + esc(o.ini) : ''}${o.ate !== '' && o.ate != null ? ' · Atenção: ' + esc(o.ate) : ''} · Golpe Final: ${esc(o.gf) || '—'}</p>
+  const mov = oniMovEff(o), movCalc = oniMov((o.atr || {}).DES);
+  const qf = [['pv', 'PV'], ['defesa', 'Defesa'], ['pe', 'PE'], ['regen', 'Regeneração'], ['rd', 'RD'], ['mov', 'Movimento (m)']];
+  return `<details data-oni-card="${i}"><summary><b>${esc(o.n)}</b> <span class="fm-tag">${esc(T.n)} · ND ${o.nd}</span> <span class="fm-tag">bestiário da mesa</span>${o.posto ? ` <span class="m">${esc(o.posto)}</span>` : ''}</summary>
+  <p><b>${esc(T.n)} (ND ${o.nd}${o.posto ? ' — ' + esc(o.posto) : ''})</b> · Pontos de Vida: ${esc(o.pv)}${ovMark(o, 'pv')} · Defesa: ${esc(o.defesa)}${ovMark(o, 'defesa')} · PE: ${esc(o.pe) || '—'}${ovMark(o, 'pe')} · Tamanho: ${esc(o.tamanho) || '—'} · Movimento: ${esc(fmtMov(mov))}${ovMark(o, 'mov')} · Atributos: ${esc(atr)}${o.ini !== '' && o.ini != null ? ' · Iniciativa: ' + esc(o.ini) : ''}${o.ate !== '' && o.ate != null ? ' · Atenção: ' + esc(o.ate) : ''} · Golpe Final: ${esc(o.gf) || '—'}${ovHas(o, 'maxCar') ? ' · Máx. de Características Demoníacas: ' + esc(oniMaxCarEff(o)) + ovMark(o, 'maxCar') : ''}</p>
   ${o.intro ? `<p>${tx(o.intro)}</p>` : ''}
-  <p class="m">Acerto ${esc(o.acerto)} · Dano ${esc(o.dano)} · Resistências: forte ${esc(o.resF)} · média ${esc(o.resM)} · fraca ${esc(o.resFr)} · CD: ${esc(o.cd)}${o.rd ? ' · ' + esc(o.rd) : ''} · Regeneração: ${esc(o.regen)} PV por turno</p>
+  <p class="m">Acerto ${esc(o.acerto)}${ovMark(o, 'acerto')} · Dano ${esc(o.dano)}${ovMark(o, 'dano')} · Resistências: forte ${esc(o.resF)}${ovMark(o, 'resF')} · média ${esc(o.resM)}${ovMark(o, 'resM')} · fraca ${esc(o.resFr)}${ovMark(o, 'resFr')} · CD: ${esc(o.cd)}${ovMark(o, 'cd')}${o.rd ? ' · ' + esc(o.rd) + ovMark(o, 'rd') : ''} · Regeneração: ${esc(o.regen)}${ovMark(o, 'regen')} PV por turno</p>
+  <details class="ov-quick"><summary>✏️ Editar valores</summary><div class="ov-grid">${qf.map(([k, lbl]) => `<div class="ov-field"><label>${lbl}${ovMark(o, k)}<input class="ov-inp" inputmode="decimal" value="${esc(k === 'mov' ? mov : o[k])}"${k === 'mov' ? ` placeholder="${movCalc}" title="Cálculo: ${movCalc} m"` : ''} onchange="FM.oniOvCard(${i},'${k}',this.value)"></label></div>`).join('')}</div><p class="m">Salva direto no bestiário e marca como manual — a tabela não sobrescreve ao editar o Oni depois. Movimento vazio volta ao cálculo.</p></details>
   ${o.trs ? `<p class="m">TRs: ${esc(o.trs)}</p>` : ''}${o.per ? `<p class="m">Perícias: ${esc(o.per)}</p>` : ''}
   ${sede ? xdt('Sede de Sangue: ' + sede.n, 'sede', sede.d) : ''}
   ${(o.cardem || []).length ? `<h3>Características Demoníacas</h3>` + o.cardem.map(n => xdt(n, 'característica demoníaca', oniCarDesc(n))).join('') : ''}
@@ -13318,11 +13466,81 @@ function iniAddCarac(nome) {
 }
 function iniRmCarac(i) { if (INI.draft) { INI.draft.carac.splice(i, 1); mestreView('base'); } }
 function iniSetCarac(i, k, v) { if (INI.draft && INI.draft.carac[i]) INI.draft.carac[i][k] = v; }
-function iniVida(d) { const r = grimRow(d.patamar, d.nd); return r ? r.vidaBase + r.vidaCoef * (+d.atr.CON || 10) : null; }
+// Valores derivados do Grimório, todos editáveis via _overrides: iniCalc é
+// o cálculo puro da tabela; iniVal devolve o manual quando existe. Vida
+// efetiva = override de vida, senão vidaBaseEfetiva + CON × vidaCoefEfetivo
+// (editar base/coeficiente recalcula; preencher a Vida fixa o total).
+// Trocar ND/Patamar/atributos mantém os manuais. Sem _overrides (inimigos
+// antigos), tudo é o cálculo, como antes.
+const INI_OV_FIELDS = [['bt', 'Bônus de Treinamento (BT)'], ['vida', 'Vida'], ['vidaBase', 'Vida — base'], ['vidaCoef', 'Vida — coeficiente (× CON)'], ['rd', 'RD geral'], ['ignorarRD', 'Ignorar RD'], ['pe', 'PE'], ['deslocamento', 'Deslocamento'], ['pontosAtr', 'Pontos de atributo'], ['limiteAtr', 'Limite por atributo'], ['ini', 'Iniciativa (mod. DES)']];
+function iniCalc(d) {
+  d = d || {};
+  const p = (FMGR().patamares || []).find(x => x.id === d.patamar);
+  const r = grimRow(d.patamar, d.nd), atr = d.atr || {};
+  return {
+    bt: grimBT(+d.nd || 1),
+    vida: r ? r.vidaBase + r.vidaCoef * (+atr.CON || 10) : null,
+    vidaBase: r ? (r.vidaBase ?? null) : null,
+    vidaCoef: r ? (r.vidaCoef ?? null) : null,
+    rd: r ? (r.rd ?? null) : null,
+    ignorarRD: r ? (r.ignorarRD ?? null) : null,
+    pe: r ? (r.pe ?? null) : null,
+    deslocamento: r ? (r.deslocamento ?? '') : '',
+    pontosAtr: r ? (r.atributos ?? null) : null,
+    limiteAtr: p ? (p.limiteAtributo ?? null) : null,
+    ini: md(+atr.DES || 10),
+  };
+}
+function iniVidaFormula(d) {
+  const base = iniVal(d, 'vidaBase'), coef = iniVal(d, 'vidaCoef');
+  if (base == null || base === '' || coef == null || coef === '' || !isFinite(+base) || !isFinite(+coef)) return null;
+  return +base + (+(((d || {}).atr || {}).CON) || 10) * (+coef);
+}
+function iniVal(d, k) {
+  if (ovHas(d, k)) return d._overrides[k];
+  if (k === 'vida') return iniVidaFormula(d);
+  return iniCalc(d)[k];
+}
+function iniVida(d) { const v = iniVal(d, 'vida'); return v == null || v === '' ? null : (isFinite(+v) ? +v : v); }
+function iniOvApply(o, k, v) {
+  const s = String(v ?? '').trim();
+  // "Igual ao cálculo" da Vida é a fórmula efetiva (base/coef. atuais),
+  // que é para onde ela volta ao apagar o override.
+  const calc = k === 'vida' ? iniVidaFormula(o) : iniCalc(o)[k];
+  if (!s || ovEq(s, calc)) { if (o._overrides) delete o._overrides[k]; }
+  else { o._overrides = o._overrides || {}; o._overrides[k] = s; }
+  ovClean(o);
+}
+function iniOv(k, v) { if (!INI.draft) return; iniOvApply(INI.draft, k, v); mestreView('base'); }
+function iniOvReset(k) {
+  if (!INI.draft) return;
+  if (!k) delete INI.draft._overrides;
+  else { if (INI.draft._overrides) delete INI.draft._overrides[k]; ovClean(INI.draft); }
+  mestreView('base');
+}
+// Edição rápida direto no cartão: salva na lista (vazio/igual = cálculo).
+function iniOvCard(i, k, v) {
+  const list = getInimigos(), o = list[i];
+  if (!o) return;
+  iniOvApply(o, k, v);
+  iniSaveList(list);
+  mestreView('base');
+  ovReopen('data-ini-card', i);
+}
+function iniOvGridHtml(o, onch, rst) {
+  const calc = iniCalc(o);
+  return `<div class="ov-grid">${INI_OV_FIELDS.map(([k, lbl]) => {
+    const shown = k === 'vida' ? (iniVidaFormula(o) ?? calc.vida) : calc[k];
+    const ph = shown == null || shown === '' ? '—' : shown;
+    const eff = iniVal(o, k);
+    return `<div class="ov-field"><label>${lbl}${ovMark(o, k)}<input class="ov-inp"${k === 'deslocamento' ? '' : ' inputmode="decimal"'} value="${esc(eff == null ? '' : eff)}" placeholder="${esc(ph)}" title="Cálculo da tabela: ${esc(ph)}" onchange="${onch(k)}"></label>${ovHas(o, k) ? `<button type="button" class="btn ghost sm" onclick="${rst(k)}">↺ cálculo</button>` : ''}</div>`;
+  }).join('')}</div>`;
+}
 function iniSave() {
   const d = INI.draft;
   if (!d || !String(d.n || '').trim()) { toast('Dê um nome ao inimigo.'); return; }
   d.n = d.n.trim(); d.nd = +d.nd || 1;
+  ovClean(d);
   if (!d.id) d.id = 'ini' + Date.now().toString(36);
   const list = getInimigos();
   if (INI.edit != null && list[INI.edit]) list[INI.edit] = d; else list.push(d);
@@ -13346,8 +13564,9 @@ function iniForm() {
   const d = INI.draft; if (!d) return '';
   const pats = FMGR().patamares || [];
   const p = pats.find(x => x.id === d.patamar) || pats[0];
-  const r = grimRow(d.patamar, d.nd);
-  const somaAtr = Object.values(d.atr).reduce((a, b) => a + (+b || 0), 0);
+  const somaAtr = Object.values(d.atr || {}).reduce((a, b) => a + (+b || 0), 0);
+  const pontosEff = iniVal(d, 'pontosAtr'), limiteEff = iniVal(d, 'limiteAtr');
+  const anyOv = !!(d._overrides && Object.keys(d._overrides).length);
   const gal = FMGR().galeria || [];
   const cats = [...new Set(gal.map(g => g.cat))];
   return `<div class="card" style="border:2px solid var(--hero-acc)"><h3>${INI.edit != null ? 'Editar inimigo' : 'Novo inimigo'} <span class="fm-tag">Grimório das Maldições</span></h3>
@@ -13358,8 +13577,11 @@ function iniForm() {
   <label style="flex:1">ND<input type="number" min="${p.ndMin}" max="${p.ndMax}" value="${d.nd}" onchange="FM.iniSetND(this.value)"></label></div>
   <div class="row"><label style="flex:1">Origem<select onchange="FM.iniSet('origem',this.value)">${['Espírito Amaldiçoado', 'Feiticeiro Jujutsu', 'Usuário de Maldição', 'Não-Feiticeiro', 'Restrito Celeste (Restringido)', 'Restrição de Corpo por Energia', 'Corpo Amaldiçoado'].map(o => `<option${o === d.origem ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
   <label style="flex:1">Tamanho<select onchange="FM.iniSet('tamanho',this.value)">${['Minúsculo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'].map(o => `<option${o === d.tamanho ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
-  <p>Bônus de Treinamento: <b>+${grimBT(d.nd)}</b>${r ? ` · Vida: <b>${iniVida(d)}</b> (${r.vidaBase} + Constituição × ${r.vidaCoef}) · RD geral: <b>${r.rd == null ? '—' : r.rd}</b>${r.ignorarRD ? ' · Ignorar RD: <b>' + r.ignorarRD + '</b>' : ''} · PE: <b>${r.pe == null ? '—' : r.pe}</b> · ${esc(r.deslocamento)} · Pontos de atributo da tabela: <b>${r.atributos}</b> (soma atual ${somaAtr - 60} acima da base 10; limite por atributo ${p.limiteAtributo})` : ''}</p>
-  ${r && somaAtr - 60 > r.atributos ? `<p class="chip over">Atributos acima dos pontos da tabela — mantido; combine com a mesa.</p>` : ''}
+  <h3>Valores derivados (editáveis)</h3>
+  ${iniOvGridHtml(d, k => `FM.iniOv('${k}',this.value)`, k => `FM.iniOvReset('${k}')`)}
+  <div class="bar"><button type="button" class="btn ghost sm" onclick="FM.iniOvReset()"${anyOv ? '' : ' disabled'}>Voltar tudo ao cálculo</button></div>
+  <p class="m">O campo mostra o valor em uso; o cálculo da tabela fica no placeholder/título. Editar marca como <span class="ov-manual">manual</span> e trocar ND/Patamar/atributos mantém o manual — apagar o campo, digitar o valor do cálculo ou usar “↺ cálculo” volta à tabela. Vida pela fórmula: base + Constituição (${+((d.atr || {}).CON) || 10}) × coeficiente; preencher “Vida” fixa o total e ignora a fórmula. Soma atual dos atributos: ${somaAtr - 60} acima da base 10 (pontos: ${pontosEff == null || pontosEff === '' ? '—' : esc(pontosEff)}; limite por atributo: ${limiteEff == null || limiteEff === '' ? '—' : esc(limiteEff)}).</p>
+  ${pontosEff != null && pontosEff !== '' && isFinite(+pontosEff) && somaAtr - 60 > +pontosEff ? `<p class="chip over">Atributos acima dos pontos — mantido; combine com a mesa.</p>` : ''}
   <h3>Atributos</h3><div class="row">${ONI_ATR.slice(0, 3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.iniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
   <div class="row">${ONI_ATR.slice(3).map(a => `<label style="flex:1">${FMC.AN[a]}<input type="number" value="${d.atr[a]}" onchange="FM.iniSetR('atr.${a}',this.value)"></label>`).join('')}</div>
   <div class="row"><label style="flex:1">Defesa<input value="${esc(d.defesa)}" oninput="FM.iniSet('defesa',this.value)"></label><label style="flex:1">Acerto<input value="${esc(d.acerto)}" oninput="FM.iniSet('acerto',this.value)"></label><label style="flex:1">Dano médio/dado<input value="${esc(d.dano)}" oninput="FM.iniSet('dano',this.value)"></label><label style="flex:1">CD<input value="${esc(d.cd)}" oninput="FM.iniSet('cd',this.value)"></label></div>
@@ -13376,10 +13598,13 @@ function iniForm() {
 }
 function iniCard(o, i) {
   const p = (FMGR().patamares || []).find(x => x.id === o.patamar);
-  const r = grimRow(o.patamar, o.nd);
-  return `<details><summary><b>${esc(o.n)}</b> <span class="fm-tag">${esc(o.grau)} · ${esc(p ? p.n : o.patamar)} · ND ${o.nd}</span> <span class="fm-tag">inimigos da mesa</span></summary>
-  <p><b>${esc(o.origem)}</b> · BT +${grimBT(o.nd)} · Vida ${iniVida(o) == null ? '—' : iniVida(o)} · Defesa ${esc(o.defesa) || '—'} · PE ${r && r.pe != null ? r.pe : '—'} · Tamanho ${esc(o.tamanho)} · Atributos: ${ONI_ATR.map(a => a + ' ' + (+((o.atr || {})[a]) || 10)).join('; ')}</p>
-  <p class="m">Acerto ${esc(o.acerto) || '—'} · Dano ${esc(o.dano) || '—'} · CD ${esc(o.cd) || '—'}${r && r.rd != null ? ' · RD ' + r.rd : ''}${o.trs ? ' · TRs: ' + esc(o.trs) : ''}${o.per ? ' · Perícias: ' + esc(o.per) : ''}${o.resist ? ' · Resistências: ' + esc(o.resist) : ''}${o.imun ? ' · Imunidades: ' + esc(o.imun) : ''}</p>
+  const bt = iniVal(o, 'bt'), pe = iniVal(o, 'pe'), rd = iniVal(o, 'rd'), ign = iniVal(o, 'ignorarRD'), desl = iniVal(o, 'deslocamento'), ini = iniVal(o, 'ini');
+  const plus = v => v == null || v === '' ? '—' : (isFinite(+v) && +v >= 0 && String(v).trim()[0] !== '+' ? '+' + String(v).trim() : esc(v));
+  const vidaMark = ovHas(o, 'vida') || ovHas(o, 'vidaBase') || ovHas(o, 'vidaCoef') ? ' <span class="ov-manual">manual</span>' : '';
+  return `<details data-ini-card="${i}"><summary><b>${esc(o.n)}</b> <span class="fm-tag">${esc(o.grau)} · ${esc(p ? p.n : o.patamar)} · ND ${o.nd}</span> <span class="fm-tag">inimigos da mesa</span></summary>
+  <p><b>${esc(o.origem)}</b> · BT ${plus(bt)}${ovMark(o, 'bt')} · Vida ${iniVida(o) == null ? '—' : esc(iniVida(o))}${vidaMark} · Defesa ${esc(o.defesa) || '—'} · PE ${pe == null || pe === '' ? '—' : esc(pe)}${ovMark(o, 'pe')} · Iniciativa ${plus(ini)}${ovMark(o, 'ini')} · Tamanho ${esc(o.tamanho)} · Atributos: ${ONI_ATR.map(a => a + ' ' + (+((o.atr || {})[a]) || 10)).join('; ')}</p>
+  <p class="m">Acerto ${esc(o.acerto) || '—'} · Dano ${esc(o.dano) || '—'} · CD ${esc(o.cd) || '—'}${rd != null && rd !== '' ? ' · RD ' + esc(rd) + ovMark(o, 'rd') : ''}${ign != null && ign !== '' ? ' · Ignorar RD ' + esc(ign) + ovMark(o, 'ignorarRD') : ''}${desl ? ' · Deslocamento ' + esc(desl) + ovMark(o, 'deslocamento') : ''}${o.trs ? ' · TRs: ' + esc(o.trs) : ''}${o.per ? ' · Perícias: ' + esc(o.per) : ''}${o.resist ? ' · Resistências: ' + esc(o.resist) : ''}${o.imun ? ' · Imunidades: ' + esc(o.imun) : ''}</p>
+  <details class="ov-quick"><summary>✏️ Editar valores</summary>${iniOvGridHtml(o, k => `FM.iniOvCard(${i},'${k}',this.value)`, k => `FM.iniOvCard(${i},'${k}','')`)}<p class="m">Salva direto na lista; campo vazio (ou igual ao cálculo) volta ao valor da tabela.</p></details>
   ${(o.acoes || []).length ? '<h3>Ações</h3>' + o.acoes.map(a => xdt(a.n + (a.custo ? ' [' + a.custo + ']' : ''), a.tipo || 'ação', a.d)).join('') : ''}
   ${(o.carac || []).length ? '<h3>Características</h3>' + o.carac.map(a => xdt(a.n, 'grimório', a.d)).join('') : ''}
   ${o.notas ? `<p class="m"><b>Notas:</b> ${tx(o.notas)}</p>` : ''}
@@ -13428,8 +13653,8 @@ return {
   hbOpen, hbClose, hbSet, hbSetCat, hbSave, hbRm, hbRmInv, hbModal, hbCard,
   oniOpen, oniClose, oniSet, oniSetR, oniSetTipo, oniSetND, oniToggleMelhorado, oniToggleCar, oniToggleDesp,
   oniAddAcao, oniRmAcao, oniSetAcao, oniAddCarac, oniRmCarac, oniSetCarac, oniSave, oniRm,
-  oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniCarDesc, ONI_TIPOS,
-  getONI: () => ONI, mestreTab, mestreTabsHtml, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
+  oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniMovEff, oniMaxCarEff, oniOvReset, oniOvCard, oniCarDesc, ONI_TIPOS,
+  getONI: () => ONI, getINI: () => INI, mestreTab, mestreTabsHtml, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
   toggleEdit, editBase, adjBase, editLv, editOri, editCla, editEsp, editExp, editPts, editPanelHtml, cap, curV,
   togglePlay, playHtml, playAdj, adjTmp, deathToggle, isPlay: () => FPLAY,
@@ -13442,7 +13667,7 @@ return {
   addEnc, rmEnc, aplicarGrauFerr, encItemHtml, cap6Html, toggleCond, condOpen, condsHtml, addVoto, rmVoto, votosHtml, tecExtraHtml,
   kekDanoBase, kekArtesPermitidas, arteCusto, arteIntensidade, addArte, rmArte, toggleArteMod, useArte, kekBuilderHtml,
   formaTier, maestriaRow, maestriaWarnHtml, ascensaoHtml, toggleAsc, chamaHtml, adjResolucao, toggleDespEstado, ativarDesp, fimCenaDesp, interludioHtml, adaptandoTextoHtml,
-  grimBT, grimRow, getInimigos, iniOpen, iniClose, iniSet, iniSetR, iniSetPat, iniSetND, iniAddAcao, iniRmAcao, iniSetAcao, iniAddCarac, iniRmCarac, iniSetCarac, iniVida, iniSave, iniRm, iniExport, iniImportJson, iniImportFile, iniForm, iniCard, grimHtml, iniSetQ, addHibi,
+  grimBT, grimRow, getInimigos, iniOpen, iniClose, iniSet, iniSetR, iniSetPat, iniSetND, iniAddAcao, iniRmAcao, iniSetAcao, iniAddCarac, iniRmCarac, iniSetCarac, iniCalc, iniVal, iniOv, iniOvReset, iniOvCard, iniVida, iniSave, iniRm, iniExport, iniImportJson, iniImportFile, iniForm, iniCard, grimHtml, iniSetQ, addHibi,
   FMEX, FMGR, FMAD,
   getS: () => S, setS: c => { S = c; },
   FMC: () => FMC, FMG: () => FMG, FMX: () => FMX, FMAP: () => FMAP, FM_AT, FM_STEPS, FM_TABS
@@ -14118,7 +14343,7 @@ function axSet(k, v) { if (!AX.draft) return; AX.draft[k] = v; }
 function axSave() {
   if (!AX.draft || !(AX.draft.n || '').trim()) { toast('Dê um nome à criatura.'); return; }
   const d = AX.draft;
-  const c = { id: d.id || ('alien' + Date.now().toString(36)), n: d.n.trim(), fase: d.fase || '', vel: d.vel || '', vit: d.vit || '', arm: d.arm || '', acido: d.acido || '', hab: d.hab || '', notas: d.notas || '', custom: true };
+  const c = { id: d.id || ('alien' + Date.now().toString(36)), n: d.n.trim(), fase: d.fase || '', vel: d.vel || '', vit: d.vit || '', arm: d.arm || '', acido: d.acido || '', hab: d.hab || '', notas: d.notas || '', custom: true, ...(d._overrides !== undefined ? { _overrides: d._overrides } : {}), ...(d._retrato !== undefined ? { _retrato: d._retrato } : {}) };
   const list = getBestAlien();
   if (AX.edit != null && list[AX.edit]) list[AX.edit] = c; else list.push(c);
   bestAlienSave(list); AX.open = false; AX.draft = null; AX.edit = null;
@@ -14126,6 +14351,8 @@ function axSave() {
   criaturasAlienView();
 }
 function axRm(i) { const list = getBestAlien(); list.splice(i, 1); bestAlienSave(list); criaturasAlienView(); }
+// Edição rápida direto no cartão: salva no bestiário e redesenha.
+function axQuick(i, k, v) { if (!['vit', 'arm', 'vel'].includes(k)) return; const list = getBestAlien(); if (!list[i]) return; list[i][k] = v; bestAlienSave(list); criaturasAlienView(); }
 function axFormHtml() {
   const d = AX.draft;
   if (!d) return '';
@@ -14144,7 +14371,7 @@ function criaturasAlienView() {
   const groups = Object.keys(ALG.CREATURE_ATKS || {});
   const cur = axG || groups[0];
   const atks = (ALG.CREATURE_ATKS[cur] || []).map(a => `<p style="margin:4px 0"><b>${esc(a.r)} — ${esc(a.n)}</b><br><span class="m">${esc(a.d)}</span></p>`).join('');
-  const row = (c, i, mine2) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(c.n)}</b>${c.fase ? ` <span class="chip">${esc(c.fase)}</span>` : ''}${mine2 ? ' <span class="chip">Criado por você</span>' : ''}<div class="m">Velocidade ${esc(c.vel ?? '—')} · Vitalidade ${esc(c.vit ?? '—')} · Armadura ${esc(c.arm ?? '—')}${c.acido ? ' · Borrifo de ácido ' + esc(c.acido) : ''}${c.hab && typeof c.hab === 'object' ? ' · ' + Object.entries(c.hab).map(([k, v]) => k + ' ' + v).join(' · ') : (c.hab ? ' · ' + esc(c.hab) : '')}${c.notas ? '<br>' + esc(c.notas) : ''}</div></div>${mine2 ? `<div class="row"><button class="btn ghost sm" onclick="ALIEN.axOpen(${i})">Editar</button><button class="btn ghost sm" onclick="ALIEN.axRm(${i})">Excluir</button></div>` : ''}</div>`;
+  const row = (c, i, mine2) => `<div class="at" style="padding:6px 0"><div class="n"><b>${esc(c.n)}</b>${c.fase ? ` <span class="chip">${esc(c.fase)}</span>` : ''}${mine2 ? ' <span class="chip">Criado por você</span>' : ''}<div class="m">Velocidade ${esc(c.vel ?? '—')} · Vitalidade ${esc(c.vit ?? '—')} · Armadura ${esc(c.arm ?? '—')}${c.acido ? ' · Borrifo de ácido ' + esc(c.acido) : ''}${c.hab && typeof c.hab === 'object' ? ' · ' + Object.entries(c.hab).map(([k, v]) => k + ' ' + v).join(' · ') : (c.hab ? ' · ' + esc(c.hab) : '')}${c.notas ? '<br>' + esc(c.notas) : ''}</div></div>${mine2 ? `<div class="row"><button class="btn ghost sm" onclick="ALIEN.axOpen(${i})">Editar</button><button class="btn ghost sm" onclick="ALIEN.axRm(${i})">Excluir</button></div><details class="ov-quick" style="flex:1 1 100%"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>Vitalidade<input class="ov-inp" value="${esc(c.vit ?? '')}" onchange="ALIEN.quick(${i},'vit',this.value)"></label><label>Armadura<input class="ov-inp" value="${esc(c.arm ?? '')}" onchange="ALIEN.quick(${i},'arm',this.value)"></label><label>Velocidade<input class="ov-inp" value="${esc(c.vel ?? '')}" onchange="ALIEN.quick(${i},'vel',this.value)"></label></div></details>` : ''}</div>`;
   app.innerHTML = `${crumbs([['Alien RPG', '#alienrpg'], ['Catálogo de Criaturas']])}<h1>Catálogo de Criaturas</h1><p class="lead">Xenomorfos e outras espécies do Capítulo 11 do livro — ${(ALG.CREATURES || []).length} criaturas. Borrifo de ácido: quando um Xenomorfo sofre dano, seu sangue ácido respinga — role os dados indicados contra quem estiver por perto.</p>
   <div class="bar"><button class="btn" onclick="ALIEN.axOpen()">+ Criar criatura</button><button class="btn ghost" onclick="ALIEN.bestAlienExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="ALIEN.bestAlienImportFile(this)"></label></div>
   ${AX.open ? axFormHtml() : ''}
@@ -14187,7 +14414,7 @@ return {
   adjVit, adjStress, restSafe, useEmo, toggleCond, adjSup, doSupply, rollMoney, togglePeQ, endSession, spendPE,
   setQ, catHtml, talHtml, critHtml, xenoHtml, doSkill, doAttr, doAtk, doPush, doPanic, doCrit, doTrauma,
   rst, go, goTab, fin, edt, render, alienview, alienlist, renderSheet, save,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editAt, adjAt, editCar, editAndroid, editAndAt, editSkill, adjSkill, editVitMax, editStressMax, editNum, editPanelHtml, vitMaxCalc, stressMaxEff, getEdit: () => ALEDIT, criaturasAlienView, axOpen, axClose, axSet, axSave, axRm, bestAlienExport, bestAlienImportFile, bestAlienImportJson, getBestAlien, setAxQ: (q) => { axq = q || ''; },
+  toggleEdit, togglePlay, getPlay: () => PLAY, editAt, adjAt, editCar, editAndroid, editAndAt, editSkill, adjSkill, editVitMax, editStressMax, editNum, editPanelHtml, vitMaxCalc, stressMaxEff, getEdit: () => ALEDIT, criaturasAlienView, axOpen, axClose, axSet, axSave, axRm, axQuick, quick: axQuick, bestAlienExport, bestAlienImportFile, bestAlienImportJson, getBestAlien, setAxQ: (q) => { axq = q || ''; },
   carOf, skillOf, talentOf, allTalents, attrsOf, vitMaxOf, attrPtsUsed, skillPtsUsed, carryMax, carryUsed, panicEntry,
   getS: () => S, setS: c => { S = c; },
   ALC: () => ALC, ALR: () => ALR, ALG: () => ALG, AL_AT, AL_STEPS, AL_TABS
@@ -15023,6 +15250,8 @@ function cxSave() {
   criaturasCocView();
 }
 function cxRm(i) { const list = getBestCoc(); list.splice(i, 1); bestCocSave(list); criaturasCocView(); }
+// Edição rápida direto no cartão: salva no bestiário e redesenha.
+function cxQuick(i, k, v) { if (!['pv', 'pm', 'mov', 'bd'].includes(k)) return; const list = getBestCoc(); if (!list[i]) return; list[i][k] = v; bestCocSave(list); criaturasCocView(); }
 function cxFormHtml() {
   const d = CX.draft;
   if (!d) return '';
@@ -15048,7 +15277,7 @@ function creatureHtml(c, customIdx) {
   ${c.habilidades && !(c.ataques || '').includes(c.habilidades) ? `<p class="m">${esc(c.habilidades)}</p>` : ''}
   ${c.magias ? `<p class="m">${esc(c.magias)}</p>` : ''}
   ${c.d ? `<p>${esc(c.d)}</p>` : ''}
-  ${customIdx != null ? `<div class="bar"><button class="btn ghost sm" onclick="COC.cxOpen(${customIdx})">Editar</button><button class="btn ghost sm" onclick="COC.cxRm(${customIdx})">Excluir</button></div>` : ''}
+  ${customIdx != null ? `<details class="ov-quick"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>PV<input class="ov-inp" value="${esc(c.pv ?? '')}" onchange="COC.quick(${customIdx},'pv',this.value)"></label><label>PM<input class="ov-inp" value="${esc(c.pm ?? '')}" onchange="COC.quick(${customIdx},'pm',this.value)"></label><label>MOV<input class="ov-inp" value="${esc(c.mov ?? '')}" onchange="COC.quick(${customIdx},'mov',this.value)"></label><label>Bônus de dano (BD)<input class="ov-inp" value="${esc(c.bd ?? '')}" onchange="COC.quick(${customIdx},'bd',this.value)"></label></div></details><div class="bar"><button class="btn ghost sm" onclick="COC.cxOpen(${customIdx})">Editar</button><button class="btn ghost sm" onclick="COC.cxRm(${customIdx})">Excluir</button></div>` : ''}
   </div></details>`;
 }
 function criaturasCocView() {
@@ -15193,7 +15422,7 @@ return {
   doSkill, doChar, doPush, spendLuck, doDmg, rollDiceExpr, rollD100, levelOf,
   doSan, doIntCheck, doBout, rollPhobia, rollMania, doRealityCheck, newDay, doTome, toggleSpell, castSpell,
   rst, go, goTab, fin, edt, render, cocview, coclist, renderSheet, save,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editCar, adjCar, editOcc, editIdade, editMitos, editSkill, adjSkill, editMax, editNum, editPanelHtml, syncDerived, getEdit: () => COEDIT, criaturasCocView, cxOpen, cxClose, cxSet, cxSetStat, cxSave, cxRm, creatureHtml, perseguicoesCocView, chaseActions, chaseSpeedAdj, getChase, chaseAdd, chaseSet, chaseRm, chaseSpeed, chaseAdvance, chaseRound, chaseReset, chaseAddVehicle, eqCatHtml, bestCocExport, bestCocImportFile, bestCocImportJson, getBestCoc, setCxQ: (q) => { cxq = q || ''; },
+  toggleEdit, togglePlay, getPlay: () => PLAY, editCar, adjCar, editOcc, editIdade, editMitos, editSkill, adjSkill, editMax, editNum, editPanelHtml, syncDerived, getEdit: () => COEDIT, criaturasCocView, cxOpen, cxClose, cxSet, cxSetStat, cxSave, cxRm, cxQuick, quick: cxQuick, creatureHtml, perseguicoesCocView, chaseActions, chaseSpeedAdj, getChase, chaseAdd, chaseSet, chaseRm, chaseSpeed, chaseAdvance, chaseRound, chaseReset, chaseAddVehicle, eqCatHtml, bestCocExport, bestCocImportFile, bestCocImportJson, getBestCoc, setCxQ: (q) => { cxq = q || ''; },
   occOf, skillOf, baseOf, skillVal, half, fifth, derived, occPts, persPts, skillPtsUsed, creditRow, parseSanLoss, rollSanLoss,
   getS: () => S, setS: c => { S = c; },
   CC: () => CC, CR: () => CR, CG: () => CG, COC_CHARS, COC_STEPS, COC_TABS
@@ -17563,11 +17792,35 @@ const NUVEM = (() => { 'use strict';
       fonte: fonteId || '' };
     var ini = inteiroComSinal(c.ini);
     out.bonusIni = ini !== null ? ini : modAtributo(desDe(c));
+    // Valores manuais (edição rápida): _overrides vence a tabela/campo.
+    var ov = isObj(c._overrides) ? c._overrides : null;
+    var ovVal = function (chaves) { if (!ov) return undefined;
+      for (var i = 0; i < chaves.length; i++) { var v = ov[chaves[i]];
+        if (v !== undefined && v !== null && v !== '') return v; }
+      return undefined; };
+    var ovTexto = function (rotulo, v, sufixo) {
+      if (v === undefined) return '';
+      var t = String(v).trim();
+      if (sufixo && /^\d+([.,]\d+)?$/.test(t)) t += sufixo;
+      return rotulo + ' ' + t + ' (manual)'; };
     if (sys === 'fm' && fonteId === 'fm-inimigos') {
-      out.pv = pvDe(c.__vida); // Vida da tabela do Grimório (loader)
-      out.defesa = textoCurto(c.defesa) || null;
+      out.pv = pvDe(c.__vida); // Vida do Grimório (FM.iniVida honra override)
+      if (out.pv === null) out.pv = pvDe(ovVal(['vida', 'pv']));
+      var ovDef = ovVal(['defesa', 'def']);
+      out.defesa = textoCurto(ovDef !== undefined ? ovDef : c.defesa) || null;
+      var ovIni = inteiroComSinal(ovVal(['ini', 'iniciativa']));
+      if (ovIni !== null) out.bonusIni = ovIni; // senão c.ini/mod. DES (acima)
+      var ovBt = ovVal(['bt', 'BT']), ovRd = ovVal(['rd', 'RD']);
       out.sub = notasDe([c.grau, c.nd ? 'ND ' + c.nd : '', c.origem]) || '';
-      out.notas = notasDe([c.acerto ? 'Acerto ' + c.acerto : '',
+      out.notas = notasDe([
+        ovBt !== undefined ? 'BT ' + (/^[+-]/.test(String(ovBt).trim())
+          ? String(ovBt).trim() : '+' + ovBt) + ' (manual)' : '',
+        ovRd !== undefined ? (/^RD\b/i.test(String(ovRd).trim())
+          ? String(ovRd).trim() : 'RD ' + ovRd) + ' (manual)' : '',
+        ovTexto('PE', ovVal(['pe', 'PE'])),
+        ovTexto('Deslocamento',
+          ovVal(['deslocamento', 'mov', 'movimento']), ' m'),
+        c.acerto ? 'Acerto ' + c.acerto : '',
         c.dano ? 'Dano ' + c.dano : '', c.cd ? 'CD ' + c.cd : '',
         c.resist ? 'Resistências: ' + c.resist : '',
         c.imun ? 'Imunidades: ' + c.imun : '', c.notas]);
@@ -17589,11 +17842,18 @@ const NUVEM = (() => { 'use strict';
       out.pv = pvDe(c.pv);
       out.defesa = textoCurto(c.defesa) || null;
       out.sub = notasDe([c.posto, c.nd ? 'ND ' + c.nd : '']) || '';
+      var movOni = (c.mov !== undefined && c.mov !== null && c.mov !== '')
+        ? c.mov : ovVal(['mov', 'deslocamento', 'movimento']);
       out.notas = notasDe([c.kek && c.kek.n ? 'Kekkijutsu: ' + c.kek.n : '',
         c.acerto ? 'Acerto ' + c.acerto : '', c.dano ? 'Dano ' + c.dano : '',
         c.cd ? 'CD ' + c.cd : '',
         c.regen ? 'Regeneração ' + c.regen + ' PV/turno' : '',
-        c.rd, c.pe ? 'PE ' + c.pe : '', c.notas]);
+        c.rd, c.pe ? 'PE ' + c.pe : '',
+        movOni !== undefined && movOni !== null && movOni !== ''
+          ? 'Movimento ' + movOni +
+            (/^\d+([.,]\d+)?$/.test(String(movOni).trim()) ? ' m' : '') +
+            ' (manual)' : '',
+        c.notas]);
     } else if (sys === 'dnd5e') {
       out.pv = pvDe(c.pv);
       out.defesa = textoCurto(c.ca) || null;
@@ -17649,7 +17909,9 @@ const NUVEM = (() => { 'use strict';
       out.pv = pvDe(c.pv);
       out.defesa = textoCurto(c.cr) || null;
       out.sub = notasDe([c.nd ? 'ND ' + c.nd : '', c.tipo]) || '';
-      out.notas = notasDe([c.imunidades ? 'Imunidades: ' + c.imunidades : '',
+      out.notas = notasDe([
+        c.deslocamento ? 'Deslocamento ' + c.deslocamento : '',
+        c.imunidades ? 'Imunidades: ' + c.imunidades : '',
         c.vulnerabilidades ? 'Vulnerabilidades: ' + c.vulnerabilidades : '',
         c.pericias ? 'Perícias: ' + textoCurto(c.pericias, 160) : '']);
     } else if (sys === 'op') { // Ameaças criadas (op-bestiario)
@@ -22528,12 +22790,13 @@ const CRIATURAS = (() => { 'use strict';
       arquivo: 'mesa-rpg-op-bestiario.json',
       lead: 'Crie as ameaças da sua mesa — criaturas do Outro Lado, cultistas, o que o mestre inventar. Aqui não há ameaças prontas do livro: esta é só a sua coleção, salva neste navegador, e ela entra no combate sincronizado pelo botão “Adicionar do bestiário”.',
       vazio: 'Nenhuma ameaça criada ainda. Toque em “+ Criar ameaça” e monte a primeira — nome, VD, PV e Defesa já bastam para ela entrar no combate; o resto você completa quando quiser.',
-      atrs: ['AGI', 'FOR', 'INT', 'PRE', 'VIG'],
+      atrs: ['AGI', 'FOR', 'INT', 'PRE', 'VIG'], iniAtr: 'AGI',
       campos: [
         F('vd', 'VD', 'text', { ph: 'Ex.: 40', resumo: 'VD ' }),
         F('elemento', 'Elemento', 'select', { opcoes: ['', 'Sangue', 'Morte', 'Energia', 'Conhecimento', 'Medo'], resumo: '' }),
-        F('pv', 'PV', 'num'), F('defesa', 'Defesa', 'num'),
+        F('pv', 'PV', 'num'), F('pe', 'PE', 'num'), F('defesa', 'Defesa', 'num'),
         F('ini', 'Bônus de iniciativa', 'text', { ph: 'Ex.: +5 (vazio = AGI)' }),
+        F('deslocamento', 'Deslocamento', 'text', { ph: 'Ex.: 9 m' }),
         F('pericias', 'Perícias', 'area', { ph: 'Ex.: Luta +10, Percepção +8, Ocultismo +12' }),
         F('ataques', 'Ataques', 'area', { ph: 'Ex.: Garras +12, dano 2d6+5 Sangue' }),
         F('habilidades', 'Habilidades / ações', 'area', { ph: 'Poderes, ações especiais, enigmas…' }),
@@ -22549,12 +22812,13 @@ const CRIATURAS = (() => { 'use strict';
       arquivo: 'mesa-rpg-t20-bestiario.json',
       lead: 'Crie os monstros da sua mesa de Arton. Aqui não há monstros prontos do livro: esta é só a sua coleção, salva neste navegador, e ela entra no combate sincronizado pelo botão “Adicionar do bestiário”.',
       vazio: 'Nenhum monstro criado ainda. Toque em “+ Criar monstro” e monte o primeiro — nome, ND, PV e Defesa já bastam para ele entrar no combate.',
-      atrs: ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'],
+      atrs: ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'], iniAtr: 'DES', iniMod: true,
       campos: [
         F('nd', 'ND', 'text', { ph: 'Ex.: 5', resumo: 'ND ' }),
         F('tipo', 'Tipo', 'text', { ph: 'Ex.: morto-vivo, lefeu, animal…', resumo: '' }),
-        F('pv', 'PV', 'num'), F('defesa', 'Defesa', 'num'),
+        F('pv', 'PV', 'num'), F('pm', 'PM', 'num'), F('defesa', 'Defesa', 'num'),
         F('ini', 'Bônus de iniciativa', 'text', { ph: 'Ex.: +7 (vazio = mod. DES)' }),
+        F('deslocamento', 'Deslocamento', 'text', { ph: 'Ex.: 9 m' }),
         F('pericias', 'Perícias', 'area', { ph: 'Ex.: Furtividade +12, Percepção +9' }),
         F('ataques', 'Ataques', 'area', { ph: 'Ex.: Mordida +11, dano 2d6+6' }),
         F('habilidades', 'Habilidades', 'area'),
@@ -22570,11 +22834,12 @@ const CRIATURAS = (() => { 'use strict';
       arquivo: 'mesa-rpg-cbr-bestiario.json',
       lead: 'Crie os inimigos da sua Night City — seguranças, gangers, solos de aluguel. Aqui não há inimigos prontos do livro: esta é só a sua coleção, salva neste navegador, e ela entra no combate sincronizado pelo botão “Adicionar do bestiário”.',
       vazio: 'Nenhum inimigo criado ainda. Toque em “+ Criar inimigo” e monte o primeiro — nome, papel, HP e SP já bastam para ele entrar no combate.',
-      atrs: ['INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'MOVE', 'BODY'],
+      atrs: ['INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'MOVE', 'BODY'], iniAtr: 'REF',
       campos: [
         F('papel', 'Papel', 'text', { ph: 'Ex.: Solo, segurança corporativo…', resumo: '' }),
         F('pv', 'HP (PV)', 'num'), F('sp', 'SP (armadura)', 'num'),
         F('ini', 'Bônus de iniciativa', 'text', { ph: 'Ex.: +8 (vazio = REF)' }),
+        F('deslocamento', 'Deslocamento', 'text', { ph: 'Ex.: MOVE 6' }),
         F('pericias', 'Perícias relevantes', 'area', { ph: 'Ex.: Armas de Fogo 12, Evasão 11, Percepção 10' }),
         F('armas', 'Armas', 'area', { ph: 'Ex.: Pistola pesada 3d6, faca 1d6' }),
         F('cyberware', 'Cyberware', 'area'),
@@ -22587,12 +22852,13 @@ const CRIATURAS = (() => { 'use strict';
       arquivo: 'mesa-rpg-rna-bestiario.json',
       lead: 'Crie as criaturas da sua Runeterra. Aqui não há criaturas prontas do livro: esta é só a sua coleção, salva neste navegador, e ela entra no combate sincronizado pelo botão “Adicionar do bestiário”.',
       vazio: 'Nenhuma criatura criada ainda. Toque em “+ Criar criatura” e monte a primeira — nome, PV e CA já bastam para ela entrar no combate.',
-      atrs: ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'],
+      atrs: ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'], iniAtr: 'DES', iniMod: true,
       campos: [
         F('nd', 'ND / desafio', 'text', { ph: 'Ex.: 3', resumo: 'ND ' }),
         F('tipo', 'Tipo', 'text', { ph: 'Ex.: fera do Vazio, espírito…', resumo: '' }),
         F('pv', 'PV', 'num'), F('ca', 'CA', 'num'),
         F('ini', 'Bônus de iniciativa', 'text', { ph: 'Ex.: +4 (vazio = mod. DES)' }),
+        F('deslocamento', 'Deslocamento', 'text', { ph: 'Ex.: 9 m' }),
         F('pericias', 'Perícias', 'area'),
         F('ataques', 'Ataques', 'area', { ph: 'Ex.: Garra +6, dano 1d8+3' }),
         F('habilidades', 'Habilidades', 'area'),
@@ -22612,7 +22878,9 @@ const CRIATURAS = (() => { 'use strict';
       campos: [
         F('tipo', 'Clã / tipo', 'text', { ph: 'Ex.: Brujah, caçador da Segunda Inquisição…', resumo: '' }),
         F('pv', 'Vitalidade (caixas)', 'num'), F('defesa', 'Defesa (parada)', 'num'),
+        F('vontade', 'Vontade (caixas)', 'num'),
         F('ini', 'Bônus de iniciativa', 'text', { ph: 'Ex.: +5' }),
+        F('deslocamento', 'Deslocamento', 'text', { ph: 'Ex.: 9 m' }),
         F('potencia', 'Potência de Sangue', 'num'), F('fome', 'Fome', 'num'),
         F('disciplinas', 'Disciplinas / poderes', 'area', { ph: 'Ex.: Potência 3 (Punhos Letais), Presença 2…' }),
         F('habilidades', 'Habilidades relevantes', 'area', { ph: 'Ex.: Briga 4, Armas de Fogo 3, Intimidação 3' }),
@@ -22637,6 +22905,21 @@ const CRIATURAS = (() => { 'use strict';
     (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 400000 ||
      /^https:\/\/[^\s"'<>]+$/.test(v) && v.length <= 1000); }
 
+  // Overrides manuais de valores derivados (_overrides): objeto simples
+  // com valores texto/número. Preservados no salvar/importar/exportar —
+  // criatura antiga sem _overrides continua exatamente como estava.
+  function sanitizarOverrides(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    Object.keys(v).slice(0, 40).forEach(k => {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      const val = v[k];
+      if (typeof val === 'string' && val.trim() !== '') out[String(k).slice(0, 40)] = val.trim();
+      else if (typeof val === 'number' && isFinite(val)) out[String(k).slice(0, 40)] = val;
+    });
+    return Object.keys(out).length ? out : null;
+  }
+
   // Normaliza um objeto qualquer (formulário ou import) p/ o formato salvo:
   // só campos do sistema, texto aparado, atr só com as siglas do sistema.
   function normalizar(sys, o) {
@@ -22651,6 +22934,8 @@ const CRIATURAS = (() => { 'use strict';
     c.atrs.forEach(a => { const v = atr[a];
       out.atr[a] = (v === null || v === undefined) ? '' : String(v).trim(); });
     if (retratoOk(o._retrato)) out._retrato = o._retrato;
+    const ov = sanitizarOverrides(o._overrides);
+    if (ov) out._overrides = ov;
     if (!out.id) { // id estável p/ dedupe no reimport de arquivo sem id
       const s = JSON.stringify(out); let h = 5381;
       for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
@@ -22720,6 +23005,17 @@ const CRIATURAS = (() => { 'use strict';
     s.open = false; s.draft = null; s.editId = null;
     toast(c.singular[0].toUpperCase() + c.singular.slice(1) + ' salva no bestiário.');
     view(sys); return true; }
+  // Edição rápida no bloco: grava direto na criatura salva (sem abrir o
+  // formulário) e redesenha. Apagar a iniciativa manual volta ao atributo.
+  function quick(sys, id, k, v) { const c = cfg(sys); if (!c) return;
+    if (!['pv', 'defesa', 'ca', 'sp', 'ini', 'deslocamento'].includes(k)) return;
+    if (!c.campos.some(f => f.k === k)) return;
+    const best = lista(sys);
+    const o = best.find(x => x.id === id); if (!o) return;
+    o[k] = String(v == null ? '' : v).trim();
+    gravar(sys, best);
+    st(sys).quickId = id; // mantém o "Editar valores" aberto após redesenhar
+    view(sys); }
   function remover(sys, id) { const s = st(sys);
     if (s.delId !== id) { s.delId = id; view(sys); return false; }
     gravar(sys, lista(sys).filter(o => o.id !== id));
@@ -22762,7 +23058,7 @@ const CRIATURAS = (() => { 'use strict';
     const curtos = c.campos.filter(f => f.tipo !== 'area');
     const areas = c.campos.filter(f => f.tipo === 'area');
     return `<div class="card cri-form"><h3>${s.editId ? 'Editar' : 'Criar'} ${c.singular}</h3>
-    <p class="m">${c.singular[0].toUpperCase() + c.singular.slice(1)} da sua mesa, salva neste navegador — não é conteúdo do livro.</p>
+    <p class="m">${c.singular[0].toUpperCase() + c.singular.slice(1)} da sua mesa, salva neste navegador — não é conteúdo do livro. Todos os valores são editáveis a qualquer momento, aqui ou em “Editar valores” no bloco${c.iniAtr ? '; iniciativa vazia usa o atributo ' + c.iniAtr + ' (apagar o valor manual volta ao cálculo)' : ''}.</p>
     <div class="cri-grid"><label class="cri-wide">Nome<input value="${esc(d.n || '')}" onchange="CRIATURAS.set('${sys}','n',this.value)" placeholder="Nome"></label>
     ${curtos.map(f => campoHtml(sys, f, d)).join('')}</div>
     <h4>Atributos</h4><div class="cri-atr">${c.atrs.map(a => `<label>${a}<input inputmode="numeric" value="${esc((d.atr || {})[a] || '')}" onchange="CRIATURAS.setAtr('${sys}','${a}',this.value)"></label>`).join('')}</div>
@@ -22777,13 +23073,28 @@ const CRIATURAS = (() => { 'use strict';
     const chips = c.campos.filter(f => f.resumo !== undefined && o[f.k])
       .map(f => `<span class="cri-chip">${esc(f.resumo + o[f.k])}</span>`).join(' ');
     const rotulo = (k) => (c.campos.find(f => f.k === k) || {}).label || k;
-    const stats = ['pv', 'defesa', 'ca', 'sp', 'potencia', 'fome', 'ini']
+    const iniManual = o.ini !== undefined && String(o.ini).trim() !== '';
+    let iniHtml = '';
+    if (iniManual) iniHtml = `Iniciativa <b class="cri-num">${esc(o.ini)}</b> <span class="ov-manual">manual</span>`;
+    else if (c.iniAtr) {
+      const bruto = o.atr ? o.atr[c.iniAtr] : '';
+      let efetiva = '';
+      if (bruto !== undefined && String(bruto).trim() !== '') {
+        const num = Number(String(bruto).replace(',', '.'));
+        if (isFinite(num)) { const v = c.iniMod ? Math.floor((num - 10) / 2) : num;
+          efetiva = (v >= 0 ? '+' : '') + v; }
+        else efetiva = String(bruto).trim();
+      }
+      iniHtml = `Iniciativa${efetiva ? ` <b class="cri-num">${esc(efetiva)}</b>` : ''} <span class="m">(iniciativa pelo atributo ${c.iniAtr})</span>`;
+    }
+    const stats = ['pv', 'pe', 'pm', 'defesa', 'ca', 'sp', 'vontade', 'potencia', 'fome', 'deslocamento']
       .filter(k => o[k] !== undefined && o[k] !== '')
-      .map(k => `${rotulo(k)} <b class="cri-num">${esc(o[k])}</b>`).join(' · ');
+      .map(k => `${rotulo(k)} <b class="cri-num">${esc(o[k])}</b>`).join(' · ') +
+      (iniHtml ? (['pv','pe','pm','defesa','ca','sp','vontade','potencia','fome','deslocamento'].some(k => o[k]) ? ' · ' : '') + iniHtml : '');
     const atr = c.atrs.filter(a => o.atr && o.atr[a] !== '' && o.atr[a] !== undefined)
       .map(a => `${a} ${esc(o.atr[a])}`).join(' · ');
     const areas = c.campos.filter(f => f.tipo !== 'area' && f.resumo === undefined &&
-        !['pv', 'defesa', 'ca', 'sp', 'potencia', 'fome', 'ini'].includes(f.k) && o[f.k])
+        !['pv', 'pe', 'pm', 'defesa', 'ca', 'sp', 'vontade', 'potencia', 'fome', 'deslocamento', 'ini'].includes(f.k) && o[f.k])
       .map(f => `<div><b>${f.label}:</b> ${esc(o[f.k])}</div>`).join('');
     const longos = c.campos.filter(f => f.tipo === 'area' && o[f.k])
       .map(f => `<div class="cri-txt"><b>${f.label}:</b> ${esc(o[f.k])}</div>`).join('');
@@ -22791,6 +23102,10 @@ const CRIATURAS = (() => { 'use strict';
     <div class="cri-corpo"><h3>${esc(o.n)} <span class="cri-chip">Criado por você</span> ${chips}</h3>
     ${stats ? `<div class="m">${stats}</div>` : ''}${atr ? `<div class="m">${atr}</div>` : ''}
     ${areas}${longos}
+    <details class="ov-quick"${s.quickId === o.id ? ' open' : ''}><summary>✏️ Editar valores</summary>
+    <div class="ov-grid">${['pv', 'defesa', 'ca', 'sp', 'ini', 'deslocamento'].filter(k => c.campos.some(f => f.k === k)).map(k =>
+      `<label>${k === 'ini' ? 'Iniciativa (manual)' : rotulo(k)}<input class="ov-inp" value="${esc(o[k] || '')}" onchange="CRIATURAS.quick('${sys}','${esc(o.id)}','${k}',this.value)"${k === 'ini' && c.iniAtr ? ` placeholder="vazio = ${c.iniAtr}"` : ''}></label>`).join('')}</div>
+    <p class="m">Salva na hora.${c.iniAtr ? ' Apagar a iniciativa manual volta ao cálculo pelo atributo.' : ''}</p></details>
     <div class="bar"><button class="btn ghost sm" onclick="CRIATURAS.abrir('${sys}','${esc(o.id)}')">Editar</button>
     <button class="btn ghost sm" onclick="CRIATURAS.remover('${sys}','${esc(o.id)}')">${s.delId === o.id ? 'Toque para confirmar' : 'Excluir'}</button></div></div></div>`;
   }
@@ -22816,9 +23131,9 @@ const CRIATURAS = (() => { 'use strict';
     document.title = c.titulo + ' — ' + c.hubNome + ' — Projeto: Mechamaru';
   }
 
-  return { view, abrir, fechar, set, setAtr, salvar, remover, buscar,
+  return { view, abrir, fechar, set, setAtr, salvar, remover, buscar, quick,
     exportar, importarJson, importarArquivo, setRetrato, limparRetrato,
-    lista, config: cfg, _pure: { normalizar, filtrar, retratoOk, CONFIG } };
+    lista, config: cfg, _pure: { normalizar, filtrar, retratoOk, sanitizarOverrides, CONFIG } };
 })();
 
 // Backup completo local (2026-12-15): exporta/importa TODOS os dados
@@ -23946,6 +24261,13 @@ const UIFIX = (() => { 'use strict';
     /* bestiário: status como faixa do cabeçalho, importar como botão */
     '#nv-best-status{border:1px solid var(--c-line,var(--line,#ddd));border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--c-panel,var(--panel,#fff))}',
     'label.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}',
+    /* edição rápida de valores de criatura (overrides manuais) */
+    '.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}',
+    '.ov-inp,.ov-grid input{min-height:44px}',
+    '.ov-manual{font-size:11px;opacity:.75;border:1px solid currentColor;border-radius:999px;padding:1px 7px;white-space:nowrap}',
+    '.ov-quick{margin-top:8px}',
+    '.ov-quick summary{min-height:44px;display:flex;align-items:center;cursor:pointer}',
+    '.ov-reset{min-height:44px}',
     /* desktop: home em 2 colunas (oportunidade) */
     '@media(min-width:1024px){.choices.home{display:grid!important;grid-template-columns:1fr 1fr;gap:18px}}',
     /* movimento reduzido (achado 15) */
