@@ -5415,7 +5415,7 @@ function criaturasHhView() {
     ${b.imunidades ? `<p class="m">Imunidades: ${esc(b.imunidades)}</p>` : ''}${b.vulnerabilidades ? `<p class="m">Vulnerabilidades: ${esc(b.vulnerabilidades)}</p>` : ''}${b.pericias ? `<p class="m">Perícias: ${esc(b.pericias)}</p>` : ''}
     ${(b.acoes || []).map(a => `<p style="margin:4px 0"><b>${esc(a.nome)}.</b> ${esc(a.texto || '')}</p>`).join('')}
     ${b.fragilizacao ? `<p class="m"><b>Fragilização:</b> ${esc(b.fragilizacao)}</p>` : ''}
-    ${mine2 ? `<details class="ov-quick"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>PV<input class="ov-inp" value="${esc(b.pv ?? '')}" onchange="HH.quick(${i},'pv',this.value)"></label><label>CR<input class="ov-inp" value="${esc(b.cr ?? '')}" onchange="HH.quick(${i},'cr',this.value)"></label><label>Deslocamento<input class="ov-inp" value="${esc(b.deslocamento ?? '')}" onchange="HH.quick(${i},'deslocamento',this.value)"></label></div></details><div class="bar"><button class="btn ghost sm" onclick="HH.hxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="HH.hxRm(${i})">Excluir</button></div>` : ''}</div>`;
+    ${mine2 ? `<details class="ov-quick"><summary>✏️ Editar valores</summary><div class="ov-grid"><label>PV<input class="ov-inp" value="${esc(b.pv ?? '')}" onchange="HH.quick(${i},'pv',this.value)"></label><label>CR<input class="ov-inp" value="${esc(b.cr ?? '')}" onchange="HH.quick(${i},'cr',this.value)"></label><label class="ov-wide">Deslocamento<input class="ov-inp" value="${esc(b.deslocamento ?? '')}" onchange="HH.quick(${i},'deslocamento',this.value)"></label></div></details><div class="bar"><button class="btn ghost sm" onclick="HH.hxOpen(${i})">Editar</button><button class="btn ghost sm" onclick="HH.hxRm(${i})">Excluir</button></div>` : ''}</div>`;
   };
   app.innerHTML = `${crumbs([['Hashira Handbook', '#hashirahandbook'], ['Catálogo de Criaturas']])}<h1>Catálogo de Criaturas</h1><p class="lead">Demônios do livro Pesquisas Kibutsuji (versão de desenvolvimento) — ${(HHK || []).length} demônios. O bloco “Oni 1/8” traz ND 1/4 no livro — inconsistência do original, mantida como está.</p>
   <div class="bar"><button class="btn" onclick="HH.hxOpen()">+ Criar demônio</button><button class="btn ghost" onclick="HH.bestHhExport()">Exportar bestiário</button><label class="btn ghost" style="cursor:pointer">Importar bestiário<input type="file" accept=".json,application/json" style="display:none" onchange="HH.bestHhImportFile(this)"></label></div>
@@ -9927,7 +9927,7 @@ function mdFormHtml() {
   }).join('');
   return `<div class="card"><h3>${MD.edit != null ? 'Editar monstro' : 'Criar monstro'}</h3><p class="m">Monstro da sua mesa, salvo neste navegador (não vai para o livro). Traços, ações, ações bônus e reações: uma por linha, no formato “Nome: descrição”.</p>
   <div class="row"><label style="flex:2">Nome<input value="${esc(d.n)}" onchange="DND5E.mdSet('n',this.value)" placeholder="Nome do monstro"></label><label style="flex:2">Tipo<input value="${esc(d.tipo)}" onchange="DND5E.mdSet('tipo',this.value)" placeholder="Humanoide Médio, morto-vivo"></label></div>
-  <div class="row"><label>CA<input value="${esc(d.ca)}" onchange="DND5E.mdSet('ca',this.value)"></label><label>PV<input value="${esc(d.pv)}" onchange="DND5E.mdSet('pv',this.value)"></label><label>Deslocamento<input value="${esc(d.desloc)}" onchange="DND5E.mdSet('desloc',this.value)" placeholder="9 m"></label><label>ND<input value="${esc(d.nd)}" onchange="DND5E.mdSet('nd',this.value)"></label><label>XP<input value="${esc(d.xp)}" onchange="DND5E.mdSet('xp',this.value)"></label><label>Bônus de Proficiência<input value="${esc(d.prof)}" onchange="DND5E.mdSet('prof',this.value)"></label></div>
+  <div class="row"><label>CA<input value="${esc(d.ca)}" onchange="DND5E.mdSet('ca',this.value)"></label><label>PV<input value="${esc(d.pv)}" onchange="DND5E.mdSet('pv',this.value)"></label><label style="flex:2">Deslocamento<input value="${esc(d.desloc)}" onchange="DND5E.mdSet('desloc',this.value)" placeholder="9 m"></label><label>ND<input value="${esc(d.nd)}" onchange="DND5E.mdSet('nd',this.value)"></label><label>XP<input value="${esc(d.xp)}" onchange="DND5E.mdSet('xp',this.value)"></label><label>Bônus de Proficiência<input value="${esc(d.prof)}" onchange="DND5E.mdSet('prof',this.value)"></label></div>
   <div class="row">${atrs}</div>
   <p class="m">Modificadores manuais (opcional): todos os valores são editáveis — preencha só se o modificador for diferente do calculado pelo atributo (o número clarinho no campo é o cálculo). Apagar o valor manual volta ao cálculo.</p>
   <div class="ov-grid">${mods}</div>
@@ -13472,7 +13472,9 @@ function iniSetCarac(i, k, v) { if (INI.draft && INI.draft.carac[i]) INI.draft.c
 // (editar base/coeficiente recalcula; preencher a Vida fixa o total).
 // Trocar ND/Patamar/atributos mantém os manuais. Sem _overrides (inimigos
 // antigos), tudo é o cálculo, como antes.
-const INI_OV_FIELDS = [['bt', 'Bônus de Treinamento (BT)'], ['vida', 'Vida'], ['vidaBase', 'Vida — base'], ['vidaCoef', 'Vida — coeficiente (× CON)'], ['rd', 'RD geral'], ['ignorarRD', 'Ignorar RD'], ['pe', 'PE'], ['deslocamento', 'Deslocamento'], ['pontosAtr', 'Pontos de atributo'], ['limiteAtr', 'Limite por atributo'], ['ini', 'Iniciativa (mod. DES)']];
+// Rótulos curtos p/ caberem numa linha na célula (~130–150px, caixa alta):
+// o nome inteiro vai no title do rótulo.
+const INI_OV_FIELDS = [['bt', 'Bônus Trein. (BT)', 'Bônus de Treinamento (BT)'], ['vida', 'Vida'], ['vidaBase', 'Vida — base'], ['vidaCoef', 'Vida — coef. (× Con)', 'Vida — coeficiente (× Constituição)'], ['rd', 'RD geral'], ['ignorarRD', 'Ignorar RD'], ['pe', 'PE'], ['deslocamento', 'Deslocamento'], ['pontosAtr', 'Pontos de atr.', 'Pontos de atributo'], ['limiteAtr', 'Limite por atr.', 'Limite por atributo'], ['ini', 'Iniciativa (DES)', 'Iniciativa (mod. DES)']];
 function iniCalc(d) {
   d = d || {};
   const p = (FMGR().patamares || []).find(x => x.id === d.patamar);
@@ -13529,11 +13531,12 @@ function iniOvCard(i, k, v) {
 }
 function iniOvGridHtml(o, onch, rst) {
   const calc = iniCalc(o);
-  return `<div class="ov-grid">${INI_OV_FIELDS.map(([k, lbl]) => {
+  const anyManual = INI_OV_FIELDS.some(([k]) => ovHas(o, k));
+  return `<div class="ov-grid ov-grid-ini${anyManual ? ' ov-has-manual' : ''}">${INI_OV_FIELDS.map(([k, lbl, lblFull]) => {
     const shown = k === 'vida' ? (iniVidaFormula(o) ?? calc.vida) : calc[k];
     const ph = shown == null || shown === '' ? '—' : shown;
     const eff = iniVal(o, k);
-    return `<div class="ov-field"><label>${lbl}${ovMark(o, k)}<input class="ov-inp"${k === 'deslocamento' ? '' : ' inputmode="decimal"'} value="${esc(eff == null ? '' : eff)}" placeholder="${esc(ph)}" title="Cálculo da tabela: ${esc(ph)}" onchange="${onch(k)}"></label>${ovHas(o, k) ? `<button type="button" class="btn ghost sm" onclick="${rst(k)}">↺ cálculo</button>` : ''}</div>`;
+    return `<div class="ov-field${k === 'deslocamento' ? ' ov-wide' : ''}"><label${lblFull ? ` title="${esc(lblFull)}"` : ''}>${lbl}${ovMark(o, k)}<input class="ov-inp"${k === 'deslocamento' ? '' : ' inputmode="decimal"'} value="${esc(eff == null ? '' : eff)}" placeholder="${esc(ph)}" title="Cálculo da tabela: ${esc(ph)}" onchange="${onch(k)}"></label>${ovHas(o, k) ? `<button type="button" class="btn ghost sm" onclick="${rst(k)}">↺ cálculo</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function iniSave() {
@@ -23104,7 +23107,7 @@ const CRIATURAS = (() => { 'use strict';
     ${areas}${longos}
     <details class="ov-quick"${s.quickId === o.id ? ' open' : ''}><summary>✏️ Editar valores</summary>
     <div class="ov-grid">${['pv', 'defesa', 'ca', 'sp', 'ini', 'deslocamento'].filter(k => c.campos.some(f => f.k === k)).map(k =>
-      `<label>${k === 'ini' ? 'Iniciativa (manual)' : rotulo(k)}<input class="ov-inp" value="${esc(o[k] || '')}" onchange="CRIATURAS.quick('${sys}','${esc(o.id)}','${k}',this.value)"${k === 'ini' && c.iniAtr ? ` placeholder="vazio = ${c.iniAtr}"` : ''}></label>`).join('')}</div>
+      `<label${k === 'deslocamento' ? ' class="ov-wide"' : ''}>${k === 'ini' ? 'Iniciativa (manual)' : rotulo(k)}<input class="ov-inp" value="${esc(o[k] || '')}" onchange="CRIATURAS.quick('${sys}','${esc(o.id)}','${k}',this.value)"${k === 'ini' && c.iniAtr ? ` placeholder="vazio = ${c.iniAtr}"` : ''}></label>`).join('')}</div>
     <p class="m">Salva na hora.${c.iniAtr ? ' Apagar a iniciativa manual volta ao cálculo pelo atributo.' : ''}</p></details>
     <div class="bar"><button class="btn ghost sm" onclick="CRIATURAS.abrir('${sys}','${esc(o.id)}')">Editar</button>
     <button class="btn ghost sm" onclick="CRIATURAS.remover('${sys}','${esc(o.id)}')">${s.delId === o.id ? 'Toque para confirmar' : 'Excluir'}</button></div></div></div>`;
@@ -24261,8 +24264,32 @@ const UIFIX = (() => { 'use strict';
     /* bestiário: status como faixa do cabeçalho, importar como botão */
     '#nv-best-status{border:1px solid var(--c-line,var(--line,#ddd));border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--c-panel,var(--panel,#fff))}',
     'label.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}',
-    /* edição rápida de valores de criatura (overrides manuais) */
-    '.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}',
+    /* edição rápida de valores de criatura (overrides manuais).
+       Alinhamento (print do João 2026-12-15): rótulos que quebram em
+       2 linhas empurravam o input para baixo e as caixas da mesma linha
+       ficavam em alturas diferentes. Célula em coluna com o campo
+       ancorado embaixo (justify-content:flex-end + stretch da grade):
+       todos os inputs da linha dividem a mesma base, quebre o rótulo
+       como quebrar. Vale para ov-grid (F&M/Onis/genérico/D&D/quick),
+       cri-grid/cri-atr (criadores genéricos) e linhas de formulário
+       .row com label (criadores D&D/PF2e/Alien/CoC/MG/HH etc.). */
+    '.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:stretch}',
+    '.ov-grid>label,.ov-field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;box-sizing:border-box}',
+    '.ov-field>label{display:flex;flex-direction:column;justify-content:flex-end;flex:1;min-width:0}',
+    '.ov-grid input{width:100%;box-sizing:border-box}',
+    /* campo de texto longo (Deslocamento "Deslocamento Padrão * 3"):
+       célula larga p/ não truncar; no celular ocupa a linha toda */
+    '.ov-wide{grid-column:span 2}',
+    '@media(max-width:480px){.ov-wide{grid-column:1/-1}}',
+    /* botão "↺ cálculo" só em alguns campos: reserva a faixa em todas
+       as células da grade (só quando há algum manual) p/ os inputs
+       continuarem na mesma base */
+    '.ov-grid-ini.ov-has-manual .ov-field{position:relative;padding-bottom:52px}',
+    '.ov-grid-ini .ov-field>button{position:absolute;left:0;bottom:0}',
+    '.cri-grid,.cri-atr{align-items:stretch}',
+    '.cri-grid>label,.cri-atr>label{justify-content:flex-end;min-width:0;box-sizing:border-box}',
+    '.row:has(>label){align-items:stretch}',
+    '.row>label:not(.at):not(.chip):not([style*="inline-flex"]):not([style*="display:flex"]){justify-content:flex-end}',
     '.ov-inp,.ov-grid input{min-height:44px}',
     '.ov-manual{font-size:11px;opacity:.75;border:1px solid currentColor;border-radius:999px;padding:1px 7px;white-space:nowrap}',
     '.ov-quick{margin-top:8px}',
