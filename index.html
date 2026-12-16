@@ -17062,6 +17062,7 @@ const NUVEM = (() => { 'use strict';
   var K_CONVITE = 'mesa-nuvem-convite-pendente'; // convite guardado durante o login
   var K_FICHA_CAMP = 'mesa-nuvem-ficha-campanha'; // cloudId -> campaignId (feed)
   var K_ROLAGENS = 'mesa-nuvem-rolagens';       // 'off' = não registrar as minhas
+  var K_FILA_ROLAGENS = 'mesa-nuvem-rolagens-fila'; // posts do feed p/ tentar de novo
   var K_FICHAS = 'vtm5';               // chave histórica das fichas locais
   var LIMITE_BYTES = 1900000;          // coluna aceita 2 MB; margem de folga
   var TETO_BACKUPS = 20;               // conflitos e lixeira
@@ -18135,7 +18136,10 @@ const NUVEM = (() => { 'use strict';
     sys = sysConhecido(sys) ? sys : sysOf(d);
     var out = { sys: sys, nome: nameOf(d), sub: subtituloFicha(sys, d),
       img: retratoDe(d),
-      recursos: [], stats: [] };
+      // stats = atributos (grade 3 por linha no Escudo); derivados =
+      // Defesa/CA e afins, em faixa própria abaixo da grade (nunca
+      // órfãos dentro dela — correção do print do João, 2026-12-16).
+      recursos: [], stats: [], derivados: [] };
     var R = out.recursos;
     try {
       if (sys === 'op') { var cur = isObj(d.cur) ? d.cur : {};
@@ -18153,9 +18157,9 @@ const NUVEM = (() => { 'use strict';
         if (!pdm) R.push(recurso('sn', 'Sanidade', numOuNull(cur.sn) || 0,
           mx ? mx.sn : numOuNull(mxo.sn), 'cur.sn'));
         out.stats = statsDe(d.at, ['AGI', 'FOR', 'INT', 'PRE', 'VIG']);
-        if (df !== null && df !== undefined) out.stats.push({ label: 'Defesa', valor: df });
-        if (lim) out.stats.push({ label: 'PE/turno', valor: lim });
-        out.stats.push({ label: 'Desloc.', valor: '9m' });
+        if (df !== null && df !== undefined) out.derivados.push({ label: 'Defesa', valor: df });
+        if (lim) out.derivados.push({ label: 'PE/turno', valor: lim });
+        out.derivados.push({ label: 'Desloc.', valor: '9m' });
       } else if (sys === 'fm') { var capFm = null, calcFm = null;
         try { if (typeof FM !== 'undefined' && FM && FM.load && FM.cap) {
             var antesFm = FM.getS ? FM.getS() : null;
@@ -18172,7 +18176,7 @@ const NUVEM = (() => { 'use strict';
         if (calcFm && calcFm.v) { out.stats = statsDe(calcFm.v, ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE']);
           var defFm = 10 + (calcFm.m ? calcFm.m.DES : 0) + Math.floor((d.lv || 1) / 2) +
             (calcFm.eq ? calcFm.eq.def : 0) + (calcFm.ap && calcFm.ap.def ? calcFm.ap.def : 0);
-          out.stats.push({ label: 'Defesa', valor: defFm }); }
+          out.derivados.push({ label: 'Defesa', valor: defFm }); }
         else out.stats = statsDe(d.base, ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE']);
       } else if (sys === 'vtm') { var marcas = function (arr) { return Array.isArray(arr)
             ? arr.filter(function (x) { return !x; }).length : null; };
@@ -18187,7 +18191,7 @@ const NUVEM = (() => { 'use strict';
         if (numOuNull(d.hum) !== null) R.push(recurso('hum', 'Humanidade', d.hum, 10, 'hum'));
         if (numOuNull(d.hunger) !== null) R.push(recurso('hunger', 'Fome', d.hunger, 5, 'hunger'));
         out.stats = statsDe(d.attr);
-        if (numOuNull(d.bp) !== null) out.stats.push({ label: 'Potência', valor: d.bp });
+        if (numOuNull(d.bp) !== null) out.derivados.push({ label: 'Potência', valor: d.bp });
       } else if (sys === 'rna') { var cheio = function (v, max) {
             var n = numOuNull(typeof v === 'string' ? (v.match(/-?\d+/) || [null])[0] : v);
             return n === null ? max : n; };
@@ -18195,7 +18199,7 @@ const NUVEM = (() => { 'use strict';
         R.push(recurso('mana', 'Mana', cheio(d.mana, numOuNull(d.manaMax)), numOuNull(d.manaMax), 'mana'));
         R.push(recurso('ki', 'Ki', cheio(d.ki, numOuNull(d.kiMax)), numOuNull(d.kiMax), 'ki'));
         out.stats = statsDe(d.base);
-        if (numOuNull(d.ac) !== null) out.stats.push({ label: 'CA', valor: d.ac });
+        if (numOuNull(d.ac) !== null) out.derivados.push({ label: 'CA', valor: d.ac });
       } else if (sys === 'mg') { var atMg = null;
         try { if (typeof MG !== 'undefined' && MG && MG.calcAt) atMg = MG.calcAt(cloneJson(d)); }
         catch (e) { atMg = null; }
@@ -18223,12 +18227,12 @@ const NUVEM = (() => { 'use strict';
         R.push(recurso('pv', 'PV', numOuNull(d.pv), numOuNull(d.pvMaxManual) || numOuNull(d.pvMax),
           'pv', { tmp: numOuNull(d.pvTemp) || 0 }));
         out.stats = statsDe(d.atr, ['For', 'Des', 'Con', 'Int', 'Sab', 'Car']);
-        if (numOuNull(d.caManual) !== null) out.stats.push({ label: 'CA', valor: d.caManual });
+        if (numOuNull(d.caManual) !== null) out.derivados.push({ label: 'CA', valor: d.caManual });
       } else if (sys === 'pf2e') {
         R.push(recurso('pv', 'PV', numOuNull(d.pv), numOuNull(d.pvMaxManual) || numOuNull(d.pvMax), 'pv'));
         if (numOuNull(d.pontosFoco) !== null) R.push(recurso('foco', 'Foco',
           Math.max(0, d.pontosFoco - (numOuNull(d.focoUsado) || 0)), d.pontosFoco, null));
-        if (numOuNull(d.morrendo)) out.stats.push({ label: 'Morrendo', valor: d.morrendo });
+        if (numOuNull(d.morrendo)) out.derivados.push({ label: 'Morrendo', valor: d.morrendo });
       } else if (sys === 'alien') {
         R.push(recurso('vit', 'Vida', numOuNull(d.vit), numOuNull(d.vitMaxManual) || numOuNull(d.vitMax), 'vit'));
         R.push(recurso('stress', 'Estresse', numOuNull(d.stress) || 0, numOuNull(d.stressMaxManual), 'stress'));
@@ -18314,6 +18318,33 @@ const NUVEM = (() => { 'use strict';
       quem: (nomes && nomes[linha.user_id]) || null,
       label: String(linha.label || 'Rolagem'), detail: linha.detail || null,
       result: String(linha.result || ''), createdAt: linha.created_at || null }; }
+  // Popup de rolagem (estilo C.R.I.S., pedido do João 2026-12-16): só
+  // entrada de DADO vira popup — descanso/subir de nível/gastar PE, que
+  // também moram no log, não. Heurística sobre o texto já normalizado:
+  // fórmula "d20 (14) +5 = 19", lista "[10, 9]" / "(3, 5)", "2d6" solto,
+  // ou crítico/falha no detalhe.
+  function ehRolagemDeDados(entrada) { if (!entrada) return false;
+    var txt = String(entrada.result || '') + ' ' + String(entrada.detail || '');
+    if (/cr[ií]tic|falha|sucesso|bestial|fome/i.test(txt) && /\d/.test(txt)) return true;
+    return /\bd\d+\s*\(/.test(txt) || /=\s*-?\d+/.test(txt) ||
+      /[\[(]\s*-?\d+(\s*,\s*-?\d+)+\s*[\])]/.test(txt) ||
+      /\b\d+d\d+\b/.test(txt); }
+  // Total grande do popup: o número depois do último "=", senão o
+  // primeiro número solto do resultado ("22 (18, 4)" -> 22). Sem número
+  // confiável, null e o popup mostra só o texto.
+  function totalDaRolagem(entrada) { if (!entrada) return null;
+    var txt = String(entrada.result || '');
+    var m = txt.match(/=\s*(-?\d+)(?![\d.,])/g);
+    if (m && m.length) return m[m.length - 1].replace(/=\s*/, '');
+    m = txt.match(/^\s*(-?\d+)\b/);
+    return m ? m[1] : null; }
+  // Destaque de crítico/falha quando o sistema já diz isso no texto
+  // (nunca inventa: sem a palavra, sem destaque).
+  function classeCriticoRolagem(entrada) { if (!entrada) return '';
+    var txt = String(entrada.result || '') + ' ' + String(entrada.detail || '');
+    if (/falha cr[ií]tica|bestial|💀|morte/i.test(txt)) return ' nv-roll-falha';
+    if (/cr[ií]tico|cr[ií]tica/i.test(txt)) return ' nv-roll-crit';
+    return ''; }
 
   /* ---------------- realtime Phoenix (puro) ------------------------------ */
   // Supabase Realtime fala o protocolo do Phoenix Channels por WebSocket.
@@ -18451,6 +18482,9 @@ const NUVEM = (() => { 'use strict';
     } catch (e) { /* sem app hospedeiro (Node/teste) */ }
     return []; }
   function persistirLocais() { suprimirHook = true;
+    // Escrita do sync (download/merge): absorve o log no snapshot para a
+    // rolagem que veio da nuvem não virar popup nem repost no feed.
+    try { snapshotLogsLocais(); } catch (e) { /* ignora */ }
     try { if (typeof save === 'function') { save(); return; }
       lsSet(K_FICHAS, JSON.stringify(fichasLocais())); } catch (e) {
       try { lsSet(K_FICHAS, JSON.stringify(fichasLocais())); } catch (e2) { /* ignora */ }
@@ -18600,9 +18634,40 @@ const NUVEM = (() => { 'use strict';
     '.nv-res-btns .nv-res-menos{color:var(--st-crit,#b3261e);font-weight:800}',
     '.nv-res-btns .nv-res-mais{color:var(--st-heal,#146c2e);font-weight:800}',
     '.nv-res-btns{display:flex;gap:6px}.nv-res-btns .nv-btn{flex:1;padding:8px 0;min-height:44px}',
-    '.nv-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}',
-    '.nv-stat{border:1px solid var(--line,var(--ln,#ddd));border-radius:10px;padding:3px 8px;font-size:12px;text-align:center}',
+    /* Atributos do Escudo: grade uniforme de 3 por linha, caixas de
+       largura igual e alinhadas (base de 6 colunas, cada caixa ocupa 2).
+       Contagem com resto 1 (4 Alien/MG, 7, 10 Cyberpunk/Vampiro): as
+       últimas 4 caixas ocupam 3 colunas cada — vira 2+2 em vez de um
+       órfão sozinho na última linha. */
+    '.nv-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}',
+    '.nv-stat{grid-column:span 2;border:1px solid var(--line,var(--ln,#ddd));border-radius:10px;padding:3px 4px;font-size:12px;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nv-stats-r1 .nv-stat:nth-last-child(-n+4){grid-column:span 3}',
     '.nv-stat b{display:block;font-size:15px}',
+    /* Derivados (Defesa/CA/…): faixa própria abaixo da grade, caixas
+       iguais dividindo a largura inteira — Defesa sozinha é faixa cheia. */
+    '.nv-derivados{display:flex;gap:6px;margin:0 0 8px}',
+    '.nv-derivado{flex:1 1 0;min-width:0;border:1.5px solid var(--c-accent-text,var(--acc,var(--hero-acc,var(--brand,#0b657d))));border-radius:10px;padding:4px 6px;font-size:12px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nv-derivado b{font-size:16px;margin-left:6px}',
+    /* Popup de rolagem (estilo C.R.I.S.): canto inferior, acima da
+       safe-area e da pill de conta; no celular vira faixa quase cheia
+       no rodapé. Uma instância só — rolagem nova substitui a anterior. */
+    '.nv-roll-pop{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:9993;width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:1.5px solid var(--c-accent-text,var(--acc,var(--hero-acc,var(--brand,#0b657d))));border-radius:16px;background:var(--panel,var(--pn,#fff));color:var(--ink,#222);box-shadow:0 10px 34px rgba(0,0,0,.35);padding:12px 14px}',
+    '.nv-roll-pop.nv-roll-crit{border-color:var(--st-heal,#146c2e);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 0 3px var(--st-heal,#146c2e)}',
+    '.nv-roll-pop.nv-roll-falha{border-color:var(--st-crit,#b3261e);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 0 3px var(--st-crit,#b3261e)}',
+    '.nv-roll-topo{display:flex;align-items:flex-start;gap:8px}',
+    '.nv-roll-rotulo{flex:1;min-width:0;font-weight:800;font-size:16px;line-height:1.25;overflow-wrap:anywhere}',
+    '.nv-roll-quem{display:block;font-weight:600;font-size:12px;color:var(--mute,var(--mut,#666))}',
+    '.nv-roll-fechar{flex:none;appearance:none;border:none;background:none;color:inherit;font-size:18px;line-height:1;cursor:pointer;min-width:44px;min-height:44px;margin:-10px -12px -10px 0;border-radius:12px}',
+    '.nv-roll-corpo{display:flex;align-items:center;gap:12px;margin-top:2px}',
+    '.nv-roll-detalhe{flex:1;min-width:0;font-size:14px;color:var(--mute,var(--mut,#555));overflow-wrap:anywhere}',
+    '.nv-roll-total{flex:none;font-size:40px;font-weight:900;line-height:1}',
+    '.nv-roll-crit .nv-roll-total{color:var(--st-heal,#146c2e)}',
+    '.nv-roll-falha .nv-roll-total{color:var(--st-crit,#b3261e)}',
+    '.nv-roll-selo{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-top:6px;background:var(--st-heal,#146c2e);color:var(--st-on,#fff)}',
+    '.nv-roll-falha .nv-roll-selo{background:var(--st-crit,#b3261e)}',
+    '@media(max-width:640px){.nv-roll-pop{left:12px;right:12px;width:auto}}',
+    '@media(prefers-reduced-motion:no-preference){.nv-roll-pop{animation:nv-roll-entra .22s ease-out}@keyframes nv-roll-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}',
+    '@media print{.nv-roll-pop{display:none!important}}',
     '.nv-feed{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}',
     '.nv-feed li{padding:8px 2px;border-bottom:1px solid var(--line,var(--ln,#eee));font-size:14px}',
     '.nv-feed .nv-feed-quando{color:var(--mute,var(--mut,#777));font-size:12px;white-space:nowrap}',
@@ -19706,9 +19771,25 @@ const NUVEM = (() => { 'use strict';
           fichas.forEach(function (f) { var p = porId[f.sheet.owner];
             f.donoNome = p ? p.display_name : null;
             if (f.sheet.owner === sessao.user.id) f.donoNome = f.donoNome || sessao.user.name; });
+          var rolagensAnteriores = camp.rolagens || null;
           camp.rolagens = (Array.isArray(res[3]) ? res[3] : [])
             .map(function (r) { return normalizarRolagem(r, nomes); })
             .filter(Boolean);
+          // Rolagem nova de outro jogador: popup sutil só nas telas da
+          // campanha (campanha/escudo/combate), nunca na primeira carga
+          // nem para a própria rolagem (essa já teve popup ao rolar).
+          if (rolagensAnteriores && sessao && camp.atual &&
+              camp.atual.campanha.id === id) {
+            var idsAntes = {};
+            rolagensAnteriores.forEach(function (r) { if (r.id) idsAntes[r.id] = true; });
+            var rotaPop = parseCampaignRoute(rotaAtual());
+            if (rotaPop && rotaPop.id === id) {
+              var novasAlheias = camp.rolagens.filter(function (r) {
+                return r.id && !idsAntes[r.id] && r.userId !== sessao.user.id; });
+              if (novasAlheias.length) { var ultima = novasAlheias[0];
+                mostrarPopupRolagem({ label: ultima.label, result: ultima.result,
+                    detail: ultima.detail },
+                  ultima.sheetName || ultima.quem || 'Alguém da mesa'); } } }
           camp.combates = (Array.isArray(res[4]) ? res[4] : [])
             .map(normalizarCombate).filter(Boolean);
           camp.sessoes = ordenarSessoes((Array.isArray(res[5]) ? res[5] : [])
@@ -19847,7 +19928,9 @@ const NUVEM = (() => { 'use strict';
     return prepararCompartilhamento(localId).then(function (prep) {
       return apiFetch('/rest/v1/campaign_sheets', { method: 'POST', prefer: 'return=minimal',
         body: { campaign_id: camp.atual.campanha.id, sheet_id: prep.cloudId,
-                added_by: sessao.user.id } }); })
+                added_by: sessao.user.id } })
+        .then(function (r) { registrarFichaCampanha(prep.cloudId, camp.atual.campanha.id);
+          return r; }); })
       .then(function () { camp.msg = '';
         toast('Ficha colocada na campanha!');
         return recarregarAtual(); })
@@ -19862,7 +19945,9 @@ const NUVEM = (() => { 'use strict';
     return apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' +
         encodeURIComponent(camp.atual.campanha.id) + '&sheet_id=eq.' + encodeURIComponent(sheetId),
         { method: 'DELETE', prefer: 'return=minimal' })
-      .then(function () { toast('Ficha retirada da campanha.'); return recarregarAtual(); })
+      .then(function () { var m = mapaFichaCampanha(); delete m[sheetId];
+          gravarJson(K_FICHA_CAMP, m);
+          toast('Ficha retirada da campanha.'); return recarregarAtual(); })
       .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
 
   /* ----------------- abrir ficha da campanha (3 papéis) ------------------ */
@@ -20096,9 +20181,15 @@ const NUVEM = (() => { 'use strict';
       '<span><span class="nv-agente-nome">' + escHtml(ex.nome || ficha.sheet.name || 'Sem nome') +
       '</span><br><span class="nv-sub">' + escHtml(ex.sub || SYS_NOMES[ficha.sheet.sys] || '') +
       '<br>de ' + escHtml(ficha.donoNome || 'Jogador(a)') + '</span></span></div>';
-    if (ex.stats.length) html += '<div class="nv-stats">' + ex.stats.map(function (st) {
-      return '<span class="nv-stat"><b>' + escHtml(st.valor) + '</b>' +
-        escHtml(st.label) + '</span>'; }).join('') + '</div>';
+    if (ex.stats.length) html += '<div class="nv-stats' +
+      (ex.stats.length % 3 === 1 && ex.stats.length > 1 ? ' nv-stats-r1' : '') + '">' +
+      ex.stats.map(function (st) {
+        return '<span class="nv-stat" title="' + escHtml(st.label) + '"><b>' +
+          escHtml(st.valor) + '</b>' + escHtml(st.label) + '</span>'; }).join('') + '</div>';
+    if (ex.derivados && ex.derivados.length) html += '<div class="nv-derivados">' +
+      ex.derivados.map(function (st) {
+        return '<span class="nv-derivado" title="' + escHtml(st.label) + '">' +
+          escHtml(st.label) + '<b>' + escHtml(st.valor) + '</b></span>'; }).join('') + '</div>';
     html += ex.recursos.map(function (rec) { return barraRecursoHtml(ficha, rec); }).join('');
     if (!ex.recursos.length) html += '<p class="nv-sub">Sem recursos principais ' +
       'para mostrar — abra a ficha completa.</p>';
@@ -20743,7 +20834,8 @@ const NUVEM = (() => { 'use strict';
         .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
           renderCombate(); return false; }); }
     return gravar.then(function (ok) { if (!ok) return false;
-      toast('Iniciativa de ' + cb.name + ': ' + detalhe);
+      mostrarPopupRolagem({ label: 'Iniciativa — ' + cb.name,
+        result: detalhe, detail: null }, null);
       return registrarCombateFeed(cb.sheet_id, cb.name, 'Iniciativa',
         String(rol.total), detalhe + ' · ' + camp.combateAtual.combate.name)
         .then(function () { return true; }); }); }
@@ -21266,7 +21358,7 @@ const NUVEM = (() => { 'use strict';
       try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat',
         payload: {}, ref: String(++aoVivo.ref) })); } catch (e) { /* onclose trata */ } }, 25000); }
 
-  /* ---------------- captura de rolagens (feed) --------------------------- */
+  /* ---------------- captura de rolagens (feed) + popup ------------------ */
   function logDaFicha(sh) { if (!isObj(sh)) return null;
     if (Array.isArray(sh.log)) return sh.log;
     if (Array.isArray(sh.rollLogV)) return sh.rollLogV;
@@ -21276,25 +21368,162 @@ const NUVEM = (() => { 'use strict';
       if (sh && sh.id && log) snapshotLogs[sh.id] = log.slice(); });
     try { if (typeof rollLog !== 'undefined' && Array.isArray(rollLog)) {
       snapshotRollLog = rollLog.slice(); } } catch (e) { /* sem Runarcana */ } }
+
+  /* Popup de rolagem (estilo C.R.I.S.): instância única no canto; cada
+     rolagem nova SUBSTITUI a anterior e reinicia o relógio (~6 s, pausa
+     com mouse em cima/toque segurado); X fecha. Vale para as próprias
+     rolagens em qualquer tela (com ou sem login/campanha) e, nas telas
+     de campanha/escudo/combate, para as que chegam de outros jogadores
+     (com o nome de quem rolou). Fora dessas telas, rolagem alheia não
+     interrompe. */
+  var popupRolagemEl = null, popupRolagemTimer = null;
+  function fecharPopupRolagem() { if (popupRolagemTimer) {
+      clearTimeout(popupRolagemTimer); popupRolagemTimer = null; }
+    if (popupRolagemEl && popupRolagemEl.parentNode) {
+      popupRolagemEl.parentNode.removeChild(popupRolagemEl); }
+    popupRolagemEl = null; }
+  function armarTimerPopup() { if (popupRolagemTimer) clearTimeout(popupRolagemTimer);
+    popupRolagemTimer = setTimeout(fecharPopupRolagem, 6000); }
+  function mostrarPopupRolagem(entrada, quem) {
+    if (!entrada || !navegadorReal()) return false;
+    try { injetarCss();
+      fecharPopupRolagem();
+      var total = totalDaRolagem(entrada);
+      var classe = classeCriticoRolagem(entrada);
+      var el = document.createElement('div');
+      el.className = 'nv-roll-pop' + classe;
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      var selo = classe === ' nv-roll-crit' ? '<span class="nv-roll-selo">Crítico</span>'
+        : classe === ' nv-roll-falha' ? '<span class="nv-roll-selo">Falha crítica</span>' : '';
+      el.innerHTML = '<div class="nv-roll-topo"><span class="nv-roll-rotulo">' +
+        (quem ? '<span class="nv-roll-quem">' + escHtml(quem) + '</span>' : '') +
+        escHtml(entrada.label || 'Rolagem') + '</span>' +
+        '<button type="button" class="nv-roll-fechar" aria-label="Fechar resultado da rolagem">✕</button></div>' +
+        '<div class="nv-roll-corpo"><span class="nv-roll-detalhe">' +
+        escHtml(entrada.result || '') +
+        (entrada.detail ? '<br>' + escHtml(entrada.detail) : '') + selo + '</span>' +
+        (total !== null ? '<span class="nv-roll-total">' + escHtml(total) + '</span>' : '') +
+        '</div>';
+      var fechar = el.querySelector('.nv-roll-fechar');
+      if (fechar) fechar.addEventListener('click', fecharPopupRolagem);
+      // Pausa o relógio enquanto a pessoa está lendo (mouse/toque).
+      el.addEventListener('mouseenter', function () {
+        if (popupRolagemTimer) { clearTimeout(popupRolagemTimer); popupRolagemTimer = null; } });
+      el.addEventListener('mouseleave', armarTimerPopup);
+      el.addEventListener('touchstart', function () {
+        if (popupRolagemTimer) { clearTimeout(popupRolagemTimer); popupRolagemTimer = null; } },
+        { passive: true });
+      el.addEventListener('touchend', armarTimerPopup);
+      document.body.appendChild(el);
+      popupRolagemEl = el;
+      armarTimerPopup();
+      return true; } catch (e) { return false; } }
+  // Rolagem própria capturada: popup se for dado (ou forçado, ex. OP).
+  function popupDaCaptura(entrada, forcar) {
+    if (entrada && (forcar || ehRolagemDeDados(entrada))) {
+      mostrarPopupRolagem(entrada, null); } }
+
+  /* Mapa ficha->campanha: antes só era gravado ao abrir a página da
+     campanha NESTE navegador — quem entrava pelo convite num aparelho e
+     rolava em outro (ou no PWA, que tem armazenamento próprio) nunca
+     postava no feed, e a falha era silenciosa (piloto real 2026-12-16:
+     Yanara do Davi, feed vazio no Escudo do João). Agora o mapa é
+     buscado no servidor (minhas fichas em campanhas) no login, após
+     sync e — se estiver velho — na hora da rolagem. */
+  var mapaCampanhaEm = 0, mapaCampanhaPromise = null;
+  function atualizarMapaFichaCampanha(forcar) {
+    if (!sessao || !ehHttp()) return Promise.resolve(false);
+    if (mapaCampanhaPromise) return mapaCampanhaPromise;
+    if (!forcar && Date.now() - mapaCampanhaEm < 60000) return Promise.resolve(true);
+    mapaCampanhaPromise = apiFetch('/rest/v1/campaign_sheets?added_by=eq.' +
+        encodeURIComponent(sessao.user.id) + '&select=campaign_id,sheet_id')
+      .then(function (linhas) { mapaCampanhaEm = Date.now();
+        (Array.isArray(linhas) ? linhas : []).forEach(function (l) {
+          if (l && l.sheet_id && l.campaign_id) {
+            registrarFichaCampanha(l.sheet_id, l.campaign_id); } });
+        return true; })
+      .catch(function () { return false; })
+      .then(function (ok) { mapaCampanhaPromise = null; return ok; });
+    return mapaCampanhaPromise; }
+
+  /* Fila de posts do feed: falha (offline, sessão vencida, RLS) não
+     some em silêncio — guarda p/ tentar de novo e avisa uma vez. */
+  var ultimoAvisoFeed = 0;
+  function filaRolagens() { var f = lerJson(K_FILA_ROLAGENS, []);
+    return Array.isArray(f) ? f : []; }
+  function enfileirarRolagem(item) { var f = filaRolagens();
+    f.push(item); if (f.length > 50) f = f.slice(f.length - 50);
+    gravarJson(K_FILA_ROLAGENS, f);
+    if (Date.now() - ultimoAvisoFeed > 60000) { ultimoAvisoFeed = Date.now();
+      toast('A rolagem não entrou no feed da campanha agora — guardei e ' +
+        'vou tentar de novo. Se continuar, confira sua conexão/login.'); } }
+  function postarRolagem(campaignId, sheetId, sheetName, entrada) {
+    return apiFetch('/rest/v1/campaign_rolls', { method: 'POST', prefer: 'return=minimal',
+        body: { campaign_id: campaignId, user_id: sessao.user.id,
+                sheet_id: sheetId || null,
+                sheet_name: sheetName ? String(sheetName).slice(0, 120) : null,
+                label: String(entrada.label || 'Rolagem').slice(0, 160),
+                detail: entrada.detail ? String(entrada.detail).slice(0, 500) : null,
+                result: String(entrada.result || '').slice(0, 160) } })
+      .then(function () { if (camp.atual && camp.atual.campanha.id === campaignId) {
+          tocarSinoAoVivo(); }
+        return true; }); }
   function registrarRolagem(campaignId, sheetId, sheetName, entrada, forcar) {
     if (!sessao || !campaignId || !entrada || (!forcar && !rolagensLigadas())) {
       return Promise.resolve(false); }
-    return apiFetch('/rest/v1/campaign_rolls', { method: 'POST', prefer: 'return=minimal',
-        body: { campaign_id: campaignId, user_id: sessao.user.id,
-                sheet_id: sheetId || null, sheet_name: sheetName || null,
-                label: entrada.label, detail: entrada.detail, result: entrada.result } })
-      .then(function () { if (camp.atual && camp.atual.campanha.id === campaignId) {
-          tocarSinoAoVivo(); }
-        return true; })
-      .catch(function () { return false; }); } // feed nunca quebra a rolagem
+    return postarRolagem(campaignId, sheetId, sheetName, entrada)
+      .catch(function (e) {
+        // 403/404: ficha saiu da campanha ou mapa velho — limpa o mapa
+        // dessa ficha para não insistir; o aviso continua visível.
+        if (e && (e.status === 403 || e.status === 404) && sheetId) {
+          var m = mapaFichaCampanha(); delete m[sheetId];
+          gravarJson(K_FICHA_CAMP, m); mapaCampanhaEm = 0; }
+        enfileirarRolagem({ campaignId: campaignId, sheetId: sheetId || null,
+          sheetName: sheetName || null, entrada: entrada, ts: Date.now() });
+        return false; }); }
+  var descarregandoFila = false;
+  function descarregarFilaRolagens() {
+    if (!sessao || descarregandoFila || !rolagensLigadas()) return Promise.resolve(false);
+    var f = filaRolagens().filter(function (i) {
+      return i && i.campaignId && i.entrada && Date.now() - (i.ts || 0) < 86400000; });
+    if (!f.length) { if (filaRolagens().length) gravarJson(K_FILA_ROLAGENS, []); 
+      return Promise.resolve(false); }
+    descarregandoFila = true;
+    var restantes = [];
+    var cadeia = Promise.resolve();
+    f.forEach(function (item) { cadeia = cadeia.then(function () {
+      return postarRolagem(item.campaignId, item.sheetId, item.sheetName, item.entrada)
+        .catch(function () { restantes.push(item); }); }); });
+    return cadeia.then(function () { descarregandoFila = false;
+      gravarJson(K_FILA_ROLAGENS, restantes);
+      return restantes.length < f.length; }); }
+
   function campanhaDaFichaLocal(sh) { if (!sh || !sh.id) return null;
     var entrada = estado.map[sh.id];
     if (!entrada || !entrada.cloudId) return null;
     var campaignId = mapaFichaCampanha()[entrada.cloudId];
     return campaignId ? { campaignId: campaignId, cloudId: entrada.cloudId } : null; }
+  // Posta as entradas novas de uma ficha local; se o mapa local não sabe
+  // da campanha, busca no servidor e tenta de novo (era o buraco do
+  // piloto). Sem login, só o popup (rolagem solta nunca vai p/ feed).
+  function postarEntradasDaFicha(sh, entradas) {
+    if (!sessao || viewer || !entradas.length) return;
+    var alvo = campanhaDaFichaLocal(sh);
+    if (alvo) { entradas.forEach(function (entrada) {
+        registrarRolagem(alvo.campaignId, alvo.cloudId, nameOf(sh), entrada); });
+      return; }
+    var entradaMapa = estado.map[sh.id];
+    if (!entradaMapa || !entradaMapa.cloudId) return; // ficha nunca sincronizou
+    atualizarMapaFichaCampanha(false).then(function () {
+      var alvo2 = campanhaDaFichaLocal(sh);
+      if (!alvo2) return;
+      entradas.forEach(function (entrada) {
+        registrarRolagem(alvo2.campaignId, alvo2.cloudId, nameOf(sh), entrada); }); }); }
   // Chamado a cada save local: compara o log de cada ficha com o snapshot
   // e registra as entradas novas se a ficha estiver numa campanha.
-  function capturarRolagensLocais() { if (!sessao || viewer || suprimirHook) return;
+  // O popup roda mesmo sem login (a rolagem é da pessoa, na tela dela).
+  function capturarRolagensLocais() { if (viewer || suprimirHook) return;
     fichasLocais().forEach(function (sh) { var log = logDaFicha(sh);
       if (!sh || !sh.id || !log) return;
       var anterior = snapshotLogs[sh.id];
@@ -21302,11 +21531,10 @@ const NUVEM = (() => { 'use strict';
       if (!anterior) return; // primeira vez: absorve o histórico
       var novas = diffLog(anterior, log);
       if (!novas.length) return;
-      var alvo = campanhaDaFichaLocal(sh);
-      if (!alvo) return;
-      novas.forEach(function (e) { var entrada = normalizarEntradaLog(e);
-        if (entrada) registrarRolagem(alvo.campaignId, alvo.cloudId, nameOf(sh), entrada); }); }); }
-  function capturarRolagemGmEdit() { if (!gmEdit || !sessao) return;
+      var entradas = novas.map(normalizarEntradaLog).filter(Boolean);
+      entradas.forEach(function (entrada) { popupDaCaptura(entrada); });
+      postarEntradasDaFicha(sh, entradas); }); }
+  function capturarRolagemGmEdit() { if (!gmEdit) return;
     var log = logDaFicha(gmEdit.sheet);
     if (!log) return;
     var chave = 'gm:' + gmEdit.sheetId;
@@ -21314,9 +21542,11 @@ const NUVEM = (() => { 'use strict';
     snapshotLogs[chave] = log.slice();
     if (!anterior) return;
     diffLog(anterior, log).forEach(function (e) { var entrada = normalizarEntradaLog(e);
-      if (entrada) registrarRolagem(gmEdit.campaignId, gmEdit.sheetId,
+      if (!entrada) return;
+      popupDaCaptura(entrada);
+      if (sessao) registrarRolagem(gmEdit.campaignId, gmEdit.sheetId,
         nameOf(gmEdit.sheet), entrada); }); }
-  function capturarRolagemRunarcana() { if (!sessao || viewer) return;
+  function capturarRolagemRunarcana() { if (viewer) return;
     var atual = null;
     try { if (typeof rollLog !== 'undefined' && Array.isArray(rollLog)) atual = rollLog; }
     catch (e) { /* ignora */ }
@@ -21326,13 +21556,11 @@ const NUVEM = (() => { 'use strict';
     if (!anterior) return;
     var novas = diffLog(anterior, atual);
     if (!novas.length) return;
+    var entradas = novas.map(normalizarEntradaLog).filter(Boolean);
+    entradas.forEach(function (entrada) { popupDaCaptura(entrada); });
     var sh = null;
     try { if (typeof cur !== 'undefined' && isObj(cur)) sh = cur; } catch (e) { /* ignora */ }
-    if (!sh) return;
-    var alvo = campanhaDaFichaLocal(sh);
-    if (!alvo) return;
-    novas.forEach(function (e) { var entrada = normalizarEntradaLog(e);
-      if (entrada) registrarRolagem(alvo.campaignId, alvo.cloudId, nameOf(sh), entrada); }); }
+    if (sh) postarEntradasDaFicha(sh, entradas); }
   // OP não tem log: o resultado vai para a tela (.warn). Wrap nos
   // roladores exportados + leitura do texto, com dedupe e filtro de aviso.
   function instalarWrapOp() { if (opWrapInstalado) return;
@@ -21345,7 +21573,7 @@ const NUVEM = (() => { 'use strict';
         try { setTimeout(function () { capturarResultadoOp(nome); }, 0); }
         catch (e) { /* ignora */ }
         return r; }; }); }
-  function capturarResultadoOp(origem) { if (!sessao || viewer) return;
+  function capturarResultadoOp(origem) { if (viewer) return;
     var texto = '';
     try { var aviso = document.querySelector('#app .warn');
       texto = aviso ? String(aviso.textContent || '').trim() : ''; } catch (e) { /* ignora */ }
@@ -21357,14 +21585,14 @@ const NUVEM = (() => { 'use strict';
       dmg: 'Dano', rr: 'Ritual' };
     var entrada = { label: rotulos[origem] || 'Rolagem',
       result: texto.slice(0, 160), detail: null };
+    popupDaCaptura(entrada, true);
+    if (!sessao) return;
     if (gmEdit && gmEdit.sys === 'op') {
       registrarRolagem(gmEdit.campaignId, gmEdit.sheetId, nameOf(gmEdit.sheet), entrada);
       return; }
     var sh = null;
     try { if (OP.S && isObj(OP.S)) sh = OP.S; } catch (e) { /* ignora */ }
-    if (!sh) return;
-    var alvo = campanhaDaFichaLocal(sh);
-    if (alvo) registrarRolagem(alvo.campaignId, alvo.cloudId, nameOf(sh), entrada); }
+    if (sh) postarEntradasDaFicha(sh, [entrada]); }
 
   /* ------------------------ convite ?convite=<token> --------------------- */
   function conviteHtml() { var ctx = conviteCtx || {};
@@ -22078,7 +22306,8 @@ const NUVEM = (() => { 'use strict';
         window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); setTimeout(injetarStatusBestiario, 60); });
         setTimeout(injetarStatusBestiario, 120); // carregamento direto numa rota de criador
         window.addEventListener('focus', function () { syncSePassou30s('foco'); });
-        window.addEventListener('online', function () { syncNow({ reason: 'online' }); });
+        window.addEventListener('online', function () { syncNow({ reason: 'online' });
+            atualizarMapaFichaCampanha(true).then(descarregarFilaRolagens); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
         window.addEventListener('storage', function (ev) { if (ev && ev.key === K_FICHAS && !suprimirHook) { ultimoSaveLocal = Date.now();
             carimbarEdicoes(ultimoSaveLocal);
@@ -22332,6 +22561,9 @@ const NUVEM = (() => { 'use strict';
       tratarCallback().then(function () { if (sessao) { atualizarPill();
           renderizarSeSeguro();
           upsertPerfil();
+          // Feed: mapa ficha->campanha fresco + fila de posts pendentes,
+          // sem depender de abrir a página da campanha neste aparelho.
+          atualizarMapaFichaCampanha(true).then(descarregarFilaRolagens);
           // Convite guardado antes do login: volta para a tela de aceitar.
           var pendente = lsGet(K_CONVITE);
           if (pendente && ehUuid(pendente)) mostrarConvite(pendente.toLowerCase());
@@ -22373,6 +22605,11 @@ const NUVEM = (() => { 'use strict';
     buscarEscudo: buscarEscudo, ordenarEscudo: ordenarEscudo,
     limparFeed: limparFeed, alternarRolagens: alternarRolagens,
     registrarRolagem: registrarRolagem,
+    fecharPopupRolagem: fecharPopupRolagem,
+    popupRolagemState: function () { return { aberto: !!popupRolagemEl,
+        texto: popupRolagemEl ? String(popupRolagemEl.textContent || '') : '',
+        html: popupRolagemEl ? String(popupRolagemEl.innerHTML || '') : '',
+        classe: popupRolagemEl ? popupRolagemEl.className : '' }; },
     novoCombate: alternarNovoCombate, criarCombate: criarCombate,
     abrirCombate: abrirCombate, adicionarFichaCombate: adicionarFichaCombate,
     adicionarNpc: adicionarNpc,
@@ -22497,6 +22734,8 @@ const NUVEM = (() => { 'use strict';
       subtituloFicha: subtituloFicha, nomeExibicao: nomeExibicao, diffLog: diffLog,
       normalizarEntradaLog: normalizarEntradaLog,
       formatarDataRolagem: formatarDataRolagem, normalizarRolagem: normalizarRolagem,
+      ehRolagemDeDados: ehRolagemDeDados, totalDaRolagem: totalDaRolagem,
+      classeCriticoRolagem: classeCriticoRolagem,
       montarJoinRealtime: montarJoinRealtime, parseMensagemRealtime: parseMensagemRealtime,
       retratoDe: retratoDe, retratoValido: retratoValido,
       aplicarRetrato: aplicarRetrato, bytesDataUrl: bytesDataUrl,
