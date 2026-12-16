@@ -25319,6 +25319,334 @@ const CATAPP = (() => { 'use strict';
 try { if (typeof window !== 'undefined' && window) window.CATAPP = CATAPP; } catch (e) { /* */ }
 if (typeof module !== 'undefined' && module.exports) module.exports = CATAPP._test;
 
+// Micro-interações (2026-12-16) — itens 1–5 do reel "10 detalhes de
+// design" do @jorgedaweb que faltavam no site (João: "aplica os que
+// faltam"). Os itens 6–10 (modal escurece o fundo, menu frequente abre
+// na hora, Fitts 44px, Hick, feedback <400ms) já existiam.
+//   1. Pulsar pra confirmar — sucesso (toast de copiado/adicionado/
+//      salvo, selo "Sincronizado ✓", botão Salvar/Adicionar) pulsa uma
+//      vez (~320ms, escala+brilho no acento), nunca em loop.
+//   2. Ícone com desfoque — "Copiar link" vira "✓ Copiado" com blur;
+//      estrela de favorito e Jogar/Editar trocam com desfoque rápido.
+//   3. Revelar com máscara — banner/retrato/capa/foto de criatura e
+//      imagem de modal entram com clip-path de cortina, uma vez por
+//      imagem (re-render ao vivo não repete).
+//   4. Efeito elástico — acordeão aberto pelo toque assenta com leve
+//      overshoot; modal entra com o mesmo assentamento. Sem hijack de
+//      rolagem (overscroll continua o do navegador).
+//   5. Expandir o cartão — banner da home → hub com View Transitions
+//      quando disponível (o cartão cresce para o herói do hub);
+//      sem suporte, o herói chega com fade/escala sutil.
+// Tudo transform/opacity/clip-path, ≤380ms, @media screen (impressão
+// intacta) e desligado com prefers-reduced-motion. Camada genérica por
+// observação: nenhum handler dos sistemas é tocado.
+const MICRO = (() => { 'use strict';
+
+  /* ------------------------- helpers puros ------------------------- */
+  var SUCESSO_RE = /copiad|adicionad|salvo|sincronizado|criad[oa]\b|entrou|gerado|importado|exportado|atualizado|pronto!/i;
+  var ERRO_RE = /erro|não consegui|falha|inválid|recusad/i;
+  function ehSucesso(msg) {
+    var m = String(msg || '');
+    return SUCESSO_RE.test(m) && !ERRO_RE.test(m);
+  }
+  function ehErro(msg) { return ERRO_RE.test(String(msg || '')); }
+  function ehBotaoCopiar(texto) {
+    return /^\s*(📋\s*)?copiar( link| convite)?\s*$/i.test(String(texto || ''));
+  }
+  // Trocas de ícone/rótulo que ganham o desfoque (item 2).
+  function ehToggleIcone(texto) {
+    var t = String(texto || '').trim();
+    return /^[★☆](\s|$)/.test(t) ||
+      /^(🎲\s*Jogar|✏️\s*Editar|⏸\s*Sair do Jogar|▶\s*Jogar)$/.test(t);
+  }
+  // Botões cuja ação é salvar/adicionar (item 1, confirmação local).
+  function ehBotaoConfirmacao(texto) {
+    var t = String(texto || '').trim();
+    return /^(\+\s?Inv\.?|\+?\s*Adicionar\b|Salvar\b|💾\s*Salvar)/.test(t);
+  }
+  // Máscara (item 3): cada imagem revela uma vez por sessão; re-render
+  // ao vivo com o mesmo src não pisca de novo.
+  function deveRevelar(src, vistos) {
+    if (!src) return false;
+    return !(vistos && vistos[src]);
+  }
+  // Expandir o cartão (item 5): só clique simples, sem modificador,
+  // com View Transitions e sem movimento reduzido.
+  function podeTransicao(o) {
+    o = o || {};
+    return !!(o.vt && !o.reduzido && o.botao === 0 &&
+      !o.meta && !o.ctrl && !o.shift && !o.alt && o.href &&
+      /^#[a-z0-9]+$/.test(o.href));
+  }
+
+  /* ------------------------------ CSS ------------------------------ */
+  var CSS = [
+    '@media screen{',
+    /* 1. pulsar pra confirmar: uma vez, escala + brilho no acento */
+    '@keyframes mi-pulso{0%{transform:scale(1)}35%{transform:scale(1.06);',
+    'box-shadow:0 0 0 3px var(--c-accent-fill,var(--brand,#0b657d))}',
+    '100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}',
+    '.mi-pulso{animation:mi-pulso .32s ease-out 1}',
+    /* 2. ícone com desfoque: borra, troca, desemborra */
+    '@keyframes mi-morph{0%{filter:blur(0);opacity:1;transform:scale(1)}',
+    '45%{filter:blur(3px);opacity:.45;transform:scale(.96)}',
+    '100%{filter:blur(0);opacity:1;transform:scale(1)}}',
+    '.mi-morph{animation:mi-morph .28s ease-in-out 1}',
+    /* 3. revelar com máscara: cortina da esquerda p/ direita */
+    '@keyframes mi-revela{from{clip-path:inset(0 100% 0 0);transform:scale(1.04)}',
+    'to{clip-path:inset(0 0 0 0);transform:scale(1)}}',
+    '.mi-revela{animation:mi-revela .38s ease-out 1}',
+    /* 4. elástico: assenta com overshoot leve (só transform/opacity) */
+    '@keyframes mi-elastico{0%{opacity:0;transform:translateY(-5px)}',
+    '55%{opacity:1;transform:translateY(2px)}',
+    '78%{transform:translateY(-1px)}100%{opacity:1;transform:translateY(0)}}',
+    '.mi-abriu>*:not(summary){animation:mi-elastico .34s ease-out 1}',
+    '.mi-modal-entra{animation:mi-elastico .3s ease-out 1}',
+    /* 5. expandir o cartão: herói chega (fallback) + nome da transição */
+    '@keyframes mi-chegou{from{opacity:.35;transform:scale(.985)}',
+    'to{opacity:1;transform:scale(1)}}',
+    '.mi-chegou{animation:mi-chegou .22s ease-out 1;transform-origin:top center}',
+    '.banner-card{transition:transform .15s ease-out}',
+    '.banner-card:active{transform:scale(.99)}',
+    '::view-transition-old(mi-cartao),::view-transition-new(mi-cartao){',
+    'animation-duration:.3s}',
+    /* movimento reduzido: nada disso anima */
+    '@media(prefers-reduced-motion:reduce){',
+    '.mi-pulso,.mi-morph,.mi-revela,.mi-abriu>*:not(summary),',
+    '.mi-modal-entra,.mi-chegou{animation:none!important}',
+    '.banner-card{transition:none}',
+    '::view-transition-old(mi-cartao),::view-transition-new(mi-cartao){',
+    'animation:none!important}}',
+    '}',
+    /* impressão nunca anima nem mascara */
+    '@media print{.mi-pulso,.mi-morph,.mi-revela,.mi-chegou{animation:none!important;clip-path:none!important}}'
+  ].join('');
+
+  /* --------------------------- comportamento --------------------------- */
+  function reduzido() { try {
+    return typeof matchMedia !== 'undefined' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { return false; } }
+  function injetarCss() { try {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('micro-css')) return;
+    var st = document.createElement('style');
+    st.id = 'micro-css'; st.textContent = CSS;
+    document.head.appendChild(st); } catch (e) { /* */ } }
+  function animar(el, classe, ms) { try {
+    if (!el || reduzido()) return;
+    el.classList.remove(classe);
+    void el.offsetWidth; // reinicia a animação se repetir
+    el.classList.add(classe);
+    setTimeout(function () { try { el.classList.remove(classe); }
+      catch (e) { /* */ } }, ms || 420);
+  } catch (e) { /* */ } }
+
+  var ultimoBotao = null, ultimoBotaoEm = 0;
+  var copiarPendente = null;
+  var pulsoPendente = null; // {btn, timer} aguardando possível erro
+  var pillTexto = '';
+  var imagensVistas = {};
+  var transicaoEm = 0;
+
+  function pulsarConfirmacao(toastEl) {
+    animar(toastEl, 'mi-pulso', 380);
+    if (ultimoBotao && document.contains(ultimoBotao) &&
+        Date.now() - ultimoBotaoEm < 4000)
+      animar(ultimoBotao, 'mi-pulso', 380);
+  }
+  function morphCopiar(btn) { try {
+    if (!btn || !document.contains(btn) || btn.__miCopiando) return;
+    btn.__miCopiando = true;
+    var original = btn.textContent;
+    animar(btn, 'mi-morph', 340);
+    setTimeout(function () { try {
+      if (document.contains(btn)) btn.textContent = '✓ Copiado';
+    } catch (e) { /* */ } }, reduzido() ? 0 : 130);
+    setTimeout(function () { try {
+      if (document.contains(btn) && btn.textContent === '✓ Copiado') {
+        animar(btn, 'mi-morph', 340);
+        btn.textContent = original;
+      }
+      btn.__miCopiando = false;
+    } catch (e) { btn.__miCopiando = false; } }, 1800);
+  } catch (e) { /* */ } }
+
+  function aoClicar(ev) { try {
+    var alvo = ev.target;
+    // 5. expandir o cartão (banner da home → hub)
+    var card = alvo && alvo.closest ? alvo.closest('a.banner-card') : null;
+    if (card) {
+      var href = card.getAttribute('href') || '';
+      if (podeTransicao({ vt: typeof document.startViewTransition === 'function',
+          reduzido: reduzido(), botao: ev.button, meta: ev.metaKey,
+          ctrl: ev.ctrlKey, shift: ev.shiftKey, alt: ev.altKey, href: href })) {
+        ev.preventDefault();
+        transicaoEm = Date.now();
+        var banner = card.querySelector('.banner') || card;
+        try { banner.style.viewTransitionName = 'mi-cartao'; } catch (e) { /* */ }
+        var vt = document.startViewTransition(function () {
+          location.hash = href;
+          try { if (typeof view === 'function') view(); } catch (e) { /* */ }
+          var heroi = document.querySelector('#app .top.hero,#app .hero');
+          if (heroi) { try { heroi.style.viewTransitionName = 'mi-cartao'; }
+            catch (e) { /* */ }
+            vt.__heroi = heroi; }
+        });
+        var limpar = function () { try {
+          banner.style.viewTransitionName = '';
+          if (vt.__heroi) vt.__heroi.style.viewTransitionName = '';
+        } catch (e) { /* */ } };
+        if (vt && vt.finished && vt.finished.then)
+          vt.finished.then(limpar, limpar);
+        else setTimeout(limpar, 450);
+      }
+      return;
+    }
+    var btn = alvo && alvo.closest ? alvo.closest('button') : null;
+    if (!btn || btn.disabled) return;
+    ultimoBotao = btn; ultimoBotaoEm = Date.now();
+    var texto = btn.textContent || '';
+    if (ehBotaoCopiar(texto)) copiarPendente = btn;
+    else if (ehToggleIcone(texto)) animar(btn, 'mi-morph', 340);
+    else if (ehBotaoConfirmacao(texto)) {
+      // Pulsa se nenhum erro aparecer logo em seguida (sucesso local
+      // silencioso); toast de sucesso pulsa na hora, pelo observador.
+      if (pulsoPendente) clearTimeout(pulsoPendente.timer);
+      pulsoPendente = { btn: btn, timer: setTimeout(function () {
+        pulsoPendente = null;
+        if (document.contains(btn)) animar(btn, 'mi-pulso', 380);
+      }, 260) };
+    }
+  } catch (e) { /* nunca quebrar o clique */ } }
+
+  // 4. elástico ao abrir acordeão (só abertura; fechar é seco e rápido)
+  function aoAlternar(ev) { try {
+    var det = ev.target;
+    if (det && det.tagName === 'DETAILS' && det.open)
+      animar(det, 'mi-abriu', 400);
+  } catch (e) { /* */ } }
+
+  // 3. revelar com máscara quando a imagem entra na tela
+  var observadorImg = null;
+  function revelar(img) {
+    if (!deveRevelar(img.src, imagensVistas)) return;
+    imagensVistas[img.src] = true;
+    var disparar = function () { animar(img, 'mi-revela', 440); };
+    if (typeof IntersectionObserver !== 'undefined') {
+      if (!observadorImg) observadorImg = new IntersectionObserver(
+        function (entradas) { entradas.forEach(function (en) {
+          if (en.isIntersecting) { observadorImg.unobserve(en.target);
+            if (en.target.complete) animar(en.target, 'mi-revela', 440);
+            else en.target.addEventListener('load', function () {
+              animar(en.target, 'mi-revela', 440); }, { once: true }); }
+        }); }, { threshold: 0.15 });
+      observadorImg.observe(img);
+    } else if (img.complete) disparar();
+    else img.addEventListener('load', disparar, { once: true });
+  }
+  var IMG_SEL = '.banner img,.nv-retrato-img,.nv-camp-capa,.cri-foto,' +
+    '.nv-modal img,.ex-modal img,.bk-modal img,dialog img';
+  function escanearImagens(raiz) { try {
+    if (!raiz || !raiz.querySelectorAll) return;
+    if (raiz.tagName === 'IMG' && raiz.matches && raiz.matches(IMG_SEL))
+      revelar(raiz);
+    Array.prototype.forEach.call(raiz.querySelectorAll(IMG_SEL), revelar);
+  } catch (e) { /* */ } }
+
+  function aoMutar(muts) { try {
+    muts.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes || [], function (no) {
+        if (!no || no.nodeType !== 1) return;
+        // 1+2. toast de sucesso/erro e cópia confirmada
+        var toasts = no.classList && no.classList.contains('nv-toast')
+          ? [no] : (no.querySelectorAll
+            ? Array.prototype.slice.call(no.querySelectorAll('.nv-toast')) : []);
+        toasts.forEach(function (t) {
+          if (ehErro(t.textContent)) {
+            if (pulsoPendente) { clearTimeout(pulsoPendente.timer);
+              pulsoPendente = null; }
+            copiarPendente = null;
+          } else if (ehSucesso(t.textContent)) {
+            if (pulsoPendente) { clearTimeout(pulsoPendente.timer);
+              pulsoPendente = null; }
+            pulsarConfirmacao(t);
+            if (copiarPendente && /copiad/i.test(t.textContent)) {
+              morphCopiar(copiarPendente); copiarPendente = null; }
+          }
+        });
+        // 4. modal entra assentando
+        if (no.classList && (no.classList.contains('catapp-modal') ||
+            no.classList.contains('nv-modal') ||
+            no.classList.contains('ex-caixa') ||
+            no.classList.contains('bk-caixa')))
+          animar(no, 'mi-modal-entra', 360);
+        // 3. imagens novas
+        escanearImagens(no);
+      });
+    });
+    // 1. selo de sincronização virou "Sincronizado ✓": pulsa uma vez
+    var pill = document.querySelector('.nv-pill');
+    if (pill) {
+      var txt = pill.textContent || '';
+      if (txt !== pillTexto) {
+        var virou = /Sincronizado ✓/.test(txt) &&
+          !/Sincronizado ✓/.test(pillTexto);
+        pillTexto = txt;
+        if (virou) animar(pill, 'mi-pulso', 380);
+      }
+    }
+  } catch (e) { /* */ } }
+
+  // 5 (fallback). Chegou num hub vindo da home sem View Transitions:
+  // o herói entra com fade/escala sutil. Com transição, ela já cuidou.
+  var hashAnterior = '';
+  function aoTrocarRota() { try {
+    var atual = location.hash || '';
+    var veioDaHome = hashAnterior === '' || hashAnterior === '#' ||
+      hashAnterior === '#home';
+    var ehHub = /^#[a-z0-9]+$/.test(atual) && atual !== '#home';
+    hashAnterior = atual;
+    if (!veioDaHome || !ehHub || reduzido()) return;
+    if (Date.now() - transicaoEm < 800) return;
+    setTimeout(function () {
+      var heroi = document.querySelector('#app .top.hero,#app .hero');
+      if (heroi) animar(heroi, 'mi-chegou', 300);
+    }, 30);
+  } catch (e) { /* */ } }
+
+  function navegadorReal() { try {
+      var p = typeof location !== 'undefined' ? location.protocol : '';
+      return (p === 'http:' || p === 'https:' || p === 'file:') &&
+        typeof document !== 'undefined' && !!document.body &&
+        typeof document.body.appendChild === 'function' && !!document.head;
+    } catch (e) { return false; } }
+  function init() { try {
+    if (!navegadorReal()) return; // harness de teste: módulo inerte
+    injetarCss();
+    hashAnterior = location.hash || '';
+    escanearImagens(document.body);
+    document.addEventListener('click', aoClicar, true);
+    document.addEventListener('toggle', aoAlternar, true);
+    window.addEventListener('hashchange', aoTrocarRota);
+    if (typeof MutationObserver !== 'undefined' && document.body)
+      new MutationObserver(aoMutar).observe(document.body,
+        { childList: true, subtree: true });
+  } catch (e) { /* inerte sem DOM */ } }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+
+  return { _test: { ehSucesso: ehSucesso, ehErro: ehErro,
+    ehBotaoCopiar: ehBotaoCopiar, ehToggleIcone: ehToggleIcone,
+    ehBotaoConfirmacao: ehBotaoConfirmacao, deveRevelar: deveRevelar,
+    podeTransicao: podeTransicao, CSS: CSS } };
+})();
+try { if (typeof window !== 'undefined' && window) window.MICRO = MICRO; } catch (e) { /* */ }
+if (typeof module !== 'undefined' && module.exports) module.exports = MICRO._test;
+
 addEventListener('hashchange',view);view();
 </script>
 </body>
