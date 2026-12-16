@@ -18921,7 +18921,11 @@ const NUVEM = (() => { 'use strict';
 
   function abrirModal(tipo) { if (!navegadorReal()) return;
     try { injetarCss();
-      fecharModal();
+      // CAUSA RAIZ do bug 2026-12-16: abrirRetrato guarda retratoCtx e
+      // chama abrirModal, que chamava fecharModal() zerando o contexto —
+      // ao selecionar a imagem, pronto() via retratoCtx nulo e desistia
+      // em silêncio. Abrir o modal de retrato preserva o contexto.
+      fecharModal(tipo === 'retrato');
       modalTipo = tipo === 'compartilhar' || tipo === 'retrato' ? tipo : 'conta';
       var fundo = document.createElement('div');
       fundo.className = 'nv-modal-fundo';
@@ -18949,21 +18953,39 @@ const NUVEM = (() => { 'use strict';
         else if (acao === 'share-nativo') compartilharNativo();
         else if (acao === 'share-tentar') abrirCompartilhar(shareCtx && shareCtx.localId);
         else if (acao === 'retrato-escolher') { var arq = document.getElementById('nv-retrato-file');
-          if (arq) arq.click(); }
+          if (arq) { try { arq.value = ''; } catch (e) { /* re-selecionar o mesmo arquivo dispara change */ }
+            arq.click(); }
+          else toast('Não achei o seletor de imagem. Feche e abra o retrato de novo.'); }
         else if (acao === 'retrato-salvar') salvarRetrato();
+        else if (acao === 'retrato-direto') salvarRetratoDireto();
         else if (acao === 'retrato-remover') removerRetrato();
         else if (acao === 'sair') signOut(); });
+      // Change do seletor de retrato DELEGADO no fundo: sobrevive a
+      // qualquer troca de innerHTML do modal (o listener direto no input
+      // morria no re-render e selecionar a imagem não fazia nada —
+      // bug real João+Davi, 2026-12-16).
+      fundo.addEventListener('change', function (ev) {
+        var alvo = ev.target;
+        if (!alvo || alvo.id !== 'nv-retrato-file') return;
+        var f = alvo.files && alvo.files[0];
+        try { alvo.value = ''; } catch (e) { /* permite re-selecionar o mesmo arquivo */ }
+        if (f) carregarImagemRetrato(f);
+        else mensagemModal('Nenhuma imagem foi selecionada. Toque em escolher e tente de novo.'); });
       document.body.appendChild(fundo);
       modalAberto = true;
       if (modalTipo === 'retrato') ligarCropRetrato(); } catch (e) { /* nunca quebrar o app */ }
   }
-  function fecharModal() { modalAberto = false;
-    modalTipo = 'conta'; retratoCtx = null;
+  function fecharModal(manterRetrato) { modalAberto = false;
+    modalTipo = 'conta'; if (!manterRetrato) retratoCtx = null;
     try { var fundo = document.getElementById('nv-modal-fundo');
       if (fundo && fundo.parentNode) fundo.parentNode.removeChild(fundo); } catch (e) { /* ignora */ }
   }
   function atualizarModalSeAberto() { if (!modalAberto || !navegadorReal()) return;
-    if (modalTipo === 'retrato' && retratoCtx && retratoCtx.img) return;
+    // Modal de retrato NUNCA é re-renderizado por sync/realtime: o
+    // conteúdo não depende do estado da nuvem e trocar o innerHTML
+    // destruía o <input type=file> (com o listener) enquanto a pessoa
+    // escolhia a imagem — selecionar não fazia nada (bug 2026-12-16).
+    if (modalTipo === 'retrato') return;
     try { var fundo = document.getElementById('nv-modal-fundo');
       if (!fundo) { modalAberto = false; return; }
       var email = document.getElementById('nv-email');
@@ -19192,6 +19214,7 @@ const NUVEM = (() => { 'use strict';
         'min="1" max="4" step="0.01" value="' + (ctx.zoom || 1) + '"></label>' +
         '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
         'data-nv="retrato-salvar">Salvar retrato</button>' +
+        '<button type="button" class="nv-btn" data-nv="retrato-direto">Usar sem recortar</button>' +
         '<button type="button" class="nv-btn" data-nv="retrato-escolher">Outra imagem</button></div>'; }
     else if (retratoDe(sh)) { corpo = '<p style="text-align:center">' +
         avatarRetratoHtml(nome, retratoDe(sh), '') + '</p>' +
@@ -19201,14 +19224,15 @@ const NUVEM = (() => { 'use strict';
     else { corpo = '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
         'data-nv="retrato-escolher">Escolher imagem do aparelho</button></div>'; }
     return cabeca + corpo +
-      '<input type="file" id="nv-retrato-file" accept="image/*" hidden>' +
+      '<input type="file" id="nv-retrato-file" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp" hidden>' +
       '<p class="nv-sub">A imagem é reduzida para no máximo 512×512 e ' +
       'comprimida (alvo até 150 KB) antes de salvar, para sincronizar ' +
       'rápido. Ela fica visível para quem está na campanha e para quem ' +
       'receber o link de compartilhamento da ficha.</p>' +
       '<p class="nv-status" id="nv-msg"></p>'; }
   function abrirRetrato() { var ctx = contextoRetrato();
-    if (!ctx || !ctx.editavel) return;
+    if (!ctx || !ctx.editavel) {
+      toast('Abra a ficha do personagem para adicionar o retrato.'); return; }
     retratoCtx = { fonte: ctx.fonte, sheet: ctx.sheet, img: null, zoom: 1, ox: 0, oy: 0 };
     abrirModal('retrato'); }
   function desenharCrop() { var ctx = retratoCtx;
@@ -19222,10 +19246,7 @@ const NUVEM = (() => { 'use strict';
       g.drawImage(ctx.img, r.ox, r.oy, r.dw, r.dh); } catch (e) { /* ignora */ } }
   function ligarCropRetrato() { var ctx = retratoCtx;
     if (!ctx) return;
-    try { var file = document.getElementById('nv-retrato-file');
-      if (file && file.addEventListener) file.addEventListener('change', function () {
-        var f = file.files && file.files[0];
-        if (f) carregarImagemRetrato(f); });
+    try { // o change do arquivo é delegado no fundo do modal (abrirModal)
       var zoom = document.getElementById('nv-crop-zoom');
       if (zoom && zoom.addEventListener) zoom.addEventListener('input', function () {
         var antes = recorteRetrato(ctx.img.width, ctx.img.height, 640, ctx.zoom, ctx.ox, ctx.oy);
@@ -19263,31 +19284,76 @@ const NUVEM = (() => { 'use strict';
         wrap.addEventListener('pointerup', soltar);
         wrap.addEventListener('pointercancel', soltar); }
       desenharCrop(); } catch (e) { /* ignora */ } }
+  // Foto de celular pode vir 8000px/HEIC: reduz para <=2048 antes do
+  // recorte (memória) e nunca falha em silêncio — toda falha vira
+  // mensagem no modal + toast, com a saída indicada.
+  function reduzirImagemRetrato(img) {
+    try { var w = img.width || 0, h = img.height || 0, MAX = 2048;
+      if (!w || !h || Math.max(w, h) <= MAX) return img;
+      var esc = MAX / Math.max(w, h);
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w * esc));
+      cv.height = Math.max(1, Math.round(h * esc));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      if (img.close) { try { img.close(); } catch (e) { /* bitmap */ } }
+      return cv; } catch (e) { return img; } }
   function carregarImagemRetrato(file) {
-    if (!file || !/^image\//.test(file.type || '')) {
-      mensagemModal('Escolha um arquivo de imagem (foto, desenho, print…).'); return; }
-    if (file.size > 25 * 1024 * 1024) {
-      mensagemModal('Essa imagem é grande demais (acima de 25 MB). Escolha outra.'); return; }
-    var pronto = function (img) { if (!retratoCtx) return;
-      retratoCtx.img = img; retratoCtx.zoom = 1;
-      var r = recorteRetrato(img.width, img.height, 640, 1, 0, 0);
-      retratoCtx.ox = (640 - r.dw) / 2; retratoCtx.oy = (640 - r.dh) / 2;
-      try { var fundo = document.getElementById('nv-modal-fundo');
-        if (fundo) fundo.innerHTML = '<div class="nv-modal" role="dialog" ' +
+    var nome = String((file && file.name) || '');
+    var ehHeic = /\.(heic|heif)$/i.test(nome) || /heic|heif/i.test((file && file.type) || '');
+    var pareceImagem = !!file && (/^image\//.test(file.type || '') ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(nome));
+    if (!pareceImagem) {
+      mensagemModal('Escolha um arquivo de imagem (foto, desenho, print…).');
+      toast('Isso não parece uma imagem. Escolha uma foto JPG, PNG ou WEBP.'); return; }
+    if (file.size > 40 * 1024 * 1024) {
+      mensagemModal('Essa imagem é grande demais (acima de 40 MB). Escolha outra.');
+      toast('Imagem acima de 40 MB — escolha outra.'); return; }
+    mensagemModal('Carregando imagem…');
+    var pronto = function (imgBruta) {
+      if (!retratoCtx) { toast('O editor de retrato fechou antes da imagem carregar. Abra de novo.'); return; }
+      try { var img = reduzirImagemRetrato(imgBruta);
+        if (!img || !img.width || !img.height) throw new Error('sem dimensões');
+        retratoCtx.img = img; retratoCtx.zoom = 1;
+        var r = recorteRetrato(img.width, img.height, 640, 1, 0, 0);
+        retratoCtx.ox = (640 - r.dw) / 2; retratoCtx.oy = (640 - r.dh) / 2;
+        var fundo = document.getElementById('nv-modal-fundo');
+        if (!fundo) throw new Error('modal sumiu');
+        fundo.innerHTML = '<div class="nv-modal" role="dialog" ' +
           'aria-modal="true" aria-label="Retrato do personagem">' +
-          modalRetratoHtml() + '</div>'; } catch (e) { /* ignora */ }
-      ligarCropRetrato(); };
-    var falhou = function () { mensagemModal('Não consegui abrir essa imagem. Tente outra (JPG ou PNG).'); };
+          modalRetratoHtml() + '</div>';
+        ligarCropRetrato();
+        // Canvas do recorte indisponível: salva direto, centro recortado.
+        var cv = document.getElementById('nv-crop');
+        if (!cv || !cv.getContext || !cv.getContext('2d')) salvarRetratoDireto();
+      } catch (e) { falhou(); } };
+    var falhou = function () {
+      var txt = ehHeic
+        ? 'Não consegui abrir essa foto HEIC neste aparelho. Converta para JPG (ou tire um print dela) e tente de novo.'
+        : 'Não consegui abrir essa imagem. Tente outra (JPG, PNG ou WEBP) — um print da foto também funciona.';
+      mensagemModal(txt); toast(txt); };
+    var viaImage = function (src, revogar) {
+      try { var img = new Image();
+        img.onload = function () { if (revogar) { try { URL.revokeObjectURL(src); } catch (e) {} } pronto(img); };
+        img.onerror = function () { if (revogar) { try { URL.revokeObjectURL(src); } catch (e) {} } viaReader(); };
+        img.src = src; } catch (e) { viaReader(); } };
+    var viaReader = function () {
+      try { if (typeof FileReader === 'undefined') { falhou(); return; }
+        var r = new FileReader();
+        r.onload = function () { var img = new Image();
+          img.onload = function () { pronto(img); };
+          img.onerror = falhou;
+          img.src = String(r.result || ''); };
+        r.onerror = falhou;
+        r.readAsDataURL(file); } catch (e) { falhou(); } };
+    var viaUrl = function () {
+      try { viaImage(URL.createObjectURL(file), true); }
+      catch (e) { viaReader(); } };
     try { if (typeof createImageBitmap === 'function') {
         createImageBitmap(file, { imageOrientation: 'from-image' })
           .then(pronto).catch(function () {
-            createImageBitmap(file).then(pronto).catch(falhou); });
+            createImageBitmap(file).then(pronto).catch(viaUrl); });
         return; } } catch (e) { /* cai no Image */ }
-    try { var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () { pronto(img); };
-      img.onerror = falhou;
-      img.src = url; } catch (e) { falhou(); } }
+    viaUrl(); }
   function gerarRetratoComprimido() { var ctx = retratoCtx;
     if (!ctx || !ctx.img) return null;
     var candidatas = tentativasRetrato().map(function (t) {
@@ -19308,11 +19374,20 @@ const NUVEM = (() => { 'use strict';
       hashAnterior[ctx.sheet.id] = hashSheet(ctx.sheet);
       if (sessao) agendarSync('retrato', 400); }
     atualizarBarraRetrato(); }
+  // Sem recorte manual: centro da imagem, quadrado, comprimido igual.
+  function salvarRetratoDireto() { var ctx = retratoCtx;
+    if (!ctx || !ctx.img) { toast('Escolha uma imagem primeiro.'); return; }
+    ctx.zoom = 1;
+    var r = recorteRetrato(ctx.img.width, ctx.img.height, 640, 1, 0, 0);
+    ctx.ox = (640 - r.dw) / 2; ctx.oy = (640 - r.dh) / 2;
+    salvarRetrato(); }
   function salvarRetrato() { var ctx = retratoCtx;
-    if (!ctx || !ctx.img) return;
-    var dataUrl = gerarRetratoComprimido();
+    if (!ctx || !ctx.img) { toast('Escolha uma imagem primeiro.'); return; }
+    var dataUrl = null;
+    try { dataUrl = gerarRetratoComprimido(); } catch (e) { dataUrl = null; }
     if (!dataUrl || !retratoValido(dataUrl)) {
-      mensagemModal('Não consegui preparar a imagem. Tente outra.'); return; }
+      mensagemModal('Não consegui preparar a imagem. Tente outra (JPG ou PNG).');
+      toast('Não consegui preparar a imagem. Tente outra (JPG ou PNG).'); return; }
     aplicarRetrato(ctx.sheet, dataUrl);
     // OP aberto na tela: espelha nas variáveis do cartão da aba Status.
     try { if (sysOf(ctx.sheet) === 'op' && typeof OP !== 'undefined' && OP && OP.load &&
@@ -23319,7 +23394,12 @@ const CRIATURAS = (() => { 'use strict';
   // retrato de personagem); sem canvas, aceita data URL pequena como veio.
   function setRetrato(sys, inp) { const s = st(sys);
     try { const f = inp && inp.files && inp.files[0];
-      if (!f || !s.draft || typeof FileReader === 'undefined') return;
+      try { if (inp) inp.value = ''; } catch (e) { /* re-selecionar o mesmo arquivo */ }
+      if (!f) { toast('Nenhuma imagem foi selecionada.'); return; }
+      if (!s.draft || typeof FileReader === 'undefined') {
+        toast('Não consegui anexar a imagem aqui. Reabra o formulário e tente de novo.'); return; }
+      if (!/^image\//.test(f.type || '') && !/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name || '')) {
+        toast('Isso não parece uma imagem. Escolha uma foto JPG, PNG ou WEBP.'); return; }
       const r = new FileReader();
       r.onload = () => { const url = String(r.result || '');
         const aplicar = (final) => { if (retratoOk(final)) { s.draft._retrato = final; view(sys); }
@@ -23332,9 +23412,12 @@ const CRIATURAS = (() => { 'use strict';
             cv.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 256, 256);
             aplicar(cv.toDataURL('image/jpeg', 0.82));
           } catch (e) { aplicar(url); } };
-        img.onerror = () => toast('Não foi possível ler a imagem.');
+        img.onerror = () => toast(/\.(heic|heif)$/i.test(f.name || '') || /heic|heif/i.test(f.type || '')
+          ? 'Não consegui abrir essa foto HEIC neste aparelho. Converta para JPG ou tire um print.'
+          : 'Não foi possível ler a imagem. Tente JPG ou PNG.');
         img.src = url; };
-      r.readAsDataURL(f); } catch (e) { } }
+      r.onerror = () => toast('Não foi possível ler o arquivo da imagem.');
+      r.readAsDataURL(f); } catch (e) { toast('Não foi possível ler a imagem. Tente outra.'); } }
   function limparRetrato(sys) { const s = st(sys);
     if (s.draft) { delete s.draft._retrato; view(sys); } }
 
