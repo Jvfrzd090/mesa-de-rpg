@@ -3234,8 +3234,8 @@ Sobrevivente:{pv:8,pe:2,san:8,dpv:2,dpe:1,dsan:2,pd:4,dpd:2,free:1,fl:1,n0:1,pro
 const PDX={Combatente:[6,3],Especialista:[8,4],Ocultista:[10,5]};for(const k in PDX){CL[k].pd=PDX[k][0];CL[k].dpd=PDX[k][1]}
 const PT={Combatente:{pv:20,dpv:10,pd:8,dpd:4},Especialista:{pv:16,dpv:8,pd:12,dpd:6},Ocultista:{pv:12,dpv:6,pd:16,dpd:8}};
 const PGN=["Recruta","Operador","Agente especial","Oficial de operações","Agente de elite"],PLM=[1,3,6,10,15],PPR=[0,20,50,100,200];
-const PROG=[["nex","NEX (padrão)","Livro de Regras: o NEX mede ao mesmo tempo a experiência e a exposição ao paranormal. 20 níveis, de NEX 5% a 99%."],["nivel","Nível e NEX","Sobrevivendo ao Horror, p. 98: o nível de experiência (1 a 20) define PV, PE e poderes; o NEX começa em 0% e mede só a exposição ao Outro Lado."],["modular","Evolução Modular","Arquivos Secretos 06 (regra de fã, não oficial): progressão do NEX, mas os poderes de classe viram um poder de utilidade (NEX 10% e pares) e um de combate (15% e ímpares)."],["patente","Por Patentes","Sobrevivendo ao Horror, p. 108: cinco patentes, de Recruta a Agente de elite. Fichas mais leves e personagens mais fracos; usa Pontos de Determinação (PD) no lugar de PE e Sanidade."]];
-const GX={Combatente:["Ataque Especial (2 PE, +5)","Ataque Especial (3 PE, +10)","Ataque Especial (4 PE, +15)","Ataque Especial (5 PE, +20)"],Especialista:["Eclético, Perito (2 PE, +1d6)","Perito (3 PE, +1d8)","Perito (4 PE, +1d10)","Perito (5 PE, +1d12)"],Ocultista:[1,2,3,4].map(x=>"Escolhido pelo Outro Lado ("+x+"º círculo)")};
+const PROG=[["nex","NEX (padrão)","Livro de Regras: o NEX mede ao mesmo tempo a experiência e a exposição ao paranormal. 20 níveis, de NEX 5% a 99%."],["nivel","Nível e NEX","Sobrevivendo ao Horror, p. 98: o nível de experiência (1 a 20) define PV, PE e poderes; o NEX começa em 0% e mede só a exposição ao Outro Lado."],["patente","Por Patentes","Sobrevivendo ao Horror, p. 108: cinco patentes, de Recruta a Agente de elite. Fichas mais leves e personagens mais fracos; usa Pontos de Determinação (PD) no lugar de PE e Sanidade."]];
+const MODULAR=["modular","Evolução Modular","Arquivos Secretos 06 (regra de fã, não oficial): em paralelo a qualquer sistema de progressão — os poderes de classe viram um poder de utilidade e um de combate, alternando a cada nível. Funciona também sob Nível e NEX."];const GX={Combatente:["Ataque Especial (2 PE, +5)","Ataque Especial (3 PE, +10)","Ataque Especial (4 PE, +15)","Ataque Especial (5 PE, +20)"],Especialista:["Eclético, Perito (2 PE, +1d6)","Perito (3 PE, +1d8)","Perito (4 PE, +1d10)","Perito (5 PE, +1d12)"],Ocultista:[1,2,3,4].map(x=>"Escolhido pelo Outro Lado ("+x+"º círculo)")};
 const GXP={Combatente:["Ataque Especial (1 PD, +5)","","Ataque Especial (2 PD, +10)","Ataque Especial (3 PD, +15)","Ataque Especial (4 PD, +20)"],Especialista:["Eclético, Perito (1 PD, +1d6)","","Perito (2 PD, +1d8)","Perito (3 PD, +1d10)","Perito (4 PD, +1d12)"],Ocultista:["Escolhido pelo Outro Lado (1º círculo)","","Escolhido pelo Outro Lado (2º círculo)","Escolhido pelo Outro Lado (3º círculo)","Escolhido pelo Outro Lado (4º círculo)"]};
 const PGC=[[],["A","P"],["G","P","T1"],["A","P","T2"],["G","P","T3"]];
 const CN={T:"Habilidade de trilha",P:"Poder de classe",A:"Aumento de atributo",G:"Grau de treinamento",V:"Versatilidade",T1:"Trilha (1ª habilidade)",T2:"Trilha (2ª habilidade)",T3:"Trilha (3ª ou 4ª habilidade)"};
@@ -3243,7 +3243,7 @@ const BS=[0,"T","P","A",0,"P","G","T","P","AV",0,"P","T","G","P","A",0,"P","A","
 const SVG=["Empenho","Trilha (1ª habilidade): Durão, Esperto ou Esotérico","Aumento de atributo (máx. 3)","Trilha (2ª habilidade)","Cicatrizado"];
 const NXA=[[25,"Pode testar Ocultismo mesmo sem treino; se for treinado, recebe +2 em Ocultismo. Sofre –5 em uma perícia à escolha entre Diplomacia, Enganação e Intimidação."],[35,"Escolha um atributo (exceto Presença) e some-o aos PE. Sofre –5 em uma perícia à escolha entre Atletismo, Fortitude e Reflexos."],[50,"Na próxima vez que Transcender, desenvolve afinidade com um elemento (Conhecimento, Energia, Morte ou Sangue)."],[60,"Alterações do elemento escolhido em NEX 60%, 75% e 90%: consulte Sobrevivendo ao Horror, p. 100 a 103."]];
 const STEPS=["Conceito","Atributos","Origem","Classe","Perícias","Ficha"];
-const D={step:0,nome:"",jog:"",conc:"",at:{AGI:1,FOR:1,INT:1,PRE:1,VIG:1},orig:"",amn:["",""],cls:"",cb1:"Luta",cb2:"Fortitude",free:[],perito:["",""],done:0,tab:"per",cur:{pv:0,pe:0,sn:0},L:{hab:[],com:[],inv:[],rit:[]},nt:"",defb:0,prog:"nex",lv:0,nex:0,pd:0,prest:0,prot:"",res:"",afin:"",mxo:{pv:"",pe:"",sn:""},trilha:""};
+const D={step:0,nome:"",jog:"",conc:"",at:{AGI:1,FOR:1,INT:1,PRE:1,VIG:1},orig:"",amn:["",""],cls:"",cb1:"Luta",cb2:"Fortitude",free:[],perito:["",""],done:0,tab:"per",cur:{pv:0,pe:0,sn:0},L:{hab:[],com:[],inv:[],rit:[]},nt:"",defb:0,prog:"nex",modular:0,lv:0,nex:0,pd:0,prest:0,prot:"",res:"",afin:"",mxo:{pv:"",pe:"",sn:""},trilha:""};
 let S=JSON.parse(JSON.stringify(D)),rz=0;let FWZ=false;
 
 const save=()=>{try{if(!S.id)S.id='c'+Date.now().toString(36);S.sys='op';const i=chars.findIndex(x=>x&&x.id===S.id);if(i>=0)chars[i]=S;else chars.push(S);__mesaSave()}catch(e){}};
@@ -3288,7 +3288,7 @@ if(s===0)return `<div class="card"><h2>Conceito</h2>
 <div class="row"><label>Nome do personagem<input value="${esc(S.nome)}" oninput="OP.S.nome=this.value;OP.save()"></label><label>Jogador<input value="${esc(S.jog)}" oninput="OP.S.jog=this.value;OP.save()"></label></div>
 <label>Conceito<textarea oninput="OP.S.conc=this.value;OP.save()">${esc(S.conc)}</textarea></label>
 <p class="m">Resuma em uma frase quem é seu agente: o que fazia antes de encontrar o paranormal, como reage em cenas de investigação e em cenas de ação. Todo agente começa com NEX 5% (ou nível 1).</p></div>
-<div class="card"><h2>Sistema de progressão</h2>${PROG.map(p=>`<button class="chip${S.prog===p[0]?" sel":""}" style="width:100%;margin-bottom:6px" onclick="OP.setP('${p[0]}')"><b>${p[1]}</b><div class="m">${p[2]}</div></button>`).join("")}<label style="margin:8px 0 0"><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${S.prog==="patente"||S.pd?"checked":""} ${S.prog==="patente"?"disabled":""} onchange="OP.S.pd=this.checked?1:0;OP.ch()">Jogando sem Sanidade: Pontos de Determinação (PD) no lugar de PE e Sanidade</label></div>${S.lv>maxLv()?`<div class="warn">Nível guardado (${S.lv}) acima do teto desta progressão/classe (${maxLv()}) — mantido como está; os valores usam o teto.</div>`:""}`;
+<div class="card"><h2>Sistema de progressão</h2>${PROG.map(p=>`<button class="chip${S.prog===p[0]?" sel":""}" style="width:100%;margin-bottom:6px" onclick="OP.setP('${p[0]}')"><b>${p[1]}</b><div class="m">${p[2]}</div></button>`).join("")}<button class="chip${S.modular?" sel":""}" style="width:100%;margin-bottom:6px" onclick="OP.setMod(OP.S.modular?0:1)"><b>${S.modular?"☑":"☐"} ${MODULAR[1]} (em paralelo)</b><div class="m">${MODULAR[2]}</div></button><label style="margin:8px 0 0"><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${S.prog==="patente"||S.pd?"checked":""} ${S.prog==="patente"?"disabled":""} onchange="OP.S.pd=this.checked?1:0;OP.ch()">Jogando sem Sanidade: Pontos de Determinação (PD) no lugar de PE e Sanidade</label></div>${S.lv>maxLv()?`<div class="warn">Nível guardado (${S.lv}) acima do teto desta progressão/classe (${maxLv()}) — mantido como está; os valores usam o teto.</div>`:""}`;
 if(s===1){const r=pool()-spent();return `<div class="card"><h2>Atributos</h2>
 <p class="m">Todos começam em 1 e você distribui ${pool()-Math.min(zeros(),1)} pontos. Pode reduzir um único atributo a 0 para ganhar 1 ponto extra. Máximo inicial: 3. <b style="color:var(--red)">Pontos restantes: ${r}</b></p>
 ${A.map(([k,n])=>`<div class="at"><div class="n"><b class="mono" style="font-size:14px;min-width:0">${n}</b><div class="m">${SK.filter(x=>x[1]===k).map(x=>x[0]).join(", ")}. ${EX[k]}</div></div>
@@ -3344,22 +3344,22 @@ if(t==="rit")return `<div class="card"><h2>Rituais</h2><p class="m">DT dos ritua
 return `<div class="card"><h2>Anotações</h2><textarea style="min-height:280px" oninput="OP.S.nt=this.value;OP.save()">${esc(S.nt)}</textarea></div>`}
 function renderP(){const m=mx(),c=S.cur;["pv","pe","sn"].forEach(x=>{c[x]=Math.max(0,Math.min(c[x],m[x]))});
 const T=[["sta","Status"],["per","Perícias"],["hab","Habilidades"],["com","Combate"],["inv","Inventário"],["rit","Rituais"],["not","Anotações"]];
-document.getElementById("app").innerHTML=`<div class="top hero"><div style="display:flex;align-items:center;gap:10px">${IMG?`<img src="${IMG}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top">`:""}${afk()?`<svg viewBox="0 0 24 24" width="30" height="30">${emblem(afk(),12,12,24,1)}</svg>`:""}</div><button onclick="BEDIT.opTogglePlay()">${BEDIT.opPlay?'⏸ Sair do Jogar':'🎲 Jogar'}</button>${BEDIT.opPlay?'':`<button onclick="BEDIT.opToggle()">✏️ ${BEDIT.opOpen?'Concluir edição':'Editar'}</button><button onclick="OP.edt()">Editar criação</button>`}<button class="btn ghost" data-act="print">Imprimir</button></div>${LG?`<div class="warn">${LG}</div>`:""}
+document.getElementById("app").innerHTML=`${crumbs([["Ordem Paranormal","#ordemparanormal"],["Fichas","#ordemparanormal/ficha"],esc(S.nome)||"Agente sem nome"])}<div class="top hero"><div style="display:flex;align-items:center;gap:10px">${IMG?`<img src="${IMG}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top">`:""}${afk()?`<svg viewBox="0 0 24 24" width="30" height="30">${emblem(afk(),12,12,24,1)}</svg>`:""}</div><button onclick="BEDIT.opTogglePlay()">${BEDIT.opPlay?'⏸ Sair do Jogar':'🎲 Jogar'}</button>${BEDIT.opPlay?'':`<button onclick="BEDIT.opToggle()">✏️ ${BEDIT.opOpen?'Concluir edição':'Editar'}</button><button onclick="OP.edt()">Editar criação</button>`}<button class="btn ghost" data-act="print">Imprimir</button></div>${LG?`<div class="warn">${LG}</div>`:""}
 ${BEDIT.opPlay?'':`<nav class="sheet-tabs">${T.map(([t,n])=>`<button class="${S.tab===t?"on":""}" onclick="OP.tab('${t}')">${n}</button>`).join("")}</nav>`}${BEDIT.opPlay?BEDIT.opSession():BEDIT.opPanel()+tabC()}${PWS.open?pwModal():''}${IVS.open?ivModal():''}`;if(CR)cdraw()}
 const maxLv=()=>S.cls==="Mundano"?0:S.cls==="Sobrevivente"||S.prog==="patente"?4:19;
 const lab=()=>{if(S.cls==="Mundano")return"NEX 0%";if(S.cls==="Sobrevivente")return"Estágio "+(Math.min(S.lv,4)+1);if(S.prog==="patente")return PGN[Math.min(S.lv,4)]||PGN[0];if(S.prog==="nivel")return"Nível "+(S.lv+1)+" · NEX "+S.nex+"%";return"NEX "+(S.lv<19?5*(S.lv+1):99)+"%"};
-function setP(k){S.prog=k;ch()}
+function setP(k){S.prog=k;ch()} function setMod(v){S.modular=v?1:0;ch()}
 function nx(v){S.nex=Math.max(0,Math.min(99,S.nex+v));save();render()}
 function pp(v){S.prest=Math.max(0,S.prest+v);save();render()}
 function prg(d){if(S.lv>maxLv()){LG="Nível guardado ("+S.lv+") acima do teto desta progressão/classe ("+maxLv()+") — mantido como está. Troque a classe/progressão ou ajuste o nível no painel Editar.";render();return}const a=mx();S.lv=Math.max(0,Math.min(maxLv(),S.lv+d));const b=mx();["pv","pe","sn"].forEach(x=>{S.cur[x]+=Math.max(0,b[x]-a[x])});save();render()}
-function gains(i){const c=S.cls,mod=S.prog==="modular",r=[];
-if(S.prog==="patente"){if(GXP[c][i])r.push(GXP[c][i]);PGC[i].forEach(k=>r.push(k==="P"?"Poder de "+c.toLowerCase():CN[k]));if(c==="Ocultista"&&i)r.push("2 rituais novos");return r}
+function gains(i){const c=S.cls,mod=!!S.modular,r=[];
+if(S.prog==="patente"){if(GXP[c][i])r.push(GXP[c][i]);PGC[i].forEach(k=>r.push(k==="P"?(mod?(i%2===0?"Poder de utilidade":"Poder de combate"):"Poder de "+c.toLowerCase()):CN[k]));if(c==="Ocultista"&&i)r.push("2 rituais novos");return r}
 const b=BS[i];if(b===0)r.push(GX[c][[0,4,10,16].indexOf(i)]);else[...b].forEach(k=>{if(k==="P"){if(!mod)r.push("Poder de "+c.toLowerCase())}else r.push(k==="V"&&mod?"Versatilidade (1º poder de outra trilha)":CN[k])});
 if(c==="Especialista"&&(i===7||i===14))r.push("Engenhosidade ("+(i===7?"veterano":"expert")+")");
 if(mod&&i)r.push((i+1)%2===0||i===19?"Poder de utilidade":"Poder de combate");return r}
 function PR(){const c=CL[S.cls];if(!c)return"";const M=maxLv(),n=Math.min(S.lv,M),sv=S.cls==="Sobrevivente",pt=S.prog==="patente"&&!c.n0;
 if(S.cls==="Mundano")return`<div class="card"><h2>Progressão</h2><p>NEX 0%: sem progressão. Ao atingir NEX 5%, escolha uma classe e treine com um agente experiente (NEX 20% ou mais). Você recebe +1 ponto de atributo (máx. 3) e, conforme a classe: Combatente +12 PV, +1 PE e +4 SAN; Especialista +8 PV, +2 PE e +8 SAN; Ocultista +4 PV, +3 PE e +12 SAN.</p></div>`;
-let h=`<div class="card"><h2>Progressão · ${sv?"Estágios":(PROG.find(p=>p[0]===S.prog)||[])[1]}</h2><div class="bt" style="align-items:center"><button onclick="OP.prg(-1)" ${n<=0?"disabled":""}>−</button><b class="mono" style="text-align:center">${lab()}</b><button onclick="OP.prg(1)" ${n>=M?"disabled":""}>Subir</button></div>`;
+let h=`<div class="card"><h2>Progressão · ${sv?"Estágios":(PROG.find(p=>p[0]===S.prog)||[])[1]}${S.modular?" + Evolução Modular":""}</h2><div class="bt" style="align-items:center"><button onclick="OP.prg(-1)" ${n<=0?"disabled":""}>−</button><b class="mono" style="text-align:center">${lab()}</b><button onclick="OP.prg(1)" ${n>=M?"disabled":""}>Subir</button></div>`;
 if(S.prog==="nivel"&&!sv)h+=`<h3>Exposição paranormal · NEX ${S.nex}%</h3><div class="bt">${[-1,1,2,5].map(v=>`<button onclick="OP.nx(${v})">${v>0?"+":"−"}${Math.abs(v)}%</button>`).join("")}</div><p class="m">Exposição moderada: +1%. Profunda: +2%. Total: +5%. Aprender um ritual soma o círculo dele.</p>${NXA.filter(a=>S.nex>=a[0]).map(a=>`<p><b>NEX ${a[0]}%.</b> ${a[1]}</p>`).join("")}`;
 if(pt)h+=`<h3>Patente</h3><p class="m">Limite de PD por turno: <b>${PLM[n]}</b> · Recuperação: <b>${n+1}</b> PV ou PD por ação de dormir ou relaxar · Prestígio mínimo: ${PPR[n]}</p><p>Pontos de prestígio: <b>${S.prest}</b>${n<4?(S.prest>=PPR[n+1]?" — pronto para a promoção!":` (próxima patente: ${PPR[n+1]})`):""}</p><div class="row">${[["Solução do caso",10],["Pista adicional",2],["Morte de inocente",-2],["Morte de membro do grupo",-5]].map(([t,v])=>`<button style="font-size:12px" onclick="OP.pp(${v})">${t} ${v>0?"+":"−"}${Math.abs(v)}</button>`).join("")}</div>`;
 const rows=sv?SVG:Array.from({length:M+1},(_,i)=>gains(i)),nm=i=>sv?"Estágio "+(i+1):pt?PGN[i]:S.prog==="nivel"?"Nível "+(i+1):"NEX "+(i<19?5*(i+1):99)+"%";
@@ -3559,7 +3559,7 @@ const R=":root[data-sys=\"op\"][data-el] ";
 st.textContent=`:root[data-sys="op"][data-el]{${v(e.l)}}@media (prefers-color-scheme:dark){:root[data-sys="op"][data-el]:not([data-theme="light"]){${v(e.d)}}}:root[data-sys="op"][data-el][data-theme="dark"]{${v(e.d)}}${R}body::before{content:"";position:fixed;right:-80px;top:70px;width:380px;height:380px;background:${u} center/contain no-repeat;opacity:.08;pointer-events:none}${R}.w{position:relative;z-index:1}${R}h2{border-left:0;padding-left:0}${R}h2::before{content:"";display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-2px;background:${u} center/contain no-repeat}${e.x.replace(/(^|\})([^{}]+)\{/g,(m,a,b)=>a+R+b+"{")}`}
 function saf(k){S.afin=k;save();render()}
 const afCard=()=>nexv()>=50?`<div class="card"><h2>Afinidade elemental</h2><p class="m" style="margin-top:-6px">${S.afin?"A ficha adota as cores e os ornamentos do elemento.":"Acima de NEX 50%, o agente assume afinidade com um elemento. Escolha para adaptar a ficha."}</p><div class="g">${Object.keys(ELX).map(k=>`<button class="chip${S.afin===k?" sel":""}" style="border-color:${ELX[k].c}" onclick="OP.saf('${k}')"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px">${emblem(k,12,12,24,1)}</svg><b>${k}</b></button>`).join("")}</div>${S.afin?`<button style="margin-top:8px" onclick="OP.saf('')">Remover afinidade</button>`:""}</div>`:"";
-function render(){applyEl();if(S.done&&!FWZ)return renderP();document.getElementById("app").innerHTML=`<div class="top hero"><h1>C.R.I.S.<small>CRIADOR DE FICHAS · ORDEM PARANORMAL RPG</small></h1><button onclick="OP.rst()">${rz?"Confirmar reinício?":"Nova ficha"}</button></div>
+function render(){applyEl();if(S.done&&!FWZ)return renderP();document.getElementById("app").innerHTML=`${crumbs([["Ordem Paranormal","#ordemparanormal"],["Fichas","#ordemparanormal/ficha"],"Criação de personagem"])}<div class="top hero"><h1>C.R.I.S.<small>CRIADOR DE FICHAS · ORDEM PARANORMAL RPG</small></h1><button onclick="OP.rst()">${rz?"Confirmar reinício?":"Nova ficha"}</button></div>
 <nav>${STEPS.map((n,i)=>`<button class="${i===S.step?"on":""}" onclick="OP.go(${i})">${i+1}. ${n}</button>`).join("")}</nav>${view()}
 <div class="row" style="margin-top:8px"><button onclick="OP.go(${Math.max(0,OP.S.step-1)})" ${S.step===0?"disabled":""}>← Voltar</button><button onclick="OP.go(${Math.min(5,OP.S.step+1)})" ${S.step===5?"disabled":""}>Avançar →</button></div>
 <p class="m" style="margin-top:16px">Versão 1.9 · Livro de Regras v1.3, Sobrevivendo ao Horror e Arquivos Secretos. A ficha é salva automaticamente neste navegador.</p>`;if(rz)setTimeout(()=>{rz=0},4000)}
@@ -3674,12 +3674,12 @@ ${subs.length ? `<div class="g" style="margin-bottom:8px">${subs.map((s, i) => `
 </div></div>`;
 }
 
-function labOf(c){if(!c||!c.cls)return'';if(c.cls==='Mundano')return'NEX 0%';if(c.cls==='Sobrevivente')return'Estágio '+((c.lv|0)+1);if(c.prog==='patente')return PGN[c.lv]||PGN[0];if(c.prog==='nivel')return'Nível '+((c.lv|0)+1)+' · NEX '+((c.nex|0))+'%';return'NEX '+(((c.lv|0))<19?5*((c.lv|0)+1):99)+'%'}
-function normOp(c){if(!c.at||typeof c.at!=='object')c.at={AGI:1,FOR:1,INT:1,PRE:1,VIG:1};else for(const a of['AGI','FOR','INT','PRE','VIG'])if(typeof c.at[a]!=='number')c.at[a]=1;if(!c.L||typeof c.L!=='object')c.L={hab:[],com:[],inv:[],rit:[]};for(const k of['hab','com','inv','rit'])if(!Array.isArray(c.L[k]))c.L[k]=[];if(!c.cur||typeof c.cur!=='object')c.cur={pv:0,pe:0,sn:0};return c}
+function labOf(c){if(!c||!c.cls)return'';const _mod=c.modular||c.prog==='modular',_suf=_mod?' + Evolução Modular':'';if(c.cls==='Mundano')return'NEX 0%';if(c.cls==='Sobrevivente')return'Estágio '+((c.lv|0)+1)+_suf;if(c.prog==='patente')return(PGN[Math.min(c.lv|0,4)]||PGN[0])+_suf;if(c.prog==='nivel')return'Nível '+((c.lv|0)+1)+' · NEX '+((c.nex|0))+'%'+_suf;return'NEX '+(((c.lv|0))<19?5*((c.lv|0)+1):99)+'%'+_suf}
+function normOp(c){if(c.prog==='modular'){c.prog='nex';c.modular=1}if(!['nex','nivel','patente'].includes(c.prog))c.prog='nex';c.modular=c.modular?1:0;if(!c.at||typeof c.at!=='object')c.at={AGI:1,FOR:1,INT:1,PRE:1,VIG:1};else for(const a of['AGI','FOR','INT','PRE','VIG'])if(typeof c.at[a]!=='number')c.at[a]=1;if(!c.L||typeof c.L!=='object')c.L={hab:[],com:[],inv:[],rit:[]};for(const k of['hab','com','inv','rit'])if(!Array.isArray(c.L[k]))c.L[k]=[];if(!c.cur||typeof c.cur!=='object')c.cur={pv:0,pe:0,sn:0};return c}
 function blankOp(){const b=JSON.parse(JSON.stringify(D));b.id='c'+Date.now().toString(36);b.sys='op';return b}
 function loadOp(c){S=normOp(c);for(const k of Object.keys(D)){if(S[k]===undefined)S[k]=JSON.parse(JSON.stringify(D[k]))}S.sys='op';if(!S.id)S.id='c'+Date.now().toString(36);IMG=S.img||'';IMS=S.imgsrc||''}
 function openOp(c,criar){loadOp(c);FWZ=!!criar;if(criar){S.step=0}render()}
-return{get S(){return S},get CF(){return CF},get RF(){return RF},get IMS(){return IMS},get IMG(){return IMG},D,A,SK,EX,ORIG,SRC,CL,PROG,CAT,RIT,MD,REL,CG,SRN,calc,maxLv,lab,labOf,rdm,tot,dfn,mx,fcat,W,mods,norm:normOp,slots,trained,free,locked,osk,pending,go,adj,setO,setC,tg,rst,ch,fin,edt,tab,bar,rsk,rat,atk,dmg,la,ld,lf,ci,ar,rx,re_,rr,am,rm,prg,nx,pp,setP,saf,pick,copen,rmi,csv,ccl,car,czm,cpd,cpm,cpu,rdd,cl,rcl,save,render,blank:blankOp,load:loadOp,open:openOp,gains,PR,PWD,TRC,PWN,PWS,pwOpen,pwClose,pwTab,pwSub,pwTog,pwAdd,pwModal,pwListHtml,IVS,ivOpen,ivClose,ivTab,ivModal};
+return{get S(){return S},get CF(){return CF},get RF(){return RF},get IMS(){return IMS},get IMG(){return IMG},D,A,SK,EX,ORIG,SRC,CL,PROG,MODULAR,CAT,RIT,MD,REL,CG,SRN,calc,maxLv,lab,labOf,rdm,tot,dfn,mx,fcat,W,mods,norm:normOp,slots,trained,free,locked,osk,pending,go,adj,setO,setC,tg,rst,ch,fin,edt,tab,bar,rsk,rat,atk,dmg,la,ld,lf,ci,ar,rx,re_,rr,am,rm,prg,nx,pp,setP,setMod,saf,pick,copen,rmi,csv,ccl,car,czm,cpd,cpm,cpu,rdd,cl,rcl,save,render,blank:blankOp,load:loadOp,open:openOp,gains,PR,PWD,TRC,PWN,PWS,pwOpen,pwClose,pwTab,pwSub,pwTog,pwAdd,pwModal,pwListHtml,IVS,ivOpen,ivClose,ivTab,ivModal};
 
 })();
 const opblank=()=>OP.blank();
@@ -15922,6 +15922,8 @@ const BEDIT = (() => {
   // Trocar a progressão NÃO zera mais o nível (o wizard zera; aqui mantém,
   // só limita ao teto da nova progressão/classe).
   function opProg(v) { if (!opOk()) return; const b = OP.mx(); OP.S.prog = v; OP.S.lv = Math.min(OP.S.lv | 0, OP.maxLv()); opGain(b); opPersist(); }
+  // Evolução Modular é paralela: interruptor combinável com qualquer base.
+  function opModular(on) { if (!opOk()) return; OP.S.modular = on ? 1 : 0; opPersist(); }
   function opPd(on) { if (!opOk()) return; const b = OP.mx(); OP.S.pd = on ? 1 : 0; opGain(b); opPersist(); }
   function opLevel(v) { if (!opOk()) return; const n = num(v, 0, OP.maxLv()); if (n === null) { OP.render(); return; } const b = OP.mx(); OP.S.lv = n; opGain(b); opPersist(); }
   function opCur(x, v) { if (!opOk()) return; const n = num(v, 0, 9999); if (n === null) { OP.render(); return; } OP.S.cur[x] = n; opPersist(); }
@@ -15952,6 +15954,7 @@ const BEDIT = (() => {
     // Progressão e nível direto
     h += `<h3>Progressão</h3><div class="row">${selField('Sistema de progressão', `onchange="BEDIT.opProg(this.value)"`, OP.PROG.map(p => [p[0], p[1]]), S.prog || 'nex')}
     <label>${esc(OP.lab())} — nível direto (0–${OP.maxLv()})<input type="number" min="0" max="${OP.maxLv()}" value="${S.lv | 0}" onchange="BEDIT.opLevel(this.value)"></label></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${S.modular ? 'checked' : ''} onchange="BEDIT.opModular(this.checked)"> <span><b>Evolução Modular</b> (em paralelo — Arquivos Secretos 06, regra de fã): poderes de classe viram utilidade/combate alternando, sob qualquer progressão, inclusive Nível e NEX.</span></label>
     <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${S.prog === 'patente' || S.pd ? 'checked' : ''} ${S.prog === 'patente' ? 'disabled' : ''} onchange="BEDIT.opPd(this.checked)"> Jogando sem Sanidade: Pontos de Determinação (PD) no lugar de PE e Sanidade</label>`;
     if (S.prog === 'nivel') h += `<div class="row"><label>NEX de exposição (%)<input type="number" min="0" max="99" value="${S.nex | 0}" onchange="BEDIT.opNum('nex',this.value,0,99)"></label></div>`;
     if (S.prog === 'patente') h += `<div class="row"><label>Pontos de prestígio<input type="number" min="0" value="${S.prest | 0}" onchange="BEDIT.opNum('prest',this.value,0,99999)"></label></div>`;
@@ -16054,7 +16057,7 @@ const BEDIT = (() => {
     let h = `<div class="noprint"><div class="sess-grid">` +
       res('pv', 'PV', `<div class="sess-amt"><input type="number" min="0" value="${opAmt}" onchange="BEDIT.opAmtSet(this.value)" aria-label="Quantidade de dano ou cura"><button onclick="BEDIT.opAmtApply(-1)">Dano</button><button onclick="BEDIT.opAmtApply(1)">Curar</button></div>`) +
       res('pe', peLab) + (m.pdm ? '' : res('sn', 'Sanidade')) + `</div>`;
-    h += `<div class="card sess-card"><p class="m" style="margin:0">Defesa <b>${OP.dfn()}</b> · Deslocamento 9m · Limite de ${peLab}/turno <b>${k.lim}</b> · DT dos rituais <b>${10 + k.lim + (S.at.PRE || 0)}</b>${S.prot ? `<br>Proteção: ${esc(S.prot)}` : ''}${S.res ? `<br>Resistências: ${esc(S.res)}` : ''}</p></div>`;
+    h += `<div class="card sess-card"><p class="m" style="margin:0">Defesa <b>${OP.dfn()}</b> · Deslocamento 9m · Limite de ${peLab}/turno <b>${k.lim}</b> · DT dos rituais <b>${10 + k.lim + (S.at.PRE || 0)}</b>${S.modular ? ' · Evolução Modular' : ''}${S.prot ? `<br>Proteção: ${esc(S.prot)}` : ''}${S.res ? `<br>Resistências: ${esc(S.res)}` : ''}</p></div>`;
     // Ataques (S.L.com é a lista de ataques da aba Combate; não há flag
     // de equipado no OP, então todos aparecem)
     const com = S.L.com || [];
@@ -16092,7 +16095,7 @@ const BEDIT = (() => {
     rnaClsAdd, rnaClsDel, rnaLevel, rnaSkill, rnaSv, rnaLang, rnaOfi, rnaHerAdd, rnaHerDel,
     aflLines, ofiCalc, ofiNivel, ofiValorPO, rnaOfiLv, rnaOfiEsp, rnaOfiForm, rnaOfiCalcSet, rnaOfiQ,
     wizSoftPick, wizSoftMethod, wizSoftRoll,
-    opToggle, opPanel, opSet, opNum, opAt, opAtAdj, opOrig, opAmn, opCls, opProg,
+    opToggle, opPanel, opSet, opNum, opAt, opAtAdj, opOrig, opAmn, opCls, opProg, opModular,
     opPd, opLevel, opCur, opOv, opSkill, opPerito,
     opTogglePlay, opSetPlay, opSession, opStep, opAmtSet, opAmtApply,
     opCast, opRitCost, opRest,
@@ -18031,7 +18034,8 @@ const NUVEM = (() => { 'use strict';
       else if (d.prog === 'patente') add(OP_PATENTES[Math.min(lv, 4)]);
       else if (d.prog === 'nivel') { add('Nível ' + (lv + 1));
         if (d.nex !== undefined && d.nex !== null && d.nex !== '') add('NEX ' + d.nex + '%'); }
-      else add('NEX ' + (lv < 19 ? 5 * (lv + 1) : 99) + '%'); }
+      else add('NEX ' + (lv < 19 ? 5 * (lv + 1) : 99) + '%');
+      if (d.modular || d.prog === 'modular') add('Evolução Modular'); }
     else if (sys === 'mg') { add(d.ocu); if (d.lvl) add('Nível ' + d.lvl); }
     else if (sys === 'hh') { add(d.raca);
       add(d.tipo === 'kek' ? d.kekclasse : (d.sub || d.classe));
@@ -25726,6 +25730,45 @@ const CRISIMP = (() => {
     return idx;
   }
 
+  // Modelo da ficha no C.R.I.S.: palpite p/ pré-selecionar na prévia;
+  // quem confirma é o usuário (o C.R.I.S. nem sempre diz o modelo).
+  function palpiteModelo(doc) {
+    const poderes = (doc.powers || []).map((x) => normNome(x.name));
+    const modular = poderes.some((n) => n.includes('utilidade')) &&
+      poderes.some((n) => n.includes('combate')) ? 1 : 0;
+    let prog = 'nex', motivo = 'NEX como progressão padrão';
+    if (doc.pdMode || doc.isPdOn) {
+      prog = 'patente'; motivo = 'ficha usa Pontos de Determinação (PD)';
+    } else if (doc.isNexLevelOn) {
+      prog = 'nivel'; motivo = 'ficha separa nível de experiência e NEX';
+    }
+    return { prog, modular, motivo };
+  }
+  // Aplica o modelo escolhido: base + modular; nível/patente derivados do
+  // NEX importado (lv já vem do NEX; patente limita a 0-4 pelo prestígio/
+  // patente nomeada quando houver, senão pela faixa do NEX).
+  const PATENTES = ['Recruta', 'Operador', 'Agente especial',
+    'Oficial de operações', 'Agente de elite'];
+  function aplicarModelo(f, modelo, doc) {
+    const m = modelo || {};
+    f.prog = ['nex', 'nivel', 'patente'].includes(m.prog) ? m.prog : 'nex';
+    f.modular = m.modular ? 1 : 0;
+    if (f.prog === 'patente') {
+      const ix = PATENTES.findIndex((n) =>
+        normNome(n) === normNome(doc && doc.patent));
+      f.lv = ix >= 0 && (num(doc && doc.prestigePoints, 0) > 0 || doc.pdMode || doc.isPdOn)
+        ? ix : Math.max(0, Math.min(4, Math.floor((f.lv || 0) / 4)));
+      f.pd = 1;
+    } else if (f.prog === 'nivel') {
+      f.lv = Math.max(0, Math.min(19, f.lv || 0)); // nível = faixa do NEX
+      if (!(doc && (doc.pdMode || doc.isPdOn))) f.pd = 0;
+    } else {
+      f.lv = Math.max(0, Math.min(19, f.lv || 0));
+      if (!(doc && (doc.pdMode || doc.isPdOn))) f.pd = 0;
+    }
+    return f;
+  }
+
   // Mapeador defensivo: doc plano do C.R.I.S. -> ficha OP.
   // cat: {PWD,RIT,CAT,ORIG,CL,SK}; blank: opblank(); calcDe(ficha)->{pv,pe,sn,df}
   function mapear(doc, cat, blank, calcDe) {
@@ -25908,7 +25951,7 @@ const CRISIMP = (() => {
       rituais: f.L.rit.length, rituaisCasados: ritCasados,
       ataques: f.L.com.length, itens: f.L.inv.length,
       itensCasados: invCasados };
-    return { ficha: f, avisos, contagens,
+    return { ficha: f, avisos, contagens, modelo: palpiteModelo(doc), doc,
       fotoUrl: doc.sheetPictureURL || '' };
   }
 
@@ -26035,6 +26078,23 @@ const CRISIMP = (() => {
       c.rituais + ' rituais (' + c.rituaisCasados + ' do catálogo) · ' +
       c.ataques + ' ataques · ' + c.itens + ' itens (' + c.itensCasados +
       ' do catálogo)</p>' +
+      '<fieldset class="crisimp-modelo"><legend>Qual modelo essa ficha ' +
+      'usa no C.R.I.S.?</legend><p class="m">Pré-selecionei ' +
+      esc({ nex: 'NEX (padrão)', nivel: 'Nível e NEX',
+        patente: 'Por Patentes' }[pendente.modelo.prog]) + ' porque ' +
+      esc(pendente.modelo.motivo) + ' — confirme ou troque; isso define ' +
+      'PV/PE/poderes da ficha criada.</p>' +
+      [['nex', 'NEX (padrão)'], ['nivel', 'Nível e NEX'],
+       ['patente', 'Por Patentes']].map(([v, n]) =>
+        '<label style="display:flex;gap:6px;align-items:center">' +
+        '<input type="radio" name="crisimp-prog" value="' + v + '"' +
+        (pendente.modelo.prog === v ? ' checked' : '') +
+        ' style="width:auto"> ' + n + '</label>').join('') +
+      '<label style="display:flex;gap:6px;align-items:center">' +
+      '<input type="checkbox" id="crisimp-modular" style="width:auto"' +
+      (pendente.modelo.modular ? ' checked' : '') +
+      '> <span><b>Evolução Modular</b> (em paralelo, regra de fã AS06)' +
+      '</span></label></fieldset>' +
       (pendente.avisos.length
         ? '<ul class="m">' + pendente.avisos.map((a) =>
             '<li>' + esc(a) + '</li>').join('') + '</ul>' : '') +
@@ -26065,6 +26125,13 @@ const CRISIMP = (() => {
     if (!pendente) return;
     const btn = document.querySelector('#crisimp-criar');
     if (btn) { btn.disabled = true; btn.textContent = 'Criando…'; }
+    const sel = document.querySelector(
+      'input[name="crisimp-prog"]:checked');
+    const modEl = document.querySelector('#crisimp-modular');
+    aplicarModelo(pendente.ficha,
+      { prog: sel ? sel.value : pendente.modelo.prog,
+        modular: modEl ? (modEl.checked ? 1 : 0) : pendente.modelo.modular },
+      pendente.doc);
     const f = OP.norm(Object.assign(opblank(), pendente.ficha));
     f.id = 'c' + Date.now().toString(36);
     if (pendente.fotoUrl) {
@@ -26121,7 +26188,7 @@ const CRISIMP = (() => {
     else init();
   }
 
-  return { _test: { extrairId, converter, documentoPlano, mapear,
+  return { _test: { extrairId, converter, documentoPlano, mapear, palpiteModelo, aplicarModelo,
     erroAmigavel, normNome, semHtml, API, CSS } };
 })();
 try { if (typeof window !== 'undefined' && window) window.CRISIMP = CRISIMP; } catch (e) { /* */ }
