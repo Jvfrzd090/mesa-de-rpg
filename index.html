@@ -25647,6 +25647,486 @@ const MICRO = (() => { 'use strict';
 try { if (typeof window !== 'undefined' && window) window.MICRO = MICRO; } catch (e) { /* */ }
 if (typeof module !== 'undefined' && module.exports) module.exports = MICRO._test;
 
+// Importar do C.R.I.S. (2026-12-16) — colar link/ID do agente, prévia,
+// criar ficha sys:'op'. Descoberta: o C.R.I.S. guarda fichas no Firestore
+// público (projeto cris-ordem-paranormal, coleção characters) e o REST
+// responde com Access-Control-Allow-Origin ecoando a origem — busca direta
+// do navegador, sem servidor, sem senha, somente leitura do link colado.
+// Fallback: colar o JSON (Firestore cru ou já convertido) se a rede/CORS
+// falhar um dia. Recurso não oficial; nada é enviado ao C.R.I.S.
+const CRISIMP = (() => {
+  'use strict';
+  const API = 'https://firestore.googleapis.com/v1/projects/cris-ordem-paranormal/databases/(default)/documents/characters/';
+  const CSS = `
+.crisimp-modal{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.62)}
+.crisimp-box{background:var(--pn,#1c1a17);color:var(--ink,#eee);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px}
+@media(min-width:640px){.crisimp-modal{align-items:center}.crisimp-box{border-radius:16px}}
+.crisimp-box h2{margin:0 0 6px}.crisimp-box input,.crisimp-box textarea{width:100%;min-height:44px;font-size:16px}
+.crisimp-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.crisimp-acoes .btn{min-height:44px}
+.crisimp-erro{color:var(--st-crit,#e5534b)}
+.crisimp-previa{border:1px solid var(--ln,#444);border-radius:12px;padding:12px;margin-top:12px}
+@media print{.crisimp-modal{display:none!important}}`;
+
+  const normNome = (s) => String(s || '').normalize('NFD')
+    .replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const semHtml = (s) => String(s || '')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  const num = (v, d) => (v == null || v === '' || isNaN(+v)) ? d : +v;
+
+  // Link/ID -> ID do agente (20 chars alfanuméricos no C.R.I.S.; aceita
+  // qualquer token razoável para não quebrar se o formato mudar).
+  function extrairId(texto) {
+    const t = String(texto || '').trim();
+    if (!t) return null;
+    const m = t.match(/agente\/([A-Za-z0-9_-]{6,64})/);
+    if (m) return m[1];
+    if (/^[A-Za-z0-9_-]{6,64}$/.test(t)) return t;
+    return null;
+  }
+
+  // Firestore REST -> objeto plano (stringValue/integerValue/mapValue/...).
+  function converter(v) {
+    if (!v || typeof v !== 'object') return v;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return parseInt(v.integerValue, 10);
+    if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('nullValue' in v) return null;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('mapValue' in v) {
+      const o = {}, f = (v.mapValue && v.mapValue.fields) || {};
+      for (const k in f) o[k] = converter(f[k]);
+      return o;
+    }
+    if ('arrayValue' in v)
+      return ((v.arrayValue && v.arrayValue.values) || []).map(converter);
+    return v;
+  }
+  function documentoPlano(json) {
+    if (!json || typeof json !== 'object') return null;
+    if (json.fields && typeof json.fields === 'object') {
+      const o = {};
+      for (const k in json.fields) o[k] = converter(json.fields[k]);
+      return o;
+    }
+    if (json.name || json.className || json.attributes) return json; // já plano
+    return null;
+  }
+
+  function indicePorNome(lista, nomeDe) {
+    const idx = {};
+    (lista || []).forEach((x) => {
+      const n = normNome(nomeDe(x));
+      if (n && !(n in idx)) idx[n] = x;
+    });
+    return idx;
+  }
+
+  // Mapeador defensivo: doc plano do C.R.I.S. -> ficha OP.
+  // cat: {PWD,RIT,CAT,ORIG,CL,SK}; blank: opblank(); calcDe(ficha)->{pv,pe,sn,df}
+  function mapear(doc, cat, blank, calcDe) {
+    const avisos = [], naoMapeado = [];
+    const f = blank();
+    f.sys = 'op'; f.done = 1; f.tab = 'sta';
+    f.nome = String(doc.name || '').trim() || 'Agente importado';
+    f.jog = String(doc.player || '').trim();
+    const classes = Object.keys(cat.CL || {});
+    const cls = classes.find((c) => normNome(c) === normNome(doc.className));
+    if (cls) f.cls = cls;
+    else if (doc.className) {
+      avisos.push('Classe "' + doc.className + '" não está no catálogo — ' +
+        'escolha a classe na ficha (Editar).');
+      naoMapeado.push('Classe no C.R.I.S.: ' + doc.className);
+    }
+    const orig = (cat.ORIG || []).find((o) =>
+      normNome(o[0]) === normNome(doc.backgroundName));
+    if (orig) f.orig = orig[0];
+    else if (doc.backgroundName) {
+      avisos.push('Origem "' + doc.backgroundName + '" não casou com o ' +
+        'catálogo — ficou nas anotações.');
+      naoMapeado.push('Origem no C.R.I.S.: ' + doc.backgroundName);
+    }
+    // NEX: "40%" -> lv 7 (NEX = 5*(lv+1), teto 99 no lv 19)
+    const nex = num(String(doc.nexString || doc.nex || '').replace('%', ''), NaN);
+    if (!isNaN(nex) && nex > 0) {
+      f.nex = nex;
+      f.lv = Math.max(0, Math.min(19, Math.round(nex / 5) - 1));
+      if (nex >= 99) f.lv = 19;
+    }
+    f.prog = 'nex';
+    if (doc.pdMode) f.pd = 1;
+    const at = doc.attributes || {};
+    f.at = { AGI: num(at.dex, 1), FOR: num(at.str, 1), INT: num(at.int, 1),
+      PRE: num(at.pre, 1), VIG: num(at.con, 1) };
+    f.cur = { pv: num(doc.currentPv, 0),
+      pe: num(doc.pdMode ? doc.currentPd : doc.currentPe, 0),
+      sn: num(doc.currentSan, 0) };
+    f.prest = num(doc.prestigePoints, 0);
+    f.prot = String(doc.currentProtection || '').trim();
+    f.res = String(doc.resistances || '').trim() ||
+      [doc.resistencias && Object.keys(doc.resistencias).length
+        ? 'Resistências: ' + JSON.stringify(doc.resistencias) : '',
+       (doc.imunidades || []).length
+        ? 'Imunidades: ' + doc.imunidades.join(', ') : '',
+       (doc.vulnerabilidades || []).length
+        ? 'Vulnerabilidades: ' + doc.vulnerabilidades.join(', ') : '']
+        .filter(Boolean).join('\n');
+    // Perícias: treinada (grau>=5) entra em free[] se não vier de origem/
+    // classe; grau Veterano/Expert e bônus além do grau não têm campo no
+    // nosso modelo — vão para anotações com aviso (nada some em silêncio).
+    const nomesSk = indicePorNome(cat.SK, (s) => s[0]);
+    const graus = [];
+    f.free = [];
+    (doc.skills || []).forEach((s) => {
+      const grau = num(s.trainingDegree, 0);
+      if (!grau) return;
+      const conhecida = nomesSk[normNome(s.name)];
+      const nome = conhecida ? conhecida[0] : s.name;
+      if (!conhecida) naoMapeado.push('Perícia fora do catálogo: ' + s.name);
+      else f.free.push(nome);
+      const extra = num(s.bonus, grau) - grau;
+      if (grau > 5 || extra)
+        graus.push(nome + ': grau +' + grau +
+          (extra ? ', bônus +' + extra + ' além do grau' : ''));
+    });
+    if (graus.length) {
+      avisos.push(graus.length + ' perícia(s) com grau Veterano/Expert ou ' +
+        'bônus extra — nosso modelo guarda só "treinada"; detalhes nas ' +
+        'anotações para ajustar com o mestre.');
+      naoMapeado.push('Graus de perícia do C.R.I.S.:\n' + graus.join('\n'));
+    }
+    // Poderes: casa por nome (sem prefixo "NEX 40% - "), senão manual.
+    const idxPw = indicePorNome(cat.PWD, (p) => p.n);
+    let pwCasados = 0;
+    f.L.hab = (doc.powers || []).map((p) => {
+      const limpo = String(p.name || '').replace(/^NEX\s*\d+%?\s*-\s*/i, '');
+      const c = idxPw[normNome(limpo)] || idxPw[normNome(p.name)];
+      if (c) { pwCasados++; return { n: c.n, d: c.d, pw: 1, cat: c.c || '' }; }
+      return { n: String(p.name || 'Poder'), d: semHtml(p.description) };
+    });
+    // Rituais: casa por nome (sem anotações *...*), senão manual completo.
+    const idxRit = indicePorNome(cat.RIT, (r) => r[0]);
+    let ritCasados = 0;
+    f.L.rit = (doc.rituals || []).map((r) => {
+      const limpo = String(r.name || '').replace(/\*[^*]*\*/g, '')
+        .replace(/\([^)]*\)\s*$/, '').trim();
+      const x = idxRit[normNome(limpo)] || idxRit[normNome(r.name)];
+      if (x) {
+        ritCasados++;
+        return { n: x[0], el: x[1], c: x[2], ex: x[3], al: x[4], av: x[5],
+          du: x[6], rs: x[7], dd: (x[8] || []).slice(), dp: x[9], dr: x[10],
+          vp: x[11], vr: x[12], va: x[13], s: x[14], pg: x[15], d: x[16] };
+      }
+      return { n: String(r.name || 'Ritual'), el: r.element || '',
+        c: num(r.circle, 1), ex: r.execution || '', al: r.range || '',
+        av: r.target || '', du: r.duration || '', rs: r.resistance || '',
+        dd: ['', '', ''], d: semHtml(r.description) };
+    });
+    // Ataques -> L.com (formato do catálogo de armas).
+    f.L.com = (doc.attacks || []).map((a) => ({
+      n: String(a.name || 'Ataque'),
+      pf: a.proficiencie || '', tp: a.skillUsed || '', em: a.handling || '',
+      dm: String(a.damage || ''), ds: a.extraDamage && a.extraDamage !== '0'
+        ? '+' + a.extraDamage : '',
+      cr: String(num(a.criticalRange, 20)), mu: String(num(a.criticalMult, 2)),
+      td: a.damageType || '', al: a.range || '', ct: String(a.category || '0'),
+      es: '1', m: [],
+      d: [a.attackBonus ? 'Bônus de ataque no C.R.I.S.: +' + a.attackBonus : '',
+        a.damageAttribute && a.damageAttribute !== 'Nenhum'
+          ? 'Atributo de dano: ' + a.damageAttribute : ''].filter(Boolean).join('\n'),
+    }));
+    // Inventário -> L.inv; mods viram texto na descrição (formato interno
+    // de mods não é o mesmo; não inventar código).
+    const idxCat = indicePorNome(cat.CAT, (x) => x[1]);
+    let invCasados = 0;
+    f.L.inv = (doc.inventory || []).map((it) => {
+      const c = idxCat[normNome(it.name)];
+      if (c) invCasados++;
+      const mods = (it.mods || []).map((m) =>
+        '• ' + m.name + (m.element ? ' (' + m.element + ')' : '') +
+        (m.description ? ': ' + semHtml(m.description) : '')).join('\n');
+      return { n: String(it.name || 'Item'),
+        k: it.tag || it.type || 'Item', q: '1',
+        e: String(num(it.slots, 1)), ct: String(it.category || '0'), m: [],
+        d: [it.equipped ? 'Equipado no C.R.I.S.' : '',
+          it.defense ? 'Defesa +' + it.defense : '',
+          it.ammunitionName ? 'Munição: ' + it.ammunitionName : '',
+          mods ? 'Modificações/maldições:\n' + mods : '',
+          semHtml(it.description)].filter(Boolean).join('\n') };
+    });
+    // Máximos e Defesa: se o C.R.I.S. difere do nosso cálculo, override
+    // manual (mxo/defb) preserva o valor da mesa.
+    f.mxo = { pv: '', pe: '', sn: '' };
+    let calc = null;
+    try { calc = calcDe ? calcDe(f) : null; } catch (e) { calc = null; }
+    const maxCris = { pv: num(doc.maxPv, NaN),
+      pe: num(doc.pdMode ? doc.maxPd : doc.maxPe, NaN),
+      sn: num(doc.maxSan, NaN) };
+    if (calc) {
+      for (const k of ['pv', 'pe', 'sn'])
+        if (!isNaN(maxCris[k]) && maxCris[k] !== calc[k]) {
+          f.mxo[k] = maxCris[k];
+          avisos.push('Máximo de ' + k.toUpperCase() + ' do C.R.I.S. (' +
+            maxCris[k] + ') difere do cálculo (' + calc[k] +
+            ') — mantido como valor manual editável.');
+        }
+      const defCris = 10 + f.at.AGI + num(doc.bonusDefense, 0) +
+        num(doc.protectionDefense, 0);
+      if (calc.df != null && defCris !== calc.df) {
+        f.defb = defCris - calc.df;
+        avisos.push('Defesa do C.R.I.S. (' + defCris + ') mantida via ' +
+          'bônus manual de ' + (f.defb > 0 ? '+' : '') + f.defb + '.');
+      }
+    } else {
+      for (const k of ['pv', 'pe', 'sn'])
+        if (!isNaN(maxCris[k])) f.mxo[k] = maxCris[k];
+      f.defb = num(doc.bonusDefense, 0) + num(doc.protectionDefense, 0);
+    }
+    // Textos livres + não mapeado -> anotações, com títulos.
+    const d = doc.description || {};
+    const textos = [['Aparência', d.physical], ['Personalidade', d.personal],
+      ['Histórico', d.history], ['Objetivo', d.goal],
+      ['Anotações do C.R.I.S.', d.anotation],
+      ['Patente no C.R.I.S.', doc.patent],
+      ['Proficiências no C.R.I.S.', doc.proficiencies],
+      ['Limite de crédito no C.R.I.S.', doc.creditsLimit]]
+      .filter(([, v]) => v && String(v).trim())
+      .map(([t, v]) => t + ':\n' + semHtml(v));
+    if (naoMapeado.length)
+      textos.push('Não mapeado do C.R.I.S. (conferir):\n' +
+        naoMapeado.join('\n'));
+    f.nt = textos.join('\n\n');
+    if (doc.private)
+      avisos.push('Esta ficha está marcada como privada no C.R.I.S. — ' +
+        'importada porque o link foi colado aqui.');
+    const contagens = { pericias: f.free.length,
+      poderes: f.L.hab.length, poderesCasados: pwCasados,
+      rituais: f.L.rit.length, rituaisCasados: ritCasados,
+      ataques: f.L.com.length, itens: f.L.inv.length,
+      itensCasados: invCasados };
+    return { ficha: f, avisos, contagens,
+      fotoUrl: doc.sheetPictureURL || '' };
+  }
+
+  function erroAmigavel(status, causa) {
+    if (status === 404)
+      return 'Ficha não encontrada nesse link. Confira se o link é de um ' +
+        'agente do C.R.I.S. e se ele ainda existe.';
+    if (status === 403)
+      return 'O C.R.I.S. recusou a leitura dessa ficha (pode estar ' +
+        'privada). Abra a ficha lá, deixe-a pública ou use o modo ' +
+        '"colar JSON" abaixo.';
+    if (causa === 'formato')
+      return 'O formato da ficha mudou e não consegui ler. Use o modo ' +
+        '"colar JSON" ou avise para atualizarmos o importador.';
+    return 'Não consegui falar com o C.R.I.S. agora (rede). Tente de novo ' +
+      'ou use o modo "colar JSON" abaixo.';
+  }
+
+  // ---------- UI (navegador) ----------
+  let pendente = null; // {ficha, avisos, contagens, fotoUrl}
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+        "'": '&#39;' }[c]));
+  }
+  function catalogos() {
+    return { PWD: OP.PWD, RIT: OP.RIT, CAT: OP.CAT, ORIG: OP.ORIG,
+      CL: OP.CL, SK: OP.SK };
+  }
+  function calcDe(f) {
+    const antes = OP.S;
+    try { OP.load(JSON.parse(JSON.stringify(f))); return OP.calc(); }
+    finally { if (antes && antes.id) OP.load(antes); }
+  }
+  function fechar() {
+    const m = document.querySelector('.crisimp-modal');
+    if (m) m.remove();
+    pendente = null;
+  }
+  function abrir() {
+    fechar();
+    const m = document.createElement('div');
+    m.className = 'crisimp-modal';
+    m.innerHTML = '<div class="crisimp-box" role="dialog" aria-modal="true" ' +
+      'aria-label="Importar do C.R.I.S.">' +
+      '<h2>Importar do C.R.I.S.</h2>' +
+      '<p class="m">Cole o link da ficha do agente no C.R.I.S. ' +
+      '(crisordemparanormal.com/agente/…). Lemos só os dados públicos ' +
+      'desse link — <b>nunca pedimos sua senha</b> e nada é alterado lá. ' +
+      'Quem tiver o link da sua ficha no C.R.I.S. consegue lê-la. ' +
+      'Recurso não oficial.</p>' +
+      '<label>Link ou ID do agente<input id="crisimp-link" ' +
+      'placeholder="https://crisordemparanormal.com/agente/…" ' +
+      'autocomplete="off"></label>' +
+      '<div class="crisimp-acoes"><button class="btn" id="crisimp-buscar">' +
+      'Buscar ficha</button>' +
+      '<button class="btn ghost" id="crisimp-fechar">Cancelar</button></div>' +
+      '<div id="crisimp-msg"></div><div id="crisimp-previa"></div>' +
+      '<details style="margin-top:14px"><summary>Não funcionou? Colar JSON' +
+      '</summary><p class="m">Cole o JSON da ficha (resposta do Firestore ' +
+      'ou objeto já convertido).</p>' +
+      '<textarea id="crisimp-json" rows="5"></textarea>' +
+      '<div class="crisimp-acoes"><button class="btn ghost" ' +
+      'id="crisimp-json-btn">Ler JSON colado</button></div></details></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', (e) => { if (e.target === m) fechar(); });
+    m.querySelector('#crisimp-fechar').onclick = fechar;
+    m.querySelector('#crisimp-buscar').onclick = buscar;
+    m.querySelector('#crisimp-json-btn').onclick = lerJson;
+    const inp = m.querySelector('#crisimp-link');
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(); });
+    inp.focus();
+  }
+  function msg(html, erro) {
+    const el = document.querySelector('#crisimp-msg');
+    if (el) el.innerHTML = '<p class="' + (erro ? 'crisimp-erro' : 'm') +
+      '">' + html + '</p>';
+  }
+  async function buscar() {
+    const inp = document.querySelector('#crisimp-link');
+    const id = extrairId(inp && inp.value);
+    if (!id) {
+      msg('Link inválido: cole o link completo da ficha ' +
+        '(…/agente/…) ou só o ID do agente.', true);
+      return;
+    }
+    const btn = document.querySelector('#crisimp-buscar');
+    if (btn) { btn.disabled = true; btn.textContent = 'Buscando…'; }
+    msg('Buscando a ficha no C.R.I.S.…');
+    try {
+      const r = await fetch(API + encodeURIComponent(id));
+      if (!r.ok) { msg(esc(erroAmigavel(r.status)), true); return; }
+      const doc = documentoPlano(await r.json());
+      if (!doc || !doc.name) { msg(esc(erroAmigavel(0, 'formato')), true); return; }
+      mostrarPrevia(doc);
+    } catch (e) {
+      msg(esc(erroAmigavel(0)), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Buscar ficha'; }
+    }
+  }
+  function lerJson() {
+    const ta = document.querySelector('#crisimp-json');
+    let json = null;
+    try { json = JSON.parse(ta.value); } catch (e) { /* abaixo */ }
+    const doc = json && documentoPlano(json);
+    if (!doc || !doc.name) {
+      msg('JSON não reconhecido: cole a resposta completa da ficha.', true);
+      return;
+    }
+    mostrarPrevia(doc);
+  }
+  function mostrarPrevia(doc) {
+    pendente = mapear(doc, catalogos(), opblank, calcDe);
+    const f = pendente.ficha, c = pendente.contagens;
+    msg('');
+    document.querySelector('#crisimp-previa').innerHTML =
+      '<div class="crisimp-previa"><h3>' + esc(f.nome) + '</h3>' +
+      '<p class="m">' + esc(f.cls || 'Classe a definir') + ' · ' +
+      esc(f.orig || 'Origem a definir') + ' · NEX ' + esc(f.nex || '?') +
+      '% · PV ' + f.cur.pv + ' · PE ' + f.cur.pe + ' · SAN ' + f.cur.sn +
+      '</p><p class="m">' + c.pericias + ' perícias treinadas · ' +
+      c.poderes + ' poderes (' + c.poderesCasados + ' do catálogo) · ' +
+      c.rituais + ' rituais (' + c.rituaisCasados + ' do catálogo) · ' +
+      c.ataques + ' ataques · ' + c.itens + ' itens (' + c.itensCasados +
+      ' do catálogo)</p>' +
+      (pendente.avisos.length
+        ? '<ul class="m">' + pendente.avisos.map((a) =>
+            '<li>' + esc(a) + '</li>').join('') + '</ul>' : '') +
+      '<div class="crisimp-acoes"><button class="btn" id="crisimp-criar">' +
+      'Criar ficha no Mechamaru</button></div></div>';
+    document.querySelector('#crisimp-criar').onclick = criar;
+  }
+  async function retrato(url) {
+    // Best-effort: baixa e recomprime p/ data URL quadrado ≤150 KB.
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return '';
+      const bmp = await createImageBitmap(await r.blob());
+      const lado = Math.min(bmp.width, bmp.height);
+      for (const tam of [512, 384, 256]) {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = tam;
+        cv.getContext('2d').drawImage(bmp,
+          (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado,
+          0, 0, tam, tam);
+        const du = cv.toDataURL('image/jpeg', 0.82);
+        if (du.length <= 200000) return du;
+      }
+    } catch (e) { /* sem retrato; usuário reenvia */ }
+    return '';
+  }
+  async function criar() {
+    if (!pendente) return;
+    const btn = document.querySelector('#crisimp-criar');
+    if (btn) { btn.disabled = true; btn.textContent = 'Criando…'; }
+    const f = OP.norm(Object.assign(opblank(), pendente.ficha));
+    f.id = 'c' + Date.now().toString(36);
+    if (pendente.fotoUrl) {
+      const du = await retrato(pendente.fotoUrl);
+      if (du) f._retrato = du;
+    }
+    chars.push(f);
+    save();
+    fechar();
+    location.hash = '#ordemparanormal/ficha/' + f.id;
+  }
+  function injetarBotao() {
+    const h = location.hash;
+    if (h !== '#ordemparanormal' && h !== '#ordemparanormal/ficha') return;
+    if (document.querySelector('#crisimp-btn')) return;
+    const app = document.querySelector('#app');
+    if (!app) return;
+    const b = document.createElement('button');
+    b.className = 'btn ghost'; b.id = 'crisimp-btn';
+    b.textContent = '⬇ Importar do C.R.I.S.';
+    b.style.minHeight = '44px';
+    b.onclick = abrir;
+    const barra = app.querySelector('.bar');
+    if (barra) barra.appendChild(b);
+    else {
+      const escolhas = app.querySelector('.choices');
+      if (escolhas) {
+        const card = document.createElement('a');
+        card.className = 'choice'; card.href = '#ordemparanormal/ficha';
+        card.innerHTML = '<b>Importar do C.R.I.S.</b><span>Traga seu ' +
+          'agente colando o link da ficha.</span>';
+        card.onclick = (e) => { e.preventDefault(); abrir(); };
+        card.id = 'crisimp-btn';
+        escolhas.appendChild(card);
+      }
+    }
+  }
+  function init() {
+    try {
+      const st = document.createElement('style');
+      st.id = 'crisimp-css'; st.textContent = CSS;
+      document.head.appendChild(st);
+      injetarBotao();
+      window.addEventListener('hashchange',
+        () => setTimeout(injetarBotao, 60));
+      if (typeof MutationObserver !== 'undefined' && document.body)
+        new MutationObserver(() => injetarBotao())
+          .observe(document.body, { childList: true, subtree: true });
+    } catch (e) { /* inerte sem DOM */ }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+
+  return { _test: { extrairId, converter, documentoPlano, mapear,
+    erroAmigavel, normNome, semHtml, API, CSS } };
+})();
+try { if (typeof window !== 'undefined' && window) window.CRISIMP = CRISIMP; } catch (e) { /* */ }
+if (typeof module !== 'undefined' && module.exports) module.exports = CRISIMP._test;
+
 addEventListener('hashchange',view);view();
 </script>
 </body>
