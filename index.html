@@ -17448,6 +17448,11 @@ const NUVEM = (() => { 'use strict';
       return { tipo: 'ficha', id: m[1].toLowerCase(), sheetId: sid }; }
     return { tipo: 'campanha', id: m[1].toLowerCase() }; }
   function papelRotulo(role) { return role === 'gm' ? 'Mestre' : 'Jogador'; }
+  // Combates são do mestre por padrão: jogador só vê se o mestre ligar
+  // "Mostrar combates aos jogadores" na campanha (coluna
+  // combats_visible_to_players, default false; ausente = desligado).
+  function podeVerCombates(papel, campanha) {
+    return papel === 'gm' || !!(campanha && campanha.combats_visible_to_players); }
   // Quem edita a ficha dentro da campanha: o dono, sempre; o mestre, as
   // fichas colocadas na campanha dele. Outro jogador só vê.
   function podeEditarFichaCampanha(meuId, donoId, papel) {
@@ -19773,7 +19778,7 @@ const NUVEM = (() => { 'use strict';
       (opts.dados ? ',data' : '') + ')';
     function buscar() { return Promise.all([
         apiFetch('/rest/v1/campaigns?id=eq.' + enc +
-          '&select=id,owner,name,sys,cover_url,created_at,updated_at,hidden_from_players,next_session_at,next_session_place,next_session_link'),
+          '&select=id,owner,name,sys,cover_url,created_at,updated_at,hidden_from_players,combats_visible_to_players,next_session_at,next_session_place,next_session_link'),
         apiFetch('/rest/v1/campaign_members?campaign_id=eq.' + enc +
           '&select=user_id,role,joined_at&order=joined_at.asc'),
         apiFetch('/rest/v1/campaign_sheets?campaign_id=eq.' + enc +
@@ -19794,7 +19799,7 @@ const NUVEM = (() => { 'use strict';
     return sessaoFresca().then(buscar)
       .catch(function (e) { // SQL da Fase 3 ainda não rodado: sem a coluna
         // hidden_from_players a campanha continua abrindo (Fase 2 intacta).
-        if (!/hidden_from_players|next_session/.test(String(e && e.message || ''))) throw e;
+        if (!/hidden_from_players|combats_visible_to_players|next_session/.test(String(e && e.message || ''))) throw e;
         camp.fase6Indisponivel = /next_session/.test(String(e && e.message || ''));
         return Promise.all([
           apiFetch('/rest/v1/campaigns?id=eq.' + enc +
@@ -19812,6 +19817,7 @@ const NUVEM = (() => { 'use strict';
         if (!campanhas.length) throw new Error('Campanha não encontrada — ou você não faz parte dela.');
         var campanha = campanhas[0];
         campanha.hidden_from_players = !!campanha.hidden_from_players;
+        campanha.combats_visible_to_players = !!campanha.combats_visible_to_players;
         var membros = (Array.isArray(res[1]) ? res[1] : []).map(function (m) {
           return { user_id: m.user_id, role: m.role, joined_at: m.joined_at,
                    nome: null, avatar: null }; });
@@ -19867,6 +19873,10 @@ const NUVEM = (() => { 'use strict';
                   ultima.sheetName || ultima.quem || 'Alguém da mesa'); } } }
           camp.combates = (Array.isArray(res[4]) ? res[4] : [])
             .map(normalizarCombate).filter(Boolean);
+          // Jogador com combates ocultos: nem o estado guarda a lista.
+          if (!podeVerCombates(papel, campanha)) { camp.combates = [];
+            if (camp.combateAtual && camp.combateAtual.campanhaId === id) {
+              camp.combateAtual = null; } }
           camp.sessoes = ordenarSessoes((Array.isArray(res[5]) ? res[5] : [])
             .map(normalizarSessao).filter(Boolean));
           if (camp.sessaoAbertaId && !camp.sessoes.some(function (x) {
@@ -20225,6 +20235,23 @@ const NUVEM = (() => { 'use strict';
         renderCampanha(); renderEscudo(); return true; })
       .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
 
+  function alternarCombatesVisiveis() { if (!camp.atual || camp.atual.papel !== 'gm') {
+      return Promise.resolve(false); }
+    var novo = !camp.atual.campanha.combats_visible_to_players;
+    return apiFetch('/rest/v1/campaigns?id=eq.' + encodeURIComponent(camp.atual.campanha.id),
+        { method: 'PATCH', prefer: 'return=minimal',
+          body: { combats_visible_to_players: novo } })
+      .then(function () { camp.atual.campanha.combats_visible_to_players = novo;
+        toast(novo ? 'Combates visíveis para os jogadores.'
+                   : 'Combates ocultos: só você vê.');
+        renderCampanha(); return true; })
+      .catch(function (e) { camp.msg = /combats_visible_to_players/.test(
+            String(e && e.message || ''))
+          ? 'Falta rodar o SQL novo (combates só do mestre) no Supabase ' +
+            'para ligar essa opção. Por enquanto os combates ficam só com você.'
+          : erroCampanhaAmigavel(e);
+        renderCampanha(); return false; }); }
+
   function barraRecursoHtml(ficha, rec) { var atual = rec.atual === null || rec.atual === undefined
         ? '—' : rec.atual;
     var pct = rec.max ? Math.max(0, Math.min(100, Math.round((rec.atual || 0) / rec.max * 100))) : null;
@@ -20405,7 +20432,18 @@ const NUVEM = (() => { 'use strict';
 
   /* ------------------------- lista na campanha --------------------------- */
   function combatesHtml() { var atual = camp.atual; if (!atual) return '';
+    if (!podeVerCombates(atual.papel, atual.campanha)) return '';
     var html = '<div class="nv-camp-sec"><h2>⚔️ Combates</h2>';
+    if (atual.papel === 'gm') { var visivel = !!atual.campanha.combats_visible_to_players;
+      html += '<div class="nv-linha"><button type="button" class="nv-btn' +
+        (visivel ? ' nv-primario' : '') +
+        '" onclick="NUVEM.alternarCombatesVisiveis()">' +
+        (visivel ? '👁️ Mostrar combates aos jogadores (ligado)'
+                 : 'Mostrar combates aos jogadores') + '</button></div>' +
+        '<p class="nv-sub">' + (visivel
+          ? 'Os jogadores veem os combates e podem rolar a própria iniciativa.'
+          : 'Só você vê os combates. Ligue para os jogadores acompanharem ' +
+            'e rolarem a própria iniciativa.') + '</p>'; }
     if (camp.combatesIndisponivel) return html +
       '<p class="nv-sub">Os combates ainda não foram ativados no servidor ' +
       '(falta rodar o SQL da Fase 4 no Supabase).</p></div>';
@@ -20453,6 +20491,7 @@ const NUVEM = (() => { 'use strict';
       .catch(function (e) { camp.msg = erroCampanhaAmigavel(e);
         renderCampanha(); return false; }); }
   function abrirCombate(combateId) { if (!camp.atual) return;
+    if (!podeVerCombates(camp.atual.papel, camp.atual.campanha)) return;
     var campanhaId = camp.atual.campanha.id;
     try { location.hash = '#campanha/' + campanhaId + '/combate/' + combateId; }
     catch (e) { /* ignora */ }
@@ -20461,6 +20500,9 @@ const NUVEM = (() => { 'use strict';
   /* --------------------------- tela do combate --------------------------- */
   function carregarCombate(campaignId, combateId, opts) { opts = opts || {};
     if (!sessao) { renderCombate(); return Promise.resolve(false); }
+    if (camp.atual && camp.atual.campanha.id === campaignId &&
+        !podeVerCombates(camp.atual.papel, camp.atual.campanha)) {
+      camp.combateAtual = null; renderCombate(); return Promise.resolve(false); }
     if (!camp.combateAtual || camp.combateAtual.combate.id !== combateId) {
       camp.combateAtual = null; }
     if (!opts.silencioso) renderCombate();
@@ -20592,6 +20634,12 @@ const NUVEM = (() => { 'use strict';
     return html + '</div>'; }
 
   function combateHtml() { var atual = camp.atual, ctx = camp.combateAtual;
+    if (atual && !podeVerCombates(atual.papel, atual.campanha)) {
+      return '<div class="nv-camp">' + cabecaCampanha('⚔️ Combate', '') +
+        '<div class="nv-aviso"><b>Combates são só do mestre nesta campanha</b>' +
+        'O mestre pode mostrar os combates aos jogadores quando quiser.' +
+        '<div class="nv-linha"><a class="nv-btn nv-primario" href="#campanha/' +
+        atual.campanha.id + '">Voltar à campanha</a></div></div></div>'; }
     if (!atual || !ctx) return '<div class="nv-camp">' +
       cabecaCampanha('⚔️ Combate', '') +
       (camp.combatesIndisponivel
@@ -22686,6 +22734,7 @@ const NUVEM = (() => { 'use strict';
         html: popupRolagemEl ? String(popupRolagemEl.innerHTML || '') : '',
         classe: popupRolagemEl ? popupRolagemEl.className : '' }; },
     novoCombate: alternarNovoCombate, criarCombate: criarCombate,
+    alternarCombatesVisiveis: alternarCombatesVisiveis,
     abrirCombate: abrirCombate, adicionarFichaCombate: adicionarFichaCombate,
     adicionarNpc: adicionarNpc,
     alternarBestiario: alternarBestiario, buscarBestiario: buscarBestiario,
@@ -22731,6 +22780,7 @@ const NUVEM = (() => { 'use strict';
           function (c) { return { id: c.id, nome: c.name, status: c.status,
             rodada: c.round, turno: c.current_combatant_id }; }),
         indisponivel: !!camp.combatesIndisponivel,
+        visivelJogadores: !!(camp.atual && camp.atual.campanha.combats_visible_to_players),
         atual: camp.combateAtual ? { id: camp.combateAtual.combate.id,
           nome: camp.combateAtual.combate.name,
           status: camp.combateAtual.combate.status,
@@ -22784,6 +22834,7 @@ const NUVEM = (() => { 'use strict';
       parseCampaignRoute: parseCampaignRoute, papelRotulo: papelRotulo,
       temaCampanha: temaCampanha, erroCampanhaAmigavel: erroCampanhaAmigavel,
       podeEditarFichaCampanha: podeEditarFichaCampanha,
+      podeVerCombates: podeVerCombates,
       fichaCompativelCampanha: fichaCompativelCampanha,
       validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
       validarNovoCombate: validarNovoCombate, validarNpcCombate: validarNpcCombate,
