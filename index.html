@@ -17065,6 +17065,7 @@ const NUVEM = (() => { 'use strict';
   var K_CONFLITOS = 'mesa-nuvem-conflitos';
   var K_LIXEIRA = 'mesa-nuvem-lixeira';
   var K_PKCE = 'mesa-nuvem-pkce';
+  var K_REFRESH_LOCK = 'mesa-nuvem-refresh-lock'; // trava entre abas do refresh
   var K_CONVITE = 'mesa-nuvem-convite-pendente'; // convite guardado durante o login
   var K_FICHA_CAMP = 'mesa-nuvem-ficha-campanha'; // cloudId -> campaignId (feed)
   var K_ROLAGENS = 'mesa-nuvem-rolagens';       // 'off' = não registrar as minhas
@@ -18427,6 +18428,16 @@ const NUVEM = (() => { 'use strict';
   var conflitos = capArray(lerJson(K_CONFLITOS, []), TETO_BACKUPS);
   var lixeira = capArray(lerJson(K_LIXEIRA, []), TETO_BACKUPS);
 
+  // Sessão longa (2026-12-17): refresh é single-flight nesta aba e entre
+  // abas — refresh token do Supabase é de uso único com rotação, então
+  // duas trocas paralelas com o mesmo token derrubavam a sessão inteira
+  // (reuso detectado) e geravam o "sessão expirada" frequente.
+  var refreshEmAndamento = null;  // Promise única do refresh nesta aba
+  var timerRefresh = null;        // refresh proativo (~5 min antes de expirar)
+  var timerRetryRefresh = null;   // retry com backoff de falha transitória
+  var refreshTentativas = 0;
+  var toastExpiradaEm = 0;        // aviso de expiração no máximo 1x/min
+  var idDestaAba = genLocalId();
   var statusAtual = sessao ? 'pendente' : 'deslogado'; // sincronizado|sincronizando|pendente|offline|erro|deslogado
   var ultimoErro = '';
   var syncEmAndamento = null;      // Promise do sync corrente (trava de concorrência)
@@ -18462,7 +18473,12 @@ const NUVEM = (() => { 'use strict';
   var retratoObs = null, retratoInjetando = false;               // mestre editando ficha de jogador (memória)
   var conviteCtx = null;           // tela do link ?convite=<token>
 
-  function salvarSessao() { if (sessao) gravarJson(K_SESSAO, sessao); else lsDel(K_SESSAO); }
+  // ATENÇÃO: NÃO chamar de salvarSessao — a Fase 5 tem outra função com
+  // esse nome (salvar sessão de campanha) e a declaração posterior
+  // sombreava esta: o refresh token rotacionado nunca era gravado, o
+  // próximo carregamento reusava o token velho e o Supabase derrubava a
+  // sessão ("sessão expirada" frequente, 2026-12-17).
+  function salvarSessaoAuth() { if (sessao) gravarJson(K_SESSAO, sessao); else lsDel(K_SESSAO); }
   function salvarEstado() { gravarJson(K_ESTADO, estado); }
   function salvarBackups() { // Backup grande (retrato!) pode estourar a cota: encolhe e tenta de novo.
     conflitos = capArray(conflitos, TETO_BACKUPS);
@@ -21907,14 +21923,21 @@ const NUVEM = (() => { 'use strict';
   // para fora sem ser capturado por quem chama (tudo aqui é async).
   function apiFetch(caminho, opts, jaTentouRefresh) { opts = opts || {};
     if (typeof fetch !== 'function') return Promise.reject(erroDeRede(new Error('fetch indisponível')));
-    var headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (sessao && sessao.access_token ? sessao.access_token : SUPABASE_KEY),
+    var tokenUsado = sessao && sessao.access_token ? sessao.access_token : SUPABASE_KEY;
+    var headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + tokenUsado,
       'Content-Type': 'application/json' };
     if (opts.prefer) headers['Prefer'] = opts.prefer;
     var init = { method: opts.method || 'GET', headers: headers };
     if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
     return fetch(SUPABASE_URL + caminho, init).then(function (resp) { return resp.text().then(function (texto) { var dados = null;
         if (texto) { try { dados = JSON.parse(texto); } catch (e) { dados = null; } }
-        if (resp.status === 401 && sessao && !jaTentouRefresh && !opts.semRefresh) { return refreshSessao().then(function (ok) {
+        if (resp.status === 401 && sessao && !jaTentouRefresh && !opts.semRefresh) {
+          // Outra aba pode já ter renovado: adota a sessão guardada e só
+          // repete o pedido, sem gastar outro refresh token.
+          adotarSessaoArmazenada();
+          if (sessao && sessao.access_token && sessao.access_token !== tokenUsado) {
+            return apiFetch(caminho, opts, true); }
+          return refreshSessao(true).then(function (ok) {
             if (ok) return apiFetch(caminho, opts, true);
             throw erroHttp(resp.status, dados); }); }
         if (!resp.ok) throw erroHttp(resp.status, dados);
@@ -21928,30 +21951,166 @@ const NUVEM = (() => { 'use strict';
     return err; }
 
   /* ================================= auth ================================== */
+  function sessaoArmazenadaValida(v) { return isObj(v) && !!v.access_token &&
+    isObj(v.user) && !!v.user.id; }
+  // Outra aba renovou/logou: a sessão do localStorage é a verdade. Adotar
+  // evita gastar o refresh token velho que esta aba tinha em memória
+  // (reuso = Supabase revoga a família inteira). Retorna true se adotou.
+  function adotarSessaoArmazenada() { var guardada = lerJson(K_SESSAO, null);
+    if (!sessaoArmazenadaValida(guardada)) return false;
+    if (sessao && guardada.access_token === sessao.access_token &&
+        guardada.refresh_token === sessao.refresh_token) return false;
+    // Só adota se for a mesma conta ou se esta aba estava deslogada, e se
+    // não for uma sessão mais velha que a nossa.
+    if (sessao && guardada.user.id !== sessao.user.id) return false;
+    if (sessao && (guardada.expires_at || 0) < (sessao.expires_at || 0) &&
+        guardada.refresh_token === sessao.refresh_token) return false;
+    sessao = guardada;
+    adotarUsuario(sessao.user.id);
+    refreshTentativas = 0;
+    agendarRefreshSessao();
+    atualizarPill();
+    return true; }
+  function pedirPersistencia() { try {
+      if (typeof navigator !== 'undefined' && navigator && navigator.storage &&
+          typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(function () { /* opcional */ }); }
+    } catch (e) { /* opcional: reduz despejo do localStorage no celular */ } }
+  function agendarRefreshSessao() { if (timerRefresh) { clearTimeout(timerRefresh); timerRefresh = null; }
+    if (!sessao || !sessao.refresh_token || !ehHttp()) return;
+    var falta = (sessao.expires_at || 0) - Date.now();
+    // ~5 min antes de expirar, com jitter de até 30 s para PWA e navegador
+    // (armazenamentos separados, sem trava comum) não trocarem juntos.
+    var atraso = falta - 300000 - Math.floor(Math.random() * 30000);
+    if (atraso < 1000) atraso = 1000;
+    if (atraso > 2147483000) atraso = 2147483000;
+    timerRefresh = setTimeout(function () { timerRefresh = null;
+      refreshSessao().then(function (ok) { if (ok) retomarAposRefresh(); }); }, atraso); }
+  function retomarAposRefresh() { // fila de sync/rolagens volta a andar sozinha
+    try { descarregarFilaRolagens(); } catch (e) { /* ignora */ }
+    if (statusAtual === 'erro' || statusAtual === 'offline' || statusAtual === 'pendente') {
+      agendarSync('refresh', 600); } }
+  function atualizarTokenRealtime() { try {
+      if (aoVivo.ws && aoVivo.campanhaId && sessao && sessao.access_token) {
+        aoVivo.ws.send(JSON.stringify({ topic: 'realtime:mesa-campanha-' + aoVivo.campanhaId,
+          event: 'access_token', payload: { access_token: sessao.access_token },
+          ref: String(++aoVivo.ref) })); } } catch (e) { /* polling assume */ } }
+
   function guardarSessaoDaResposta(dados) { if (!isObj(dados) || !dados.access_token) return false;
     var user = normalizeUser(dados.user) || (sessao && sessao.user) || null;
     if (!user) return false;
-    var expiresAt = dados.expires_at ? toMs(dados.expires_at)
-      : Date.now() + (Number(dados.expires_in) || 3600) * 1000;
+    // expires_in conta a partir do recebimento (imune a relógio do aparelho
+    // adiantado/atrasado); expires_at do servidor é o reserva.
+    var expiresAt = Number(dados.expires_in) > 0
+      ? Date.now() + Number(dados.expires_in) * 1000
+      : (dados.expires_at ? toMs(dados.expires_at) : Date.now() + 3600000);
     sessao = { access_token: dados.access_token, refresh_token: dados.refresh_token || (sessao && sessao.refresh_token) || '', expires_at: expiresAt,
       user: user };
-    salvarSessao();
+    salvarSessaoAuth();
     adotarUsuario(user.id);
+    refreshTentativas = 0;
+    if (timerRetryRefresh) { clearTimeout(timerRetryRefresh); timerRetryRefresh = null; }
+    agendarRefreshSessao();
+    atualizarTokenRealtime();
+    pedirPersistencia();
     return true; }
 
-  function refreshSessao() { if (!sessao || !sessao.refresh_token) return Promise.resolve(false);
-    return apiFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', semRefresh: true, body: { refresh_token: sessao.refresh_token }
-    }).then(function (dados) { return guardarSessaoDaResposta(dados); }).catch(function (e) {
-      // Refresh recusado (revogado/expirado): sessão acabou, fichas locais
-      // ficam intactas. Falha de rede NÃO desloga — tenta de novo depois.
-      if (e && (e.status === 400 || e.status === 401 || e.status === 403)) { sessao = null; salvarSessao();
-        definirStatus('deslogado');
-        toast('Sua sessão expirou. Entre de novo para sincronizar — suas fichas locais estão salvas.');
-        atualizarPill(); atualizarModalSeAberto(); renderizarSeSeguro(); }
-      return false; }); }
+  // Definitivo = o servidor diz que o refresh token não vale mais
+  // (invalid_grant e afins). Rede, 429 e 5xx são transitórios: NÃO desloga.
+  function erroRefreshDefinitivo(e) { if (!e || !e.status) return false;
+    var d = isObj(e.dados) ? e.dados : {};
+    var codigo = String(d.error_code || d.code || d.error || '');
+    if (/invalid_grant|refresh_token_not_found|refresh_token_already_used|session_not_found|user_not_found/i.test(codigo)) return true;
+    return e.status === 400 && /refresh token|invalid grant/i.test(String(e.message || '')); }
+  function expirarSessao(tokenUsado) {
+    // Se outra aba já trocou o token, a sessão nova vale — não desloga.
+    if (adotarSessaoArmazenada() && sessao && sessao.refresh_token !== tokenUsado) return false;
+    if (sessao && tokenUsado && sessao.refresh_token !== tokenUsado) return false;
+    sessao = null; salvarSessaoAuth();
+    if (timerRefresh) { clearTimeout(timerRefresh); timerRefresh = null; }
+    if (timerRetryRefresh) { clearTimeout(timerRetryRefresh); timerRetryRefresh = null; }
+    definirStatus('deslogado');
+    if (Date.now() - toastExpiradaEm > 60000) { toastExpiradaEm = Date.now();
+      toast('Sua sessão expirou. Entre de novo para sincronizar — suas fichas locais estão salvas.'); }
+    atualizarPill(); atualizarModalSeAberto(); renderizarSeSeguro();
+    return true; }
+  function agendarRetryRefresh() { if (timerRetryRefresh || !sessao) return;
+    var esperas = [5000, 15000, 45000, 120000, 300000];
+    var atraso = esperas[Math.min(refreshTentativas, esperas.length - 1)];
+    refreshTentativas++;
+    timerRetryRefresh = setTimeout(function () { timerRetryRefresh = null;
+      refreshSessao(true).then(function (ok) { if (ok) retomarAposRefresh(); }); }, atraso); }
+
+  // Trava entre abas: Web Locks quando existe; senão, cadeado no
+  // localStorage com dono+validade, esperando a outra aba terminar e
+  // adotando a sessão que ela guardou (sem segundo gasto do token).
+  function comTravaRefresh(fn) {
+    try { if (typeof navigator !== 'undefined' && navigator && navigator.locks &&
+          typeof navigator.locks.request === 'function') {
+        return navigator.locks.request('mesa-nuvem-refresh', fn); } } catch (e) { /* cai no cadeado */ }
+    var tentativas = 0;
+    function tentar() { if (adotarSessaoArmazenada() && sessao &&
+          (sessao.expires_at || 0) - Date.now() > 60000) return Promise.resolve(true);
+      var agora = Date.now();
+      var cadeado = lerJson(K_REFRESH_LOCK, null);
+      if (!isObj(cadeado) || !cadeado.ate || cadeado.ate < agora || cadeado.dono === idDestaAba) {
+        gravarJson(K_REFRESH_LOCK, { dono: idDestaAba, ate: agora + 20000 });
+        var confere = lerJson(K_REFRESH_LOCK, null);
+        if (isObj(confere) && confere.dono === idDestaAba) {
+          return Promise.resolve().then(fn).then(function (r) {
+            var atual = lerJson(K_REFRESH_LOCK, null);
+            if (isObj(atual) && atual.dono === idDestaAba) lsDel(K_REFRESH_LOCK);
+            return r; }, function (e) {
+            var atual = lerJson(K_REFRESH_LOCK, null);
+            if (isObj(atual) && atual.dono === idDestaAba) lsDel(K_REFRESH_LOCK);
+            throw e; }); } }
+      if (++tentativas > 40) return Promise.resolve(false); // outra aba cuidando
+      return new Promise(function (resolve) { setTimeout(resolve, 250); }).then(function () {
+        if (adotarSessaoArmazenada() && sessao &&
+            (sessao.expires_at || 0) - Date.now() > 60000) return true;
+        return tentar(); }); }
+    return tentar(); }
+
+  function refreshSessao(forcar) { if (!sessao || !sessao.refresh_token) return Promise.resolve(false);
+    if (refreshEmAndamento) return refreshEmAndamento; // single-flight nesta aba
+    adotarSessaoArmazenada();
+    if (!forcar && sessao && (sessao.expires_at || 0) - Date.now() > 300000) {
+      agendarRefreshSessao(); return Promise.resolve(true); }
+    var tokenInicial = sessao.refresh_token;
+    refreshEmAndamento = comTravaRefresh(function () {
+      // Dentro da trava, relê: outra aba pode ter renovado enquanto esperávamos.
+      adotarSessaoArmazenada();
+      if (!sessao || !sessao.refresh_token) return false;
+      if (sessao.refresh_token !== tokenInicial &&
+          (sessao.expires_at || 0) - Date.now() > 60000) return true;
+      var tokenUsado = sessao.refresh_token;
+      return apiFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', semRefresh: true,
+          body: { refresh_token: tokenUsado } })
+        .then(function (dados) { return guardarSessaoDaResposta(dados); })
+        .catch(function (e) {
+          if (erroRefreshDefinitivo(e)) { expirarSessao(tokenUsado); return false; }
+          // Transitório (rede/429/5xx): mantém a sessão e tenta de novo
+          // com backoff; online/foco também rearmam a tentativa.
+          agendarRetryRefresh();
+          return false; });
+    }).then(function (ok) { refreshEmAndamento = null; return !!ok; },
+            function () { refreshEmAndamento = null; return false; });
+    return refreshEmAndamento; }
   function sessaoFresca() { if (!sessao) return Promise.resolve(false);
-    if (sessao.expires_at && sessao.expires_at - Date.now() > 60000) return Promise.resolve(true);
+    adotarSessaoArmazenada();
+    if (!sessao) return Promise.resolve(false);
+    if ((sessao.expires_at || 0) - Date.now() > 300000) { agendarRefreshSessao();
+      return Promise.resolve(true); }
     return refreshSessao(); }
+  // Ao voltar para a aba/app ou recuperar rede: renova se estiver perto de
+  // expirar (timer de aba oculta é estrangulado pelo navegador).
+  function verificarSessaoAoVoltar() { if (!sessao) { adotarSessaoArmazenada(); return; }
+    adotarSessaoArmazenada();
+    if (!sessao) return;
+    if ((sessao.expires_at || 0) - Date.now() <= 300000) {
+      refreshTentativas = 0;
+      refreshSessao().then(function (ok) { if (ok) retomarAposRefresh(); }); }
+    else agendarRefreshSessao(); }
 
   function prepararPkce() { var verifier = generateCodeVerifier();
     lsSet(K_PKCE, verifier);
@@ -21983,8 +22142,10 @@ const NUVEM = (() => { 'use strict';
       mensagemModal(msg);
       return false; }); }
 
-  function signOut() { pararAoVivo(); var terminar = function () { sessao = null;
-      salvarSessao();          // mapa e fichas locais ficam: voltar é instantâneo
+  function signOut() { pararAoVivo(); if (timerRefresh) { clearTimeout(timerRefresh); timerRefresh = null; }
+    if (timerRetryRefresh) { clearTimeout(timerRetryRefresh); timerRetryRefresh = null; }
+    var terminar = function () { sessao = null;
+      salvarSessaoAuth();          // mapa e fichas locais ficam: voltar é instantâneo
       lsDel(K_PKCE);
       definirStatus('deslogado');
       fecharModal();
@@ -22034,11 +22195,11 @@ const NUVEM = (() => { 'use strict';
       return apiFetch('/auth/v1/user', { semRefresh: true }).then(function (u) { var user = normalizeUser(u);
         if (!user) throw new Error('usuário inválido');
         sessao.user = user;
-        salvarSessao();
+        salvarSessaoAuth();
         adotarUsuario(user.id);
         acabouDeLogar = true;
         toast('Bem-vindo(a), ' + (user.name || '') + '! Sincronizando suas fichas…');
-        return upsertPerfil().then(function () { return true; }); }).catch(function () { sessao = null; salvarSessao();
+        return upsertPerfil().then(function () { return true; }); }).catch(function () { sessao = null; salvarSessaoAuth();
         toast('Não consegui concluir o login pelo link. Peça um link novo.');
         return false; }); }
     return Promise.resolve(false); }
@@ -22485,17 +22646,26 @@ const NUVEM = (() => { 'use strict';
         if (viewer && !viewer.encerrado) { // voltou para a aba: atualiza já
           if (Date.now() - (viewer.ultimaBusca || 0) > 5000) buscarCompartilhada(true);
           return; }
+        verificarSessaoAoVoltar();
         syncSePassou30s('visibilidade'); });
       document.addEventListener('keydown', function (ev) { if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) fecharModal(); });
     } catch (e) { /* ignora */ }
     try { if (typeof window !== 'undefined' && window && window.addEventListener) {
         window.addEventListener('hashchange', function () { atualizarBotaoCompartilhar(); tratarRotaCampanha(); setTimeout(injetarStatusBestiario, 60); });
         setTimeout(injetarStatusBestiario, 120); // carregamento direto numa rota de criador
-        window.addEventListener('focus', function () { syncSePassou30s('foco'); });
-        window.addEventListener('online', function () { syncNow({ reason: 'online' });
+        window.addEventListener('focus', function () { verificarSessaoAoVoltar(); syncSePassou30s('foco'); });
+        window.addEventListener('online', function () { verificarSessaoAoVoltar(); syncNow({ reason: 'online' });
             atualizarMapaFichaCampanha(true).then(descarregarFilaRolagens); });
         window.addEventListener('offline', function () { if (sessao) definirStatus('offline'); });
-        window.addEventListener('storage', function (ev) { if (ev && ev.key === K_FICHAS && !suprimirHook) { ultimoSaveLocal = Date.now();
+        window.addEventListener('storage', function (ev) { if (ev && ev.key === K_SESSAO) {
+            // Login/refresh/logout em outra aba vale aqui na hora.
+            if (!ev.newValue) { if (sessao) { sessao = null;
+                if (timerRefresh) { clearTimeout(timerRefresh); timerRefresh = null; }
+                definirStatus('deslogado'); atualizarPill(); atualizarModalSeAberto(); } }
+            else if (adotarSessaoArmazenada()) { atualizarPill(); atualizarModalSeAberto();
+              agendarSync('outra-aba-login', 800); }
+            return; }
+          if (ev && ev.key === K_FICHAS && !suprimirHook) { ultimoSaveLocal = Date.now();
             carimbarEdicoes(ultimoSaveLocal);
             agendarSync('outra-aba', 1500); } }); } } catch (e) { /* ignora */ }
   }
@@ -22743,6 +22913,7 @@ const NUVEM = (() => { 'use strict';
       fichasLocais().forEach(function (sh) { if (isObj(sh) && sh.id) hashAnterior[sh.id] = hashSheet(sh); });
       atualizarPill();
       atualizarBotaoCompartilhar();
+      agendarRefreshSessao(); pedirPersistencia();
       // Callback de login primeiro; só depois o primeiro sync.
       tratarCallback().then(function () { if (sessao) { atualizarPill();
           renderizarSeSeguro();
@@ -22890,6 +23061,7 @@ const NUVEM = (() => { 'use strict';
         pendingMigration: pendentesMigracao(), localCount: fichasLocais().length, cloudCount: Object.keys(estado.map).length,
         conflitos: conflitos.length, lixeira: lixeira.length, migrationDone: !!(sessao && estado.migrationDoneFor === sessao.user.id) }; }, _pure: {
       stableStringify: stableStringify, hashSheet: hashSheet, ensureIds: ensureIds, sysOf: sysOf, nameOf: nameOf, planSync: planSync,
+      erroRefreshDefinitivo: erroRefreshDefinitivo, refreshSessao: refreshSessao, sessaoFresca: sessaoFresca,
       countPendingMigration: countPendingMigration, mergeSheetInPlace: mergeSheetInPlace, estimateBytes: estimateBytes, isOversized: isOversized,
       buildAuthorizeUrl: buildAuthorizeUrl, buildRedirectTo: buildRedirectTo, parseAuthCallback: parseAuthCallback, normalizeUser: normalizeUser,
       base64UrlEncode: base64UrlEncode, generateCodeVerifier: generateCodeVerifier, codeChallenge: codeChallenge, capArray: capArray, toMs: toMs,
