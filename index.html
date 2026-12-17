@@ -595,6 +595,7 @@ details.acc.cond .acc-body p{text-transform:none;letter-spacing:normal}
 /* ===== Modo Jogar 2026-12-13 (trava + tela de sessão) ===== */
 @media screen{
 .play .playhide{display:none!important}
+.play .sess-vtm ~ *{display:none!important}
 .sess-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
 .sess-res{text-align:center;padding:12px 8px}
 .sess-res h3{margin:0 0 4px;font-size:.95rem;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
@@ -612,9 +613,18 @@ details.acc.cond .acc-body p{text-transform:none;letter-spacing:normal}
 .sess-togs{display:flex;flex-wrap:wrap;gap:8px}
 .sess-togs button{min-height:44px;padding:8px 12px}
 .sess-togs button.on{outline:2px solid currentColor;font-weight:700}
+.sess-bar{height:10px;border-radius:999px;background:rgba(127,127,127,.25);overflow:hidden;margin:6px 0}
+.sess-bar span{display:block;height:100%;border-radius:999px;transition:width .35s ease}
+.sess-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;text-align:center}
+.sess-stat{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.sess-row{padding:6px 0;border-bottom:1px solid rgba(127,127,127,.18)}
+.sess-row:last-child{border-bottom:none}
+.sess-pips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sess-pips button{min-width:44px;min-height:44px;border-radius:12px;font-weight:700}
 @media(max-width:640px){
 .sess-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sess-big{font-size:2rem}
+.sess-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 }
 /* ===== Papéis de cor + contraste + estados (2026-12-15) ===== */
@@ -832,7 +842,7 @@ const count=(o,names,g)=>{const c={};names.forEach(n=>{const v=o[n]||0;if(v)c[v]
 const chips=(c,goal)=>`<div class="guide">${Object.keys(goal).sort((a,b)=>b-a).map(k=>{const h=c[k]||0,m=goal[k];return `<span class="chip ${h===m?'ok':h>m?'over':''}">${k} pts: ${h}/${m}</span>`}).join('')}${Object.keys(c).filter(k=>!goal[k]).map(k=>`<span class="chip over">${k} pts: ${c[k]} (fora da regra)</span>`).join('')}</div>`;
 const crumbs=a=>`<nav class="crumbs noprint"><a href="#">Sistemas</a>${a.map(x=>[].concat(x)).map(([t,h])=>` / ${h?`<a href="${h}">${t}</a>`:t}`).join('')}<button type="button" class="btn ghost sm" data-act="theme" style="margin-left:auto" aria-label="Alternar tema claro ou escuro">◐ Tema</button></nav>`;
 
-function view(){
+function view(){playMode=false;
  if(location.hash.startsWith('#campanha'))return; // rotas da nuvem (campanhas)
  inv.o=false;
  document.documentElement.dataset.sys=!location.hash?'home':location.hash.startsWith('#runarcana')?'rna':location.hash.startsWith('#ordemparanormal')?'op':location.hash.startsWith('#malditosgoblins')?'mg':location.hash.startsWith('#hashirahandbook')?'hh':location.hash.startsWith('#cyberpunkred')?'cbr':location.hash.startsWith('#tormenta20')?'t20':location.hash.startsWith('#dnd5e')?'dnd5e':location.hash.startsWith('#pathfinder2e')?'pf2e':location.hash.startsWith('#feiticeirosemaldicoes')?'fm':location.hash.startsWith('#alienrpg')?'alien':location.hash.startsWith('#chamadodecthulhu')?'coc':'';if(location.hash.startsWith('#ordemparanormal/ameacas'))return CRIATURAS.view('op');if(location.hash.startsWith('#runarcana/criaturas'))return CRIATURAS.view('rna');if(location.hash.startsWith('#vampiro/antagonistas'))return CRIATURAS.view('vtm');if(location.hash.startsWith('#runarcana'))return rview();if(location.hash.startsWith('#ordemparanormal'))return opview();if(location.hash.startsWith('#malditosgoblins'))return mgview();if(location.hash.startsWith('#hashirahandbook'))return hhview();if(location.hash.startsWith('#cyberpunkred'))return cbrview();if(location.hash.startsWith('#tormenta20'))return t20view();if(location.hash.startsWith('#dnd5e'))return dnd5eview();if(location.hash.startsWith('#pathfinder2e'))return pf2eview();if(location.hash.startsWith('#feiticeirosemaldicoes'))return fmview();if(location.hash.startsWith('#alienrpg'))return alienview();if(location.hash.startsWith('#chamadodecthulhu'))return cocview();
@@ -875,6 +885,7 @@ function sheetFull(){
  $('#app').innerHTML=`${crumbs([['Vampiro: A Máscara','#vampiro'],['Fichas','#vampiro/ficha'],esc(c.name)||'Nova ficha'])}
  <div class="${VEDIT.play?'play':''}">
  <div class="bar noprint"><button type="button" class="btn${VEDIT.play?'':' ghost'}" onclick="VEDIT.togglePlay()">${VEDIT.play?'⏸ Sair do Jogar':'🎲 Jogar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button type="button" class="btn ghost playhide" onclick="VEDIT.toggle()">✏️ ${VEDIT.open?'Concluir edição':'Editar'}</button><button type="button" class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost playhide" data-act="del">${delp===c.id?'Toque de novo para confirmar':'Excluir ficha'}</button></div>${VEDIT.panel(c)}
+ ${VEDIT.play?VCONTENT.sessionHtml(c):''}
  <h2>Conceito</h2><div class="grid">${inp('name','Nome')}${inp('player','Jogador')}${inp('concept','Conceito')}${inp('chronicle','Crônica')}${inp('clan','Clã',Object.keys(CLANS))}${inp('predator','Tipo de predador',PRED)}${inp('sire','Senhor (quem o Abraçou)')}${inp('ambition','Ambição')}${inp('desire','Desejo')}<label>Geração<input type="number" min="1" max="16" value="${esc(c.gen)}" onchange="VEDIT.setGen(this.value)"></label>${inp('sect','Seita')}${inp('coterie','Coterie')}${inp('resonance','Ressonância')}</div>
  <h2>Atributos</h2><p class="lead" style="margin:0">Distribua: um em 4, três em 3, quatro em 2 e um em 1 (além do ponto base de cada atributo).</p>${chips(count(A,Object.values(ATTR).flat()),ATGOAL)}<div class="cols">${grp(ATTR,'attr')}</div>
  <h2>Habilidades</h2><label style="max-width:300px">Distribuição<select data-f="mode">${Object.entries(MODES).map(([k,[n]])=>`<option value="${k}" ${c.mode===k?'selected':''}>${n}</option>`).join('')}</select></label>${chips(count(S,allS),MODES[c.mode][1])}<div class="cols">${grp(SK,'skill')}</div><label class="u-mt10">Especializações<input data-f="spec" value="${esc(c.spec)}" placeholder="Ex.: Erudição (História), Briga (Muay Thai)"></label>
@@ -3839,7 +3850,9 @@ function lvlRoll() {
 // Nova ficha é o único reset total — e pede confirmação (2 cliques).
 function rst() { if (!RSTARM) { RSTARM = true; render(); return; } RSTARM = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'mg'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = Math.max(0, Math.min(i, mgTabs().length - 1)); save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com playMode ligado é a impressão (printSysAll percorre as abas).
+function goTab(i) { playMode = false; S.tab = Math.max(0, Math.min(i, mgTabs().length - 1)); save(); render(); scrollTo(0, 0); }
 function fin() {
   // PokéPraga Inicial (Treinador nv1): "Você começa com uma PokéPraga
   // incomum (role na tabela adiante)". Se o jogador ainda não sorteou a
@@ -4433,12 +4446,75 @@ function editPanelHtml() {
   h += `<div class="bar"><button class="btn" onclick="MG.toggleEdit()">Concluir edição ✓</button></div></div>`;
   return h;
 }
+// Modo Jogar — tela de sessão (PLAYUI compartilhado, padrão F&M): só ações
+// de mesa reaproveitando adjFer/adjMedo/adjEq/adjPokeFer, doAtk,
+// doCastByName, pokeAtk e as rolagens das abas. Nenhuma regra nova;
+// construção continua travada pela raiz .play (playhide).
+// Ferimentos são invertidos: curar DIMINUI o número. No cartão, o botão
+// negativo do PLAYUI (playAdj('fer',-1)) é "Curar" e o positivo
+// (playAdj('fer',1)) é "💥 Ferir" — o sinal vai direto para o adjFer.
+function playAdj(kind, sign) {
+  const amt = PLAYUI.amt('MG', kind);
+  if (kind === 'fer') adjFer(sign * amt); else adjMedo(sign * amt);
+}
+function playHtml() {
+  const at = calcAt(S);
+  const q = n => esc(n).replace(/'/g, "\\'");
+  const dead = (S.fer || 0) > at.vit;
+  let h = '<div class="noprint">';
+  h += `<div class="sess-grid">${PLAYUI.res({ ns: 'MG', kind: 'fer', titulo: 'Ferimentos', cur: S.fer || 0, max: at.vit, cor: '#D64545', adj: 'MG.adjFer', neg: 'Curar', pos: '💥 Ferir', steps: [-1, 1], extra: dead ? ' <span class="chip over">💀 Morto</span>' : '', note: 'Morre com mais ferimentos que a Vitalidade (' + at.vit + ').' })}${S.adapt === 'cthulu' ? PLAYUI.res({ ns: 'MG', kind: 'medo', titulo: 'Medo', cur: S.medo || 0, max: null, cor: '#7B5EA7', adj: 'MG.adjMedo', neg: '− Medo', pos: '+ Medo', steps: [-1, 1], note: 'Perde o personagem se passar da Noção (' + at.noc + ').' }) : ''}</div>`;
+  h += PLAYUI.stats(MG_AT.map(a => [a[1], at[a[0]]]));
+  h += PLAYUI.card('Descanso', `<p class="m">Cada noite de descanso remove 1 ferimento.</p><div class="sess-rolls">${PLAYUI.btn('MG.adjFer(-1)', '🌙 Descansar (−1 ferimento)')}</div>`);
+  const combate = (S.eq || []).map((e, i) => [e, i]).filter(([e]) => e.t === 'arma' || e.t === 'prot');
+  if (combate.length) {
+    h += PLAYUI.card('⚔️ Armas e proteções', combate.map(([e, i]) => {
+      const btns = [];
+      if (e.t === 'arma') btns.push(PLAYUI.btn('MG.doAtk(' + i + ')', '⚔️ Atacar (+' + (e.bonus || 0) + 'd)'));
+      if (e.mun !== null && e.mun !== undefined) btns.push(`<span class="chip">Munição: ${e.mun}</span>` + PLAYUI.btn(`MG.adjEq(${i},'mun',-1)`, '−1', 1) + PLAYUI.btn(`MG.adjEq(${i},'mun',1)`, '+1', 1));
+      if (e.t === 'prot') btns.push(`<span class="chip">Durabilidade: ${e.dur ?? 0}</span>` + PLAYUI.btn(`MG.adjEq(${i},'dur',-1)`, 'Dur −1', 1) + PLAYUI.btn(`MG.adjEq(${i},'dur',1)`, 'Dur +1', 1));
+      const w = e.t === 'arma' ? MGC.WEAPONS.find(x => x.n === e.n) : null;
+      return PLAYUI.row(esc(e.n) + ((e.q || 1) > 1 ? ' ×' + e.q : ''), w ? esc(w.uso) + ' · ' + esc(w.atk) + (w.esp ? ' · ' + esc(w.esp) : '') : '', btns.join(''));
+    }).join(''));
+  }
+  if ((S.mag || []).length) {
+    h += PLAYUI.card('✨ Magias', (S.mag || []).map(n => {
+      const sp = MGC.SPELLS.find(s => s.n === n);
+      return PLAYUI.row(esc(n), sp ? '2 hits: ' + esc(sp.hits['2']) : '', PLAYUI.btn("MG.doCastByName('" + q(n) + "')", '🎲 Conjurar'));
+    }).join(''));
+  }
+  const tecs = tecsOf(S);
+  if (tecs.length) {
+    h += PLAYUI.card('Técnicas (nível ' + (S.lvl || 1) + ')', tecs.map(t =>
+      PLAYUI.row(esc(t.n), 'nível ' + t.lv + ' — ' + esc(t.d), '')).join(''));
+  }
+  if ((S.cars || []).length) {
+    h += PLAYUI.card('Características', (S.cars || []).map(n => {
+      const c = MGC.CHARACTERISTICS.find(x => x.n === n);
+      return PLAYUI.row(esc(n), c ? esc(c.d) : '', '');
+    }).join(''));
+  }
+  if ((S.poke || []).length) {
+    h += PLAYUI.card('PokéPragas', (S.poke || []).map((p, i) => {
+      const st = pokeStats(p);
+      const faint = (p.fer || 0) > st.vit;
+      return PLAYUI.row(esc(p.nome) || esc(p.bicho), esc(p.bicho) + ((p.els || []).length ? ' (' + esc(p.els.join(' + ')) + ')' : '')
+        + ' · Ferimentos ' + (p.fer || 0) + '/' + st.vit + (faint ? ' · 💫 Desmaiou' : ''),
+        PLAYUI.btn('MG.adjPokeFer(' + i + ',-1)', '−1 fer.', 1) + PLAYUI.btn('MG.adjPokeFer(' + i + ',1)', '+1 fer.', 1)
+        + PLAYUI.btn("MG.pokeAtk(" + i + ",'com')", '⚔️ Ataque (Combate ' + st.com + ')')
+        + PLAYUI.btn("MG.pokeAtk(" + i + ",'el')", '✨ Elemental (Habilidade ' + st.hab + ')', 1));
+    }).join(''));
+  }
+  h += PLAYUI.rolls('🎲 Rolagens', MG_AT.map(a =>
+    ["MG.doRoll(" + at[a[0]] + ",'Teste de " + a[1] + "')", a[1] + ' · ' + at[a[0]] + 'd6']));
+  h += PLAYUI.log(S.log);
+  return h + '</div>';
+}
 function renderSheet() {
   const TABS = mgTabs();
   const t = Math.max(0, Math.min(S.tab, TABS.length - 1));
   S.tab = t;
   const FNS = { 'Principal': tabPrincipal, 'Técnicas': tabTecnicas, 'Magias': tabMagias, 'Equipamento': tabEquip, 'Inimigos': tabInimigos, 'Itens Mágicos': tabMagicos, 'Masmorra': tabMasmorra, 'Regras': tabRegras, 'PokéPragas': tabPoke };
-  const body = FNS[TABS[t]]();
+  const body = playMode ? playHtml() : FNS[TABS[t]]();
   const at = calcAt(S);
   document.getElementById('app').innerHTML = `<div class="sh${playMode ? ' play' : ''}">${crumbs([['Malditos Goblins', '#malditosgoblins'], ['Fichas', '#malditosgoblins/ficha'], S.nome || 'Nova ficha'])}
   <div class="card noprint hero-card u-mb8">
@@ -4446,7 +4522,7 @@ function renderSheet() {
   <div class="row"><label class="playhide u-f1">Adaptação<select onchange="MG.setF('adapt',this.value)">${MG_ADAPTS.map(a => `<option value="${a}" ${S.adapt === a ? 'selected' : ''}>${esc(MG_ADAPT_N[a])}</option>`).join('')}</select></label><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="MG.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${playMode ? '' : ' ghost'}" onclick="MG.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="MG.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !playMode ? editPanelHtml() : ''}
-  <nav class="noprint">${TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="MG.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${playMode ? body : `<nav class="noprint">${TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="MG.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Catálogo de Criaturas (Inimigos) =================
 // Inimigos do livro (MGR.ENEMIES, 34) + Bando Rival (MGR.RIVAL), e
@@ -4551,7 +4627,7 @@ return {
   showPoke, mgTabs, elSlug, elBonus, pokeStats, pokeRar, rollElement, rollBicho, pokeNeed, pokeStones,
   pokeSearch, pokeGen, pokeCapture, pokeInitial, pokeEvolve, pokeAtk, setPokeName,
   calcAt, calcAtBase, tecsOf, occOf, descOf, getS: () => S, setS: c => { S = c; },
-  togglePlay, getPlay: () => playMode, toggleEdit, editAt, adjAt, editLv, editOcu, editDesc, editMag, editNum, setEqField, setPokeField, editPanelHtml,
+  togglePlay, getPlay: () => playMode, playHtml, playAdj, toggleEdit, editAt, adjAt, editLv, editOcu, editDesc, editMag, editNum, setEqField, setPokeField, editPanelHtml,
   MGC: () => MGC, MGR: () => MGR, MG_AT, MG_STEPS, MG_TABS
 };
 })();
@@ -4858,7 +4934,9 @@ function addXp() {
 // Nova ficha é o único reset total — e pede confirmação (2 cliques).
 function rst() { if (!RSTARM) { RSTARM = true; render(); return; } RSTARM = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'hh'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com playMode ligado é a impressão (printSysAll percorre as abas).
+function goTab(i) { playMode = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() {
   const tinhaPvMax = !!S.pvMax, tinhaEnMax = !!S.enMax;
   if (!S.pvMax) S.pvMax = calcPvMax(S);
@@ -5326,9 +5404,74 @@ function editPanelHtml() {
   h += `<div class="bar"><button class="btn" onclick="HH.toggleEdit()">Concluir edição ✓</button></div></div>`;
   return h;
 }
+// Modo Jogar — tela de sessão (PLAYUI compartilhado, padrão F&M): só ações
+// de mesa reaproveitando adjPv/adjEn, doUseTech/doUseKek, doAttack,
+// toggleCond, descansos, doDeathSave e as rolagens das abas. Nenhuma regra
+// nova; construção continua travada pela raiz .play (playhide).
+function playAdj(kind, sign) {
+  const amt = PLAYUI.amt('HH', kind);
+  if (kind === 'pv') adjPv(sign * amt); else adjEn(sign * amt);
+}
+function playHtml() {
+  const at = atrTotal(S), pb = profBonus(S.lvl);
+  const q = n => esc(n).replace(/'/g, "\\'");
+  let h = '<div class="noprint">';
+  h += `<div class="sess-grid">${PLAYUI.res({ ns: 'HH', kind: 'pv', titulo: 'PV', cur: S.pv || 0, max: pvCap(S), cor: '#D64545', adj: 'HH.adjPv', neg: '💥 Dano', pos: '✚ Cura' })}${enCap(S) ? PLAYUI.res({ ns: 'HH', kind: 'en', titulo: 'Energia', cur: S.en || 0, max: enCap(S), cor: '#4C7DF0', adj: 'HH.adjEn', neg: 'Gastar', pos: 'Recuperar' }) : ''}</div>`;
+  h += PLAYUI.stats([['Proficiência', '+' + pb]].concat(HH_AT.map(a => [a[1], at[a[0]] + ' <small>(' + fmtMod(mod(at[a[0]])) + ')</small>'])));
+  if (S.tipo === 'kek') {
+    const slots = slotsMax(S);
+    h += PLAYUI.card('Espaços de Kekkijutsu', Object.keys(slots).length
+      ? Object.entries(slots).map(([k, v]) => PLAYUI.row(esc(k) + ' nível', ((S.slotsUsed || {})[k] || 0) + '/' + v + ' usados', '')).join('')
+      : '<p class="m">Sem espaços de Kekkijutsu neste nível.</p>');
+  }
+  // Técnicas aprendidas: índice em techsAll como no techRow da aba
+  // (findIndex por nome+classe); aprendida fora da respiração atual não
+  // tem dados em techsAll — aparece sem botão, como na aba Técnicas.
+  const all = techsAll(S);
+  if ((S.tecs || []).length || S.tipo !== 'kek') {
+    h += PLAYUI.card('Técnicas aprendidas', (S.tecs || []).length ? (S.tecs || []).map(n => {
+      const idx = all.findIndex(x => x.n === n);
+      if (idx < 0) return PLAYUI.row(esc(n), 'de outra respiração (mantida na ficha)', '');
+      const t = all[idx];
+      const cost = parseInt(String(t.custo || '0').match(/\d+/) ? String(t.custo).match(/\d+/)[0] : '0', 10) || 0;
+      return PLAYUI.row(esc(t.n), esc(techGroupName(t.classe)) + ' · custo ' + cost + ' de Energia' + (t.dano ? ' · dano ' + esc(t.dano) : ''), PLAYUI.btn('HH.doUseTech(' + idx + ')', 'Usar (' + cost + ' Energia)'));
+    }).join('') : '<p class="m">Nenhuma técnica aprendida — aprenda na aba Técnicas (a partir do 3º nível).</p>');
+  }
+  if ((S.keks || []).length || S.tipo === 'kek') {
+    h += PLAYUI.card('Kekkijutsu', (S.keks || []).length ? (S.keks || []).map((k, i) =>
+      PLAYUI.row(esc(k.n), (k.nv === 0 ? 'Chi — sem limite de uso' : k.nv + 'º nível') + (k.escola ? ' · ' + esc(k.escola) : ''), PLAYUI.btn('HH.doUseKek(' + i + ')', 'Conjurar'))).join('')
+      : '<p class="m">Nenhum kekkijutsu aprendido — aprenda na aba Kekkijutsu.</p>');
+  }
+  const armas = (S.eq || []).map((e, i) => [e, i]).filter(([e]) => e.t === 'arma');
+  h += PLAYUI.card('⚔️ Ataques', armas.length ? armas.map(([e, i]) =>
+    PLAYUI.row(esc(e.n), [e.dano ? 'Dano ' + esc(e.dano) : '', esc(e.prop || '')].filter(Boolean).join(' · '), PLAYUI.btn('HH.doAttack(' + i + ')', '⚔️ Atacar'))).join('')
+    : '<p class="m">Nenhuma arma no inventário.</p>');
+  h += PLAYUI.togs('Condições', (HHC.condicoes || []).map(c =>
+    ["HH.toggleCond('" + q(c.nome) + "')", esc(c.nome), (S.conds || []).includes(c.nome)]));
+  h += PLAYUI.card('Descanso', `<div class="sess-rolls">${PLAYUI.btn('HH.shortRest()', '🛌 Descanso curto (gastar DV)')}${PLAYUI.btn('HH.longRest()', '😴 Descanso longo', 1)}</div>`);
+  if ((S.pv || 0) <= 0) {
+    const pips = n => '●'.repeat(Math.min(3, n || 0)) + '○'.repeat(Math.max(0, 3 - (n || 0)));
+    h += PLAYUI.card('💀 Teste de resistência contra a morte — 0 PV!',
+      `<div class="sess-pips"><span class="u-f1">Sucessos: <b>${pips(S.deathS)}</b> ${S.deathS || 0}/3</span><span class="u-f1">Fracassos: <b>${pips(S.deathF)}</b> ${S.deathF || 0}/3</span></div>`
+      + (S.deathF >= 3 ? '<p class="chip over">💀 O personagem morreu (3 fracassos).</p>' : S.stable ? '<p class="chip ok">Estabilizado</p>' : '')
+      + `<div class="sess-rolls u-mt8">${PLAYUI.btn('HH.doDeathSave()', '🎲 Rolar teste de morte')}</div>`);
+  }
+  const treinadas = HH_SKILLS.filter(s => (S.profSkills || []).includes(s[0]));
+  if (treinadas.length) {
+    h += PLAYUI.card('🎲 Perícias treinadas', `<div class="sess-rolls">${treinadas.slice(0, 12).map(s =>
+      PLAYUI.btn("HH.doSkill('" + q(s[0]) + "')", esc(s[0]) + ' ' + fmtMod(mod(at[s[1]]) + pb), 1)).join('')}</div>`
+      + (treinadas.length > 12 ? `<p class="m">Mostrando 12 de ${treinadas.length} perícias treinadas — as demais rolam na aba Principal.</p>` : ''));
+  }
+  h += PLAYUI.rolls('🛡 Salvaguardas', HH_AT.map(a =>
+    ["HH.doSave('" + a[0] + "')", a[1] + ' ' + fmtMod(mod(at[a[0]]) + ((S.profSaves || []).includes(a[0]) ? pb : 0))]));
+  h += PLAYUI.rolls('🎲 Atributos', HH_AT.map(a =>
+    ["HH.doD20('Teste de " + a[1] + "'," + mod(at[a[0]]) + ',null)', a[1] + ' ' + fmtMod(mod(at[a[0]]))]));
+  h += PLAYUI.log(S.log);
+  return h + '</div>';
+}
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabTecnicas, tabKekkijutsu, tabEquip, tabTalentos, tabConds, tabRegras, tabDemonios][t]();
+  const body = playMode ? playHtml() : [tabPrincipal, tabTecnicas, tabKekkijutsu, tabEquip, tabTalentos, tabConds, tabRegras, tabDemonios][t]();
   const at = atrTotal(S);
   document.getElementById('app').innerHTML = `<div class="sh${playMode ? ' play' : ''}">${crumbs([['Hashira Handbook', '#hashirahandbook'], ['Fichas', '#hashirahandbook/ficha'], S.nome || 'Nova ficha'])}
   <div class="card noprint hero-card u-mb8">
@@ -5336,7 +5479,7 @@ function renderSheet() {
   <div class="row"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="HH.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${playMode ? '' : ' ghost'}" onclick="HH.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="HH.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !playMode ? editPanelHtml() : ''}
-  <nav class="noprint">${HH_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="HH.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${playMode ? body : `<nav class="noprint">${HH_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="HH.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Catálogo de Criaturas (Demônios) =================
 // Demônios do livro Pesquisas Kibutsuji (HHK, 14) com blocos de
@@ -5453,7 +5596,7 @@ function hhlist() {
 return {
   blank: blankHh, norm: normHh, load: loadHh, open: openHh, lab: labHh,
   setF, setAtr, setStdArray, restoreAtr, setRaca, setClasse, setSub, setAnt, toggleSkill, toggleSave, toggleCond, toggleTech, toggleKek, toggleTal,
-  togglePlay, getPlay: () => playMode, toggleEdit, editBase, adjBase, editLv, editRaca, editClasse, editSub, editAnt, editNum, editMan, editSlot, setEqField, editPanelHtml, pvCap, enCap,
+  togglePlay, getPlay: () => playMode, playHtml, playAdj, toggleEdit, editBase, adjBase, editLv, editRaca, editClasse, editSub, editAnt, editNum, editMan, editSlot, setEqField, editPanelHtml, pvCap, enCap,
   setQ, catHtml, techCatHtml, kekCatHtml, talCatHtml, demHtml, eqCatList,
   doD20, doSkill, doSave, doAttack, doDeathSave, doUseTech, doUseKek, adjPv, adjEn, shortRest, longRest, addXp,
   addEqItem, rmEq, adjEq, rst, go, goTab, fin, edt, render, hhview, hhlist, renderSheet, save, criaturasHhView, hxOpen, hxClose, hxSet, hxSave, hxRm, hxQuick, quick: hxQuick, bestHhExport, bestHhImportFile, bestHhImportJson, getBestHh, setHxQ: (q) => { hxq = q || ''; },
@@ -5892,7 +6035,9 @@ function rollHustle() {
 }
 function rst() { const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'cbr'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com playMode ligado é a impressão — assim ela captura as abas, não a sessão.
+function goTab(i) { playMode = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() {
   S.hpMax = hpMaxEff(S);
   // Concluir de novo não zera a ficha: HP/Humanidade atuais ficam como
@@ -6374,9 +6519,52 @@ function tabRegras() {
 // compras com IP e botões de catálogo/adicionar/remover (classe playhide
 // sob a raiz .play da ficha; CSS compartilhado no build). HP/Humanidade,
 // Sorte, eb/Reputação/IP ganho, rolagens, descanso, lesões, PDE da
-// garagem, abas, notas, Exportar e Imprimir seguem usáveis. Entrar em
+// garagem, abas, Exportar e Imprimir seguem usáveis (notas do cabeçalho
+// ganharam playhide: travadas no Jogar, a tela de sessão substitui as abas). Entrar em
 // Jogar fecha o painel de edição. playMode é transitório (não persiste).
 function togglePlay() { playMode = !playMode; if (playMode) CBEDIT = false; render(); }
+// Modo Jogar (Layer 2): tela de sessão com PLAYUI (play-app.js). Nenhuma
+// regra nova — steppers/quantidade chamam adjHp/adjHum e as ações são as
+// funções existentes (doStat/doSkill/doAttack/doInit/doLuck/doRestDay/
+// doStabilize/doDeathSave/rmCrit/adjSp), que já gravam em S.log
+// (popup/feed da nuvem).
+function playAdj(kind, sign) {
+  const amt = PLAYUI.amt('CBR', kind);
+  if (kind === 'hp') adjHp(sign * amt);
+  else if (kind === 'hum') adjHum(sign * amt);
+}
+function playHtml() {
+  const w = woundState(S), dead = S.deathF >= 99, down = (S.hp || 0) <= 0;
+  const luckLeft = (S.atr.LUCK || 0) - (S.luckUsed || 0);
+  let h = `<div class="sess-grid">`
+    + PLAYUI.res({ ns: 'CBR', kind: 'hp', titulo: 'HP', cur: S.hp || 0, max: hpMaxEff(S), cor: '#D64545', adj: 'CBR.adjHp', neg: '💥 Dano', pos: '✚ Cura', extra: dead ? ' <span class="chip over">💀 Morto</span>' : '', note: esc(w.n) + (w.efeito ? ' — ' + esc(w.efeito) : '') })
+    + PLAYUI.res({ ns: 'CBR', kind: 'hum', titulo: 'Humanidade', cur: S.hum || 0, max: humMaxEff(S), cor: '#37B6CE', adj: 'CBR.adjHum', neg: 'Perder', pos: 'Recuperar', note: `EMP efetivo ${empEff(S)}${(S.hum || 0) < 0 ? ' · <span class="chip over">CYBERPSICOSE! (HUM &lt; 0)</span>' : ''}` })
+    + '</div>';
+  h += PLAYUI.stats([['Sorte', luckLeft + '/' + (S.atr.LUCK || 0)], ['EMP efetivo', empEff(S)], ['Penalidade de ferimento', fmtMod(woundPenalty(S))], down && !dead ? ['Death Save (alvo)', deathTarget(S)] : null]);
+  h += PLAYUI.card('⚡ Ações rápidas', `<div class="sess-rolls">${PLAYUI.btn('CBR.doInit()', '🎲 Iniciativa (REF + 1d10)')}${PLAYUI.btn('CBR.doLuck()', `🍀 Gastar 1 Sorte (+1 numa rolagem) — restam ${luckLeft}`, 1)}</div>`);
+  h += PLAYUI.card('🌙 Descanso e estabilização', `<div class="sess-rolls">${PLAYUI.btn('CBR.doRestDay()', '🌙 Descanso (1 dia: +BODY PV, Sorte restaurada)')}${down && !dead ? PLAYUI.btn('CBR.doDeathSave()', `💀 Rolar Death Save (alvo ${deathTarget(S)})`) + PLAYUI.btn('CBR.doStabilize()', `✚ Estabilizar (DV${w.dv || '—'})`, 1) : ''}</div>`
+    + (down && !dead ? `<p class="m">Mortalmente ferido: no início de cada turno, Death Save — sobrevive rolando ABAIXO de ${deathTarget(S)} (10 é falha automática). Penalidade acumulada: +${S.deathPen || 0}.</p>` : ''));
+  h += PLAYUI.card('Armadura (SP)', PLAYUI.row('Cabeça' + (S.armCabeca ? ' — ' + esc(S.armCabeca) : ''), 'SP ' + (S.spCabeca || 0),
+      PLAYUI.btn("CBR.adjSp('cabeca',-1)", '−1 SP', 1) + PLAYUI.btn("CBR.adjSp('cabeca',1)", '+1 SP', 1))
+    + PLAYUI.row('Corpo' + (S.armCorpo ? ' — ' + esc(S.armCorpo) : ''), 'SP ' + (S.spCorpo || 0),
+      PLAYUI.btn("CBR.adjSp('corpo',-1)", '−1 SP', 1) + PLAYUI.btn("CBR.adjSp('corpo',1)", '+1 SP', 1)));
+  h += PLAYUI.card('🩸 Lesões críticas', (S.crits || []).length ? (S.crits || []).map((c, i) => {
+    const list = c.tab === 'cabeca' ? (CBRG.CRIT_HEAD || []) : (CBRG.CRIT_BODY || []);
+    const e = list.find(x => x.r === c.r) || {};
+    return PLAYUI.row(esc(c.n), esc((c.tab === 'cabeca' ? 'Cabeça ' : 'Corpo ') + c.r + (e.quick ? ' · Correção rápida: ' + e.quick : '') + (e.fix ? ' · Tratamento: ' + e.fix : '')),
+      PLAYUI.btn(`CBR.rmCrit(${i})`, 'Curado', 1));
+  }).join('') : '<p class="m">Nenhuma lesão crítica.</p>');
+  h += PLAYUI.card('⚔️ Ataques', (S.armas || []).length ? (S.armas || []).map((a, i) =>
+    PLAYUI.row(esc(a.n), esc((a.skill || '') + ' · Dano ' + (a.dano || '—')), PLAYUI.btn(`CBR.doAttack(${i})`, '⚔️ Atacar'))).join('')
+    : '<p class="m">Nenhuma arma na ficha.</p>');
+  const treinadas = (CBRC.SKILLS || []).filter(s => skillLvl(s.n) > 0)
+    .sort((a, b) => skillLvl(b.n) - skillLvl(a.n)).slice(0, 12);
+  h += PLAYUI.rolls('🎲 Perícias treinadas', treinadas.map(s =>
+    [`CBR.doSkill('${jsq(s.n)}')`, `🎲 ${esc(s.n)} (d10 ${fmtMod((S.atr[s.s] || 2) + skillLvl(s.n) + woundPenalty(S) + armorPen(S))})`]));
+  h += PLAYUI.rolls('🎲 Atributos', CBR_STATS.map(([k, pt]) => [`CBR.doStat('${k}')`, `🎲 ${k} ${S.atr[k] || 2}`]));
+  h += PLAYUI.log(S.log);
+  return `<div class="noprint">${h}</div>`;
+}
 function toggleEdit() { if (playMode) return; CBEDIT = !CBEDIT; render(); }
 function editStat(k, v) {
   if (v === '' || v == null || isNaN(+v)) return;
@@ -6467,15 +6655,16 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabCombat, tabCyber, tabNet, tabEquip, tabRegras][t]();
+  const fns = [tabPrincipal, tabSkills, tabCombat, tabCyber, tabNet, tabEquip, tabRegras];
+  const body = playMode ? playHtml() : (fns[t] || tabPrincipal)();
   const w = woundState(S);
   document.getElementById('app').innerHTML = `<div class="sh${playMode ? ' play' : ''}">${crumbs([['Cyberpunk RED', '#cyberpunkred'], ['Fichas', '#cyberpunkred/ficha'], S.nome || 'Nova ficha'])}
   <div class="card noprint hero-card u-mb8">
   <p class="m">${esc(S.origem) || ''} · HP ${S.hp}/${S.hpMax} (${esc(w.n)}) · HUM ${S.hum} (EMP ${empEff(S)}) · ${S.eb}eb · IP ${S.ip}${(S.crits || []).length ? ' · Lesões: ' + esc(S.crits.map(c => c.n).join(', ')) : ''}</p>
-  <div class="row"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="CBR.setF('notas',this.value)" placeholder="Anotações"></label></div>
+  <div class="row playhide"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="CBR.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${playMode ? '' : ' ghost'}" onclick="CBR.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${CBEDIT ? '' : ' ghost'} playhide" onclick="CBR.toggleEdit()">✏️ ${CBEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${CBEDIT && !playMode ? editPanelHtml() : ''}
-  <nav class="noprint">${CBR_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="CBR.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${playMode ? body : `<nav class="noprint">${CBR_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="CBR.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Hub (lista de fichas) =================
 function cbrview() {
@@ -6514,7 +6703,7 @@ return {
   doManobra, rollMercado, clearMercado, rollHustle, aplicarEbMetodo,
   mercado: () => CBRG.MARKET, veiculos: () => CBRG.VEHICLES, emk: () => CBRC.EMK,
   rst, go, goTab, fin, edt, render, cbrview, cbrlist, renderSheet, save,
-  togglePlay, getPlay: () => playMode, toggleEdit, editStat, adjStat, editPapel, editPapel2, editRank, editMetodo, editSkill, adjSkill, editHpMax, editHumMax, editNum, editPanelHtml, hpMaxEff, humMaxEff, getEdit: () => CBEDIT,
+  togglePlay, playHtml, playAdj, getPlay: () => playMode, toggleEdit, editStat, adjStat, editPapel, editPapel2, editRank, editMetodo, editSkill, adjSkill, editHpMax, editHumMax, editNum, editPanelHtml, hpMaxEff, humMaxEff, getEdit: () => CBEDIT,
   hpMax, humMax, empEff, ifaceRank, netActions, woundState, woundPenalty, deathTarget, armorPen, statPtsUsed, skillPtsUsed, ipCostSkill, ipCostRole,
   getS: () => S, setS: c => { S = c; },
   CBRC: () => CBRC, CBRG: () => CBRG, CBRW: () => CBRW, CBRP: () => CBRP, CBR_STATS, CBR_STEPS, CBR_TABS, CBR_IFACE
@@ -6933,7 +7122,10 @@ function toggleCond(n) {
 // Nova ficha é o único reset total — e pede confirmação (2 cliques).
 function rst() { if (!RSTARM) { RSTARM = true; render(); return; } RSTARM = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 't20'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com playMode ligado é a impressão (printSysAll percorre as abas) —
+// assim a folha impressa monta as abas, nunca a tela de sessão.
+function goTab(i) { playMode = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() {
   const tinhaPvMax = (S.pvMax || 0) > 0, tinhaPmMax = (S.pmMax || 0) > 0;
   S.pvMax = pvMax(S); S.pmMax = pmMax(S);
@@ -7267,6 +7459,44 @@ function tabRegras() {
 // descanso, condições, abas, notas, Exportar e Imprimir seguem usáveis.
 // Entrar em Jogar fecha o painel de edição. playMode é transitório.
 function togglePlay() { playMode = !playMode; if (playMode) TEDIT = false; render(); }
+// Tela de sessão (Modo Jogar, Layer 2): só ações de mesa, reaproveitando as
+// funções existentes (adjPv/adjPm, doCast, doAttack, doRest, toggleCond,
+// rolagens) via motor compartilhado PLAYUI — nenhuma fórmula paralela.
+// Impressão intacta: tudo dentro de .noprint e goTab sai do Jogar (a
+// impressão percorre as abas).
+function playAdj(kind, sign) {
+  const a = PLAYUI.amt('T20', kind);
+  if (kind === 'pm') adjPm(sign * a); else adjPv(sign * a);
+}
+function playHtml() {
+  const q = n => esc(String(n ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const caster = maxCircle(S) > 0 || (S.magias || []).length > 0;
+  let h = `<div class="noprint"><div class="sess-grid">`
+    + PLAYUI.res({ ns: 'T20', kind: 'pv', titulo: 'PV', cur: S.pv || 0, max: pvMax(S), cor: '#D64545', adj: 'T20.adjPv', neg: '💥 Dano', pos: '✚ Cura' })
+    + PLAYUI.res({ ns: 'T20', kind: 'pm', titulo: 'PM', cur: S.pm || 0, max: pmMax(S), cor: '#4C7DF0', adj: 'T20.adjPm', neg: 'Gastar', pos: 'Recuperar' })
+    + '</div>';
+  h += PLAYUI.stats([['Defesa', defesa(S)], ['Iniciativa', `${fmtMod(modEff(S, 'Des'))}<br>${PLAYUI.btn('T20.doInit()', '🎲 Rolar', 1)}`], caster ? ['CD de magia', spellCD(S)] : null]);
+  if ((S.armas || []).length) h += PLAYUI.card('⚔️ Ataques', S.armas.map((a, i) => PLAYUI.row(esc(a.n), esc([a.cat, a.d ? 'Dano ' + a.d : '', a.cr ? 'Crítico ' + a.cr : '', a.al && a.al !== '—' ? 'Alcance ' + a.al : ''].filter(Boolean).join(' · ')), PLAYUI.btn(`T20.doAttack(${i})`, '⚔️ Atacar'))).join(''));
+  if (caster) {
+    const m = (S.magias || []).map(n => {
+      const sp = spellOf(n);
+      if (!sp) return '';
+      const cost = T20_SPELL_COST[sp.c] || 1;
+      return PLAYUI.row(esc(sp.n), esc(`${sp.c}º círculo · ${cost} PM${sp.e ? ' · ' + sp.e : ''}`), PLAYUI.btn(`T20.doCast('${q(sp.n)}')`, `🪄 Lançar (${cost} PM)`));
+    }).join('');
+    h += PLAYUI.card('🪄 Magias', m || '<p class="m">Nenhuma magia aprendida.</p>');
+  }
+  h += PLAYUI.togs('Condições', ((T20C.RULES || {}).condicoes || []).map(c => [`T20.toggleCond('${q(c[0])}')`, esc(c[0]), (S.conds || []).includes(c[0])]));
+  h += PLAYUI.card('🌙 Descanso', `<div class="sess-rolls">${PLAYUI.btn('T20.doRest()', '🌙 Descanso (8h)')}</div><p class="m">Restaura PV e PM.</p>`);
+  const treinadas = (T20C.SKILLS || []).filter(s => skillTrained(S, s.n));
+  h += PLAYUI.rolls('🎲 Atributos', T20_ATRS.map(k => [`T20.doStat('${k}')`, `${k} ${fmtMod(modEff(S, k))}`]));
+  h += PLAYUI.rolls('Perícias treinadas' + (treinadas.length > 12 ? ` (12 de ${treinadas.length})` : ''), treinadas.slice(0, 12).map(s => {
+    const pen = ['Acrobacia', 'Furtividade', 'Ladinagem'].includes(s.n) ? penArmadura(S) : 0;
+    return [`T20.doSkill('${q(s.n)}')`, `${esc(s.n)} ${fmtMod(skillMod(S, s.n) + pen)}`];
+  }));
+  h += PLAYUI.log(S.log);
+  return h + '</div>';
+}
 function toggleEdit() { if (playMode) return; TEDIT = !TEDIT; render(); }
 // Sincroniza PV/PM máximos em uso sem "curar" quem está com 0 (só limita ao
 // teto, como o recalc() do wizard; quem preenche na criação é setClass/fin).
@@ -7380,14 +7610,14 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabPowers, tabSpells, tabCombat, tabEquip, tabRegras][t]();
+  const body = playMode ? playHtml() : [tabPrincipal, tabSkills, tabPowers, tabSpells, tabCombat, tabEquip, tabRegras][t]();
   document.getElementById('app').innerHTML = `<div class="sh${playMode ? ' play' : ''}">${crumbs([['Tormenta 20', '#tormenta20'], ['Fichas', '#tormenta20/ficha'], S.nome || 'Nova ficha'])}
   <div class="card noprint hero-card u-mb8">
   <p class="m">PV ${S.pv}/${S.pvMax} · PM ${S.pm}/${S.pmMax} · Defesa ${defesa(S)} · XP ${(S.xp || 0).toLocaleString('pt-BR')} · ${S.dinheiro} T$${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}</p>
   <div class="row"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="T20.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${playMode ? '' : ' ghost'}" onclick="T20.togglePlay()">${playMode ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${TEDIT ? '' : ' ghost'} playhide" onclick="T20.toggleEdit()">✏️ ${TEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${TEDIT && !playMode ? editPanelHtml() : ''}
-  <nav class="noprint">${T20_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="T20.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${playMode ? body : `<nav class="noprint">${T20_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="T20.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Hub (lista de fichas) =================
 function t20view() {
@@ -7421,7 +7651,7 @@ return {
   toggleSkill, toggleOriginBenefit, toggleClassPow, toggleGenPow, addSpell, rmSpell,
   rollAtr, applyRolled, setStandardArray, restoreAtr, rollMoney, addArma, rmArma, setArmor, addEq, rmEq, adjEq,
   toggleCond, rst, go, goTab, fin, edt, setQ, catHtml, podCatHtml, mgCatHtml, skCatHtml,
-  togglePlay, getPlay: () => playMode, toggleEdit, editPanelHtml, editAtr, adjAtr, editNivel, editRace, editRaceVar, editRaceMod, editClass, editOrigin, editGod, editSkill, editOriginBenefit, editMaxManual, editNum,
+  togglePlay, playHtml, playAdj, getPlay: () => playMode, toggleEdit, editPanelHtml, editAtr, adjAtr, editNivel, editRace, editRaceVar, editRaceMod, editClass, editOrigin, editGod, editSkill, editOriginBenefit, editMaxManual, editNum,
   doD20, doStat, doSkill, doInit, doAttack, doCast, doRest, adjPv, adjPm, adjXp, levelUp, addXpForLevel,
   render, t20view, t20list, renderSheet, save,
   modAtr, raceMods, atrEff, modEff, skillMod, skillTrained, pvMax, pmMax, pvMaxCalc, pmMaxCalc, spellCD, defesa, penArmadura, maxCircle, circleText, spellTypes, classSkills, originBenefits, fixSkills, fixCount,
@@ -9129,7 +9359,10 @@ function toggleCond(n) {
 }
 function rst() { PLAY = false; FEDIT = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'dnd5e'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com PLAY ligado é a impressão (printSysAll percorre as abas) — assim
+// a folha impressa monta as abas, nunca a tela de sessão.
+function goTab(i) { PLAY = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() {
   FEDIT = false;
   S.pvMax = pvMax(S); S.pv = Math.min(S.pvMax, S.pv || S.pvMax);
@@ -9579,6 +9812,68 @@ function tabRegras() {
 // Entrar em Jogar fecha o painel Editar; Editar sai do Jogar e abre o painel.
 function toggleEdit() { if (PLAY) { PLAY = false; FEDIT = true; } else FEDIT = !FEDIT; render(); }
 function togglePlay() { PLAY = !PLAY; if (PLAY) FEDIT = false; render(); }
+// Tela de sessão (Modo Jogar, Layer 2): só ações de mesa, reaproveitando as
+// funções existentes (adjPv/adjPvTemp, doCast, doAttack, descansos,
+// doDeathSave, toggleCond, rolagens) via motor compartilhado PLAYUI —
+// nenhuma fórmula paralela. Impressão intacta: tudo dentro de .noprint e
+// goTab sai do Jogar (a impressão percorre as abas).
+function playAdj(kind, sign) {
+  // Os steppers do PLAYUI.res chamam adj(d) com um número só; os botões de
+  // quantidade chamam playAdj('pv', ±1) e a quantidade vem do input.
+  const d = typeof kind === 'number' ? kind : sign * PLAYUI.amt('DND5E', kind);
+  if (kind === 'pvTemp') { adjPvTemp(d); return; }
+  if (d < 0) {
+    // Dano consome o PV temporário primeiro; o resto sai do PV (adjPv).
+    const abs = Math.min(S.pvTemp || 0, -d);
+    if (-d - abs > 0) { if (abs) S.pvTemp -= abs; adjPv(d + abs); }
+    else adjPvTemp(-abs);
+    return;
+  }
+  adjPv(d);
+}
+function playHtml() {
+  const q = n => esc(jsq(n));
+  const caster = !!castAtr(S);
+  const slots = spellSlots(S).filter(s => s.total > 0);
+  const pact = pactSlots(S);
+  const uses = spellUses(S);
+  const dvLeft = (S.nivel || 1) - (S.dadosVidaUsados || 0);
+  const pips = v => '●'.repeat(Math.max(0, Math.min(3, v || 0))) + '○'.repeat(3 - Math.max(0, Math.min(3, v || 0)));
+  const morte = PLAYUI.card('💀 Teste de morte' + ((S.pv || 0) <= 0 ? ' — 0 PV!' : ''),
+    PLAYUI.row('Sucessos', pips(S.morteS), '') + PLAYUI.row('Falhas', pips(S.morteF), '')
+    + `<div class="sess-rolls">${PLAYUI.btn('DND5E.doDeathSave()', '🎲 Rolar teste de morte')}</div>`);
+  let h = `<div class="noprint"><div class="sess-grid">${PLAYUI.res({ ns: 'DND5E', kind: 'pv', titulo: 'PV', cur: S.pv || 0, max: pvMax(S), cor: '#D64545', adj: 'DND5E.playAdj', neg: '💥 Dano', pos: '✚ Cura', extra: (S.pvTemp || 0) > 0 ? ` <small>+${S.pvTemp} temp</small>` : '', note: 'O dano consome o PV temporário primeiro.' })}</div>`;
+  h += PLAYUI.stats([['CA', acCalc(S)], ['Iniciativa', `${fmtMod(iniMod(S))}<br>${PLAYUI.btn('DND5E.doInit()', '🎲 Rolar', 1)}`], ['Deslocamento', String(deslocEff(S)).replace('.', ',') + ' m'], caster ? ['CD de magia', spellDC(S)] : null, ['Proficiência', fmtMod(profBonus(S.nivel || 1))], sorceryPts(S) > 0 ? ['Feitiçaria (máx.)', sorceryPts(S)] : null]);
+  if ((S.pv || 0) <= 0) h += morte;
+  h += PLAYUI.card('⚔️ Recursos',
+    PLAYUI.row('PV temporário', `${S.pvTemp || 0} — absorve o dano antes do PV`, PLAYUI.btn('DND5E.adjPvTemp(-5)', '−5', 1) + PLAYUI.btn('DND5E.adjPvTemp(-1)', '−1', 1) + PLAYUI.btn('DND5E.adjPvTemp(1)', '+1', 1) + PLAYUI.btn('DND5E.adjPvTemp(5)', '+5', 1))
+    + PLAYUI.row('Inspiração', S.inspiracao ? '⭐ você tem inspiração' : 'sem inspiração', PLAYUI.btn(`DND5E.setF('inspiracao',${!S.inspiracao})`, S.inspiracao ? 'Remover inspiração' : 'Dar inspiração', !S.inspiracao)));
+  if ((S.armas || []).length) h += PLAYUI.card('⚔️ Ataques', S.armas.map((a, i) => PLAYUI.row(esc(a.name), esc([a.cat, a.dano ? 'Dano ' + a.dano : '', a.props].filter(Boolean).join(' · ')), PLAYUI.btn(`DND5E.doAttack(${i})`, '⚔️ Atacar'))).join(''));
+  if (caster || (S.truques || []).length || (S.magias || []).length) {
+    const slotRow = (rotulo, key, total) => {
+      const used = (S.slotsUsados || {})[key] || 0;
+      return PLAYUI.row(rotulo, `${Math.max(0, total - used)}/${total} restantes`, PLAYUI.btn(`DND5E.editSlotUsed('${key}',${Math.max(0, used - 1)})`, 'Recuperar', 1) + PLAYUI.btn(`DND5E.editSlotUsed('${key}',${Math.min(total, used + 1)})`, 'Gastar', 1));
+    };
+    let m = slots.map(s => slotRow(`Espaços de ${s.lv}º nível`, s.lv, s.total)).join('');
+    if (pact && pact.total > 0) m += slotRow(`Magia de pacto (${pact.lv}º nível)`, 'pact', pact.total);
+    if (uses) m += slotRow(`Usos de magia (máx. ${uses.maxLv}º)`, 'uses', uses.total);
+    if (S.classe === 'INVESTIGADOR') m += '<p class="m">Rituais do grimório: sem espaços de magia — lançar não gasta usos.</p>';
+    if (sorceryPts(S) > 0) m += `<p class="m">Pontos de feitiçaria: máximo ${sorceryPts(S)} (a ficha não guarda o contador atual — controle à mão).</p>`;
+    m += (S.truques || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc('Truque · ' + (sp.esc || '')), PLAYUI.btn(`DND5E.doCast('${q(sp.n)}',0)`, '🪄 Lançar')) : ''; }).join('');
+    m += (S.magias || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc(sp.lv + 'º nível · ' + (sp.esc || '')), PLAYUI.btn(`DND5E.doCast('${q(sp.n)}',${sp.lv})`, `🪄 Lançar (${sp.lv}º)`)) : ''; }).join('');
+    h += PLAYUI.card('🪄 Magias', m || '<p class="m">Nenhuma magia aprendida.</p>');
+  }
+  h += PLAYUI.togs('Condições', ((DNDC.RULES || {}).condicoes || []).map(c => [`DND5E.toggleCond('${q(c.n)}')`, esc(c.n), (S.conds || []).includes(c.n)]));
+  if ((S.pv || 0) > 0) h += morte;
+  h += PLAYUI.card('🛌 Descanso', PLAYUI.row('Dados de Vida', `${dvLeft}/${S.nivel || 1} restantes (d${hitDie(S)})`, '')
+    + `<div class="sess-rolls">${PLAYUI.btn('DND5E.doShortRest()', '🛌 Descanso curto (1 DV)')}${PLAYUI.btn('DND5E.doLongRest()', '😴 Descanso longo', 1)}</div>`);
+  const treinadas = (DNDC.SKILLS || []).filter(s => skillTrained(S, s.n) || skillExpertise(S, s.n));
+  h += PLAYUI.rolls('🎲 Atributos', DND_ATRS.map(k => [`DND5E.doStat('${k}')`, `${k} ${fmtMod(modEff(S, k))}`]));
+  h += PLAYUI.rolls('🛡️ Salvaguardas', DND_ATRS.map(k => [`DND5E.doSave('${k}')`, `${k} ${fmtMod(saveBonus(S, k))}${saveProf(S, k) ? ' ●' : ''}`]));
+  h += PLAYUI.rolls('Perícias treinadas' + (treinadas.length > 12 ? ` (12 de ${treinadas.length})` : ''), treinadas.slice(0, 12).map(s => [`DND5E.doSkill('${q(s.n)}')`, `${esc(s.n)} ${fmtMod(skillMod(S, s.n))}`]));
+  h += PLAYUI.log(S.log);
+  return h + '</div>';
+}
 // Recálculo da edição: atualiza o PV máximo em uso e só limita o PV atual
 // (não enche a vida, diferente do recalc() do wizard).
 function recalcEdit() { S.pvMax = pvMax(S); S.pv = Math.min(S.pvMax, S.pv || 0); }
@@ -9714,7 +10009,7 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabFeatures, tabSpells, tabCombat, tabEquip, tabRegras][t]();
+  const body = PLAY ? playHtml() : [tabPrincipal, tabSkills, tabFeatures, tabSpells, tabCombat, tabEquip, tabRegras][t]();
   document.getElementById('app').innerHTML = `${crumbs([['D&D 5e', '#dnd5e'], ['Fichas', '#dnd5e/ficha'], S.nome || 'Nova ficha'])}
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card u-mb8">
   ${S.jogador || S.campanha || S.tendencia ? `<p class="m">${esc([S.jogador ? 'Jogador: ' + S.jogador : '', S.campanha, S.tendencia].filter(Boolean).join(' · '))}</p>` : ''}
@@ -9722,7 +10017,7 @@ function renderSheet() {
   <div class="row"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="DND5E.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${PLAY ? '' : ' ghost'}" onclick="DND5E.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${FEDIT ? '' : ' ghost'} playhide" onclick="DND5E.toggleEdit()">✏️ ${FEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${FEDIT && !PLAY ? editPanelHtml() : ''}
-  <nav class="noprint">${DND_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="DND5E.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${PLAY ? body : `<nav class="noprint">${DND_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="DND5E.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Bestiário (Monstros) =================
 // Catálogo de monstros do Guia do Volo, Manual dos Monstros, Monsters of
@@ -9967,7 +10262,7 @@ return {
   toggleSkill, addSpell, rmSpell, toggleInvoc, toggleInfusao, toggleValSub, toggleTalent, featsForRace, toggleRecompensa, rewardsAll, rewardOf,
   rollAtr, applyRolled, setStandardArray, setPointBuy, addArma, rmArma, setArmor, addEq, rmEq, adjEq,
   toggleCond, rst, go, goTab, fin, edt, setQ, catHtml, mgCatHtml, skCatHtml,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editBase, adjBase, adjBonusRacial, editRace, editSubrace, editClass, editSubclass, editBg, editNivel, editManual, editNum, editSkill, editExpertise, editSave, editSaveReset, editCastAtr, editArmor, editSlotUsed, editPanelHtml,
+  toggleEdit, togglePlay, playHtml, playAdj, getPlay: () => PLAY, editBase, adjBase, adjBonusRacial, editRace, editSubrace, editClass, editSubclass, editBg, editNivel, editManual, editNum, editSkill, editExpertise, editSave, editSaveReset, editCastAtr, editArmor, editSlotUsed, editPanelHtml,
   doD20, doStat, doSave, doSkill, doInit, doAttack, doDeathSave, doShortRest, doLongRest, doCast, adjPv, adjPvTemp, adjXp, levelUp,
   render, dnd5eview, dnd5elist, renderSheet, save, monstersView, monsterOf, monBlock, mdOpen, mdClose, mdSet, mdSetAtr, mdSetOv, mdSave, mdRm, mdQuick, bestDndExport, bestDndImportFile, bestDndImportJson, getBestDnd,
   modAtr, profBonus, raceAtr, atrEff, modEff, skillMod, skillTrained, skillExpertise, saveProf, saveBonus, castAtr, hitDie, hitDieFixed, pvMax, pvMaxCalc, armorOf, acCalc, acCalcBase, cargaMax, deslocEff, iniMod, spellDC, spellAtk, classSkillChoice, spellSlots, pactSlots, cantripsMax, spellsKnownMax, sorceryPts, invocationsMax, infusionsMax, preparedMax, classSpells, valCol, spellUses, ritualLevel, valSubsMax, valSubsFor,
@@ -10486,7 +10781,10 @@ function toggleCond(n) { const i = (S.conds || []).indexOf(n); if (i >= 0) S.con
 function adjCondVal(k, d) { S[k] = Math.max(0, Math.min(4, (S[k] || 0) + d)); save(); render(); }
 function rst() { PLAY = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'pf2e'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com PLAY ligado é a impressão (printSysAll percorre as abas) — assim
+// a folha impressa monta as abas, nunca a tela de sessão.
+function goTab(i) { PLAY = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() { S.pvMax = pvMax(S); S.pv = S.pvMax; FWZ = false; S.done = 1; save(); render(); scrollTo(0, 0); }
 function edt() { PLAY = false; S.done = 0; S.step = 7; save(); render(); scrollTo(0, 0); }
 function setQ(k, v, id) { S[k] = v; const el = document.getElementById(id); if (el) el.innerHTML = id === 'pf2ecat' ? catHtml() : id === 'pf2emg' ? mgCatHtml() : id === 'pf2esk' ? skCatHtml() : id === 'pf2eft' ? ftCatHtml() : ''; }
@@ -10822,6 +11120,54 @@ function tabRegras() {
 // Entrar em Jogar fecha o painel Editar; Editar sai do Jogar e abre o painel.
 function toggleEdit() { if (PLAY) { PLAY = false; PEDIT = true; } else PEDIT = !PEDIT; render(); }
 function togglePlay() { PLAY = !PLAY; if (PLAY) PEDIT = false; render(); }
+// Tela de sessão (Modo Jogar, Layer 2): só ações de mesa, reaproveitando as
+// funções existentes (adjPv, doCast, doAttack, doRecovery, doRest,
+// toggleCond/adjCondVal, toggleShield, rolagens) via motor compartilhado
+// PLAYUI — nenhuma fórmula paralela. Impressão intacta: tudo dentro de
+// .noprint e goTab sai do Jogar (a impressão percorre as abas). Espaços de
+// magia são só exibição (não há editSlotUsed aqui): o gasto é ao lançar
+// (doCast) e a recuperação é no descanso (doRest).
+function playAdj(kind, sign) { adjPv(sign * PLAYUI.amt('PF2E', kind)); }
+function playHtml() {
+  const q = n => esc(String(n ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const perc = modEff(S, 'Sab') + profBonus(perceptionRank(S), S.nivel || 1);
+  const caster = isCaster(S) || hasFocus(S);
+  const slots = spellSlots(S);
+  const focoMax = S.pontosFoco || 1, focoRest = Math.max(0, focoMax - (S.focoUsado || 0));
+  let h = `<div class="noprint"><div class="sess-grid">${PLAYUI.res({ ns: 'PF2E', kind: 'pv', titulo: 'PV', cur: S.pv || 0, max: pvMax(S), cor: '#D64545', adj: 'PF2E.adjPv', neg: '💥 Dano', pos: '✚ Cura', note: (S.pv || 0) <= 0 ? `0 PV — morrendo ${S.morrendo || 0}/4 · ferido ${S.ferido || 0}` : '' })}</div>`;
+  h += PLAYUI.stats([['CA', acCalc(S)], ['Percepção', `${fmtMod(perc)}<br>${PLAYUI.btn('PF2E.doPerception()', '🎲 Rolar', 1)}`], ['Iniciativa', `${fmtMod(perc)}<br>${PLAYUI.btn('PF2E.doInit()', '🎲 Rolar', 1)}`], caster && spellDC(S) > 0 ? ['CD de magia', spellDC(S)] : null]);
+  if (S.escudo) {
+    const sh = shieldOf(S.escudo);
+    h += PLAYUI.card('🛡️ Escudo', PLAYUI.row(esc(S.escudo), S.escudoErguido ? 'erguido' + (sh ? ` (+${sh.ca} CA)` : '') : 'baixado', PLAYUI.btn('PF2E.toggleShield()', S.escudoErguido ? 'Baixar escudo' : 'Erguer escudo', !S.escudoErguido)));
+  }
+  if ((S.armas || []).length) h += PLAYUI.card('⚔️ Ataques', S.armas.map((a, i) => PLAYUI.row(esc(a.n), esc([a.cat, a.dano ? 'Dano ' + a.dano : '', a.tracos].filter(Boolean).join(' · ')), PLAYUI.btn(`PF2E.doAttack(${i})`, '⚔️ Atacar'))).join(''));
+  if (caster || (S.truques || []).length || (S.magias || []).length || (S.foco || []).length) {
+    let m = slots.map(s => { const used = (S.slotsUsados || {})[s.lv] || 0; return PLAYUI.row(`Espaços de ${s.lv}º nível`, `${Math.max(0, s.total - used)}/${s.total} restantes`, ''); }).join('');
+    if (slots.length) m += '<p class="m">Os espaços são gastos ao lançar e recuperados no descanso.</p>';
+    if (hasFocus(S) || (S.foco || []).length) {
+      // Pips de foco via setF('focoUsado', …): tocar no pip i deixa i+1
+      // pontos; tocar de novo no último cheio gasta um.
+      const pips = Array.from({ length: focoMax }, (_, i) => PLAYUI.btn(`PF2E.setF('focoUsado',${focoMax - (i === focoRest - 1 ? i : i + 1)})`, i < focoRest ? '●' : '○', i >= focoRest)).join('');
+      m += PLAYUI.row('Pontos de foco', `${focoRest}/${focoMax} restantes`, `<span class="sess-pips">${pips}</span>`);
+    }
+    m += (S.truques || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc('Truque · ' + (sp.exec || '')), PLAYUI.btn(`PF2E.doCast('${q(sp.n)}',0,false)`, '🪄 Lançar')) : ''; }).join('');
+    m += (S.magias || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc(sp.lv + 'º nível · ' + (sp.exec || '')), PLAYUI.btn(`PF2E.doCast('${q(sp.n)}',${sp.lv},false)`, `🪄 Lançar (${sp.lv}º)`)) : ''; }).join('');
+    m += (S.foco || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc('Foco · ' + (sp.exec || '')), PLAYUI.btn(`PF2E.doCast('${q(sp.n)}',${sp.lv || 0},true)`, '🪄 Lançar (foco)')) : ''; }).join('');
+    h += PLAYUI.card('🪄 Magias', m || '<p class="m">Nenhuma magia aprendida.</p>');
+  }
+  h += PLAYUI.togs('Condições', (PF2EC.CONDITIONS || []).map(c => [`PF2E.toggleCond('${q(c.n)}')`, esc(c.n), (S.conds || []).includes(c.n)]));
+  h += PLAYUI.card('💀 Morrendo e ferido',
+    PLAYUI.row('Morrendo', `${S.morrendo || 0}/4`, PLAYUI.btn("PF2E.adjCondVal('morrendo',-1)", '−1', 1) + PLAYUI.btn("PF2E.adjCondVal('morrendo',1)", '+1', 1))
+    + PLAYUI.row('Ferido', `${S.ferido || 0}`, PLAYUI.btn("PF2E.adjCondVal('ferido',-1)", '−1', 1) + PLAYUI.btn("PF2E.adjCondVal('ferido',1)", '+1', 1))
+    + ((S.pv || 0) <= 0 || (S.morrendo || 0) > 0 ? `<div class="sess-rolls">${PLAYUI.btn('PF2E.doRecovery()', '💀 Teste de recuperação')}</div>` : ''));
+  h += PLAYUI.card('🌙 Descanso', `<div class="sess-rolls">${PLAYUI.btn('PF2E.doRest()', '🌙 Descanso (8h)')}</div><p class="m">Recupera PV, espaços de magia e pontos de foco.</p>`);
+  const treinadas = (PF2EC.SKILLS || []).filter(s => skillRank(S, s.n) > 0);
+  h += PLAYUI.rolls('🎲 Atributos', PF2E_ATRS.map(k => [`PF2E.doStat('${k}')`, `${k} ${fmtMod(modEff(S, k))}`]));
+  h += PLAYUI.rolls('🛡️ Salvaguardas', [['Fortitude', 'Con'], ['Reflexos', 'Des'], ['Vontade', 'Sab']].map(([n, a]) => [`PF2E.doSave('${n}','${a}')`, `${n} ${fmtMod(saveMod(S, n, a))}`]));
+  h += PLAYUI.rolls('Perícias treinadas' + (treinadas.length > 12 ? ` (12 de ${treinadas.length})` : ''), treinadas.slice(0, 12).map(s => [`PF2E.doSkill('${q(s.n)}')`, `${esc(s.n)} ${fmtMod(skillMod(S, s.n))}`]));
+  h += PLAYUI.log(S.log);
+  return h + '</div>';
+}
 // Sincroniza o PV máximo em uso sem "curar" quem está com 0 PV (recalc() do
 // wizard preenche o PV quando ele é 0 — na edição, só limita ao teto).
 function syncPvMax() { S.pvMax = pvMax(S); if ((S.pv || 0) > S.pvMax) S.pv = S.pvMax; }
@@ -10944,14 +11290,14 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabFeatsSpells, tabCombat, tabEquip, tabCond, tabRegras][t]();
+  const body = PLAY ? playHtml() : [tabPrincipal, tabSkills, tabFeatsSpells, tabCombat, tabEquip, tabCond, tabRegras][t]();
   document.getElementById('app').innerHTML = `${crumbs([['Pathfinder 2e', '#pathfinder2e'], ['Fichas', '#pathfinder2e/ficha'], S.nome || 'Nova ficha'])}
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card u-mb8">
   <p class="m">PV ${S.pv}/${S.pvMax} · CA ${acCalc(S)} · XP ${(S.xp || 0).toLocaleString('pt-BR')} · ${S.dinheiro} po${(S.conds || []).length ? ' · Condições: ' + esc(S.conds.join(', ')) : ''}${(S.morrendo || 0) > 0 ? ' · Morrendo ' + S.morrendo : ''}${(S.ferido || 0) > 0 ? ' · Ferido ' + S.ferido : ''}</p>
   <div class="row"><label class="u-f1">Notas<input value="${esc(S.notas)}" onchange="PF2E.setF('notas',this.value)" placeholder="Anotações"></label></div>
   <div class="bar u-mt8"><button class="btn${PLAY ? '' : ' ghost'}" onclick="PF2E.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${PEDIT ? '' : ' ghost'} playhide" onclick="PF2E.toggleEdit()">✏️ ${PEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${PEDIT && !PLAY ? editPanelHtml() : ''}
-  <nav class="noprint">${PF2E_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="PF2E.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${PLAY ? body : `<nav class="noprint">${PF2E_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="PF2E.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Catálogo de Criaturas (Bestiários 1 e 2) =================
 // Blocos de estatísticas dos Bestiários 1 e 2 (PF2EB, injetado pelo build
@@ -11149,7 +11495,7 @@ return {
   setSkillRank, toggleClassFeat, toggleAncFeat, toggleSkillFeat, toggleGenFeat, toggleArchFeat, setArchetype,
   addSpell, rmSpell, addWeapon, rmArma, setArmor, setShield, toggleShield, addEq, rmEq, adjEq,
   toggleCond, adjCondVal, rst, go, goTab, fin, edt, setQ, catHtml, mgCatHtml, skCatHtml, ftCatHtml,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editPanelHtml, editAtr, adjAtr, editBoost, editNivel, editAncestry, editClass, editBg, editArchetype, editFlaw, editKeyPick, editProf, editPvMaxManual, editNum,
+  toggleEdit, togglePlay, playHtml, playAdj, getPlay: () => PLAY, editPanelHtml, editAtr, adjAtr, editBoost, editNivel, editAncestry, editClass, editBg, editArchetype, editFlaw, editKeyPick, editProf, editPvMaxManual, editNum,
   doD20, doStat, doSave, doSkill, doPerception, doInit, doAttack, doRecovery, doRest, doCast, adjPv, adjXp, levelUp,
   render, pf2eview, pf2elist, renderSheet, save,
   criaturasView, criaturaOf, pf2eBlock, cdOpen, cdClose, cdSet, cdSetAtr, cdSave, cdRm, cdQuick, bestPfExport, bestPfImportFile, bestPfImportJson, getBestPf, setCQ: (q, src, nv, tr) => { cq = q || ''; cSrc = src || ''; cNv = nv || ''; cTr = tr || ''; },
@@ -13901,7 +14247,9 @@ function doTrauma() {
 // Nova ficha é o único reset total — e pede confirmação (2 cliques).
 function rst() { PLAY = false; if (!RSTARM) { RSTARM = true; render(); return; } RSTARM = false; const id = S.id; S = JSON.parse(JSON.stringify(D)); S.id = id; S.sys = 'alien'; S.step = 0; S.done = 0; save(); render(); scrollTo(0, 0); }
 function go(i) { S.step = i; save(); render(); scrollTo(0, 0); }
-function goTab(i) { S.tab = i; save(); render(); scrollTo(0, 0); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com PLAY ligado é a impressão — assim ela captura as abas, não a sessão.
+function goTab(i) { PLAY = false; S.tab = i; save(); render(); scrollTo(0, 0); }
 function fin() {
   FWZ = false; S.done = 1;
   S.vitMax = vitMaxOf(S);
@@ -14149,8 +14497,9 @@ function catHtml() {
   return html || '<p class="m">Nada encontrado — ajuste a busca.</p>';
 }
 function tabEquip() {
+  const W = ALG.WEAPONS || {};
   const inv = (S.eq || []).map((e, i) => {
-    const wb = [...(ALG.WEAPONS.pistolas || []), ...(ALG.WEAPONS.rifles || []), ...(ALG.WEAPONS.pesadas || []), ...(ALG.WEAPONS.corpo || [])].find(x => x.n === e.n);
+    const wb = [...(W.pistolas || []), ...(W.rifles || []), ...(W.pesadas || []), ...(W.corpo || [])].find(x => x.n === e.n);
     const ar = (ALG.ARMOR || []).find(x => x.n === e.n);
     const extra = wb ? `Bônus ${wb.b} · Dano ${wb.dano} · ${wb.dist}${wb.com ? ' · ' + wb.com : ''}` : ar ? `Armadura ${ar.va} · Ar ${ar.ar}${ar.com ? ' · ' + ar.com : ''}` : '';
     return `<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">${esc(e.n)}</span>${e.q > 1 ? ' ×' + e.q : ''}</summary><div class="acc-body">${extra ? `<p class="m">${esc(extra)}</p>` : ''}<div class="bar">${wb ? `<button class="btn ghost sm" onclick="ALIEN.doAtk(${i})">⚔️ Atacar</button>` : ''}<button class="btn ghost sm" onclick="ALIEN.adjEq(${i},-1)">−</button><button class="btn ghost sm" onclick="ALIEN.adjEq(${i},1)">+</button><button class="btn ghost sm playhide" onclick="ALIEN.rmEq(${i})">Remover</button></div></div></details>`;
@@ -14217,6 +14566,46 @@ function tabRegras() {
 // Entrar em Jogar fecha o painel Editar; Editar sai do Jogar e abre o painel.
 function toggleEdit() { if (PLAY) { PLAY = false; ALEDIT = true; } else ALEDIT = !ALEDIT; render(); }
 function togglePlay() { PLAY = !PLAY; if (PLAY) ALEDIT = false; render(); }
+// Modo Jogar (Layer 2): tela de sessão com PLAYUI (play-app.js). Nenhuma
+// regra nova — steppers/quantidade chamam adjVit/adjStress e as ações são
+// as funções existentes (doAttr/doSkill/doAtk/doPush/doPanic/…), que já
+// gravam em S.log (popup/feed da nuvem).
+function playAdj(kind, sign) {
+  const amt = PLAYUI.amt('ALIEN', kind);
+  if (kind === 'vit') adjVit(sign * amt);
+  else if (kind === 'stress') adjStress(sign * amt);
+}
+function playHtml() {
+  const at = attrsOf(S), vm = vitMaxOf(S), broken = (S.vit || 0) <= 0, last = S._lastRoll;
+  let h = `<div class="sess-grid">${PLAYUI.res({ ns: 'ALIEN', kind: 'vit', titulo: 'Vitalidade', cur: S.vit || 0, max: vm, cor: '#D64545', adj: 'ALIEN.adjVit', neg: '💥 Dano', pos: '✚ Cura', extra: broken ? ' <span class="chip over">💀 Quebrado!</span>' : '' })}`;
+  h += S.android
+    ? PLAYUI.card('🤖 Androide', '<p class="m">Sem Nível de Estresse, sem Rolagens de Pânico, não pode forçar rolagens.</p>')
+    : PLAYUI.res({ ns: 'ALIEN', kind: 'stress', titulo: 'Estresse', cur: S.stress || 0, max: stressMaxEff(S), cor: '#E0A800', adj: 'ALIEN.adjStress', neg: 'Aliviar', pos: 'Aumentar', note: 'Cada Dado de Estresse soma às suas rolagens — mas um 1 nele é um símbolo de pânico.' });
+  h += '</div>';
+  h += PLAYUI.stats([...AL_AT.map(a => [a[0], at[a[0]]]), ['Carga', carryUsed(S) + '/' + carryMax(S)], ['PE', S.pe || 0]]);
+  if (broken || S.crit) h += PLAYUI.card('💀 Quebrado — lesão crítica',
+    (broken ? `<p class="m">Vitalidade zero = Quebrado. Role uma lesão crítica (D66) e, se for fatal, fique atento ao limite de morte. Alguém pode te salvar com AJUDA MÉDICA.</p><div class="sess-rolls">${PLAYUI.btn('ALIEN.doCrit()', '🎲 Rolar lesão crítica (D66)')}</div>` : '')
+    + (S.crit ? `<p><b>Lesão crítica ${esc(S.crit.r)} — ${esc(S.crit.n)}</b>${S.crit.fatal && S.crit.fatal !== 'Não' ? ' (FATAL, limite: ' + esc(S.crit.lim) + ')' : ''}<br>${esc(S.crit.ef)}<br>Cura: ${esc(S.crit.cura)}</p>` : ''));
+  if (last && last.canPush) h += PLAYUI.card('💪 Forçar rolagem', `<div class="sess-rolls">${PLAYUI.btn('ALIEN.doPush()', '💪 Forçar: ' + esc(last.label || 'última rolagem') + ' (+1 estresse)')}</div>`);
+  h += PLAYUI.togs('Condições', AL_CONDS.map(c => [`ALIEN.toggleCond('${c[0]}')`, c[1], (S.conds || []).includes(c[0])]));
+  h += PLAYUI.card('Abastecimento (consumíveis)', AL_SUPPLY.map(s => PLAYUI.row(s[1], 'Classificação ' + ((S.sup || {})[s[0]] | 0),
+    PLAYUI.btn(`ALIEN.adjSup('${s[0]}',-1)`, '−', 1) + PLAYUI.btn(`ALIEN.adjSup('${s[0]}',1)`, '+', 1) + PLAYUI.btn(`ALIEN.doSupply('${s[0]}')`, '🎲 Rolar'))).join(''));
+  if (!S.android) h += PLAYUI.card('🛏 Descanso e pânico', `<div class="sess-rolls">${PLAYUI.btn('ALIEN.restSafe()', '🛏 Descansar em local seguro (−1 estresse)', 1)}<button class="btn ghost sess-step" onclick="ALIEN.useEmo()"${S.emoUsed ? ' disabled' : ''}>💛 Item emocional${S.emo ? ' (' + esc(S.emo) + ')' : ''} (−1, 1×/sessão)</button>${PLAYUI.btn('ALIEN.doPanic()', '😱 Rolar pânico (d6 + estresse)')}</div>`);
+  if (S.trauma) h += PLAYUI.card('Trauma mental', S.trauma === 'pendente'
+    ? `<p class="m">Após a sessão, faça um teste de EMPATIA (só o atributo). Se falhar, role 1d6 na tabela de trauma permanente.</p><div class="sess-rolls">${PLAYUI.btn('ALIEN.doTrauma()', '🎲 Rolar trauma (d6)')}</div>`
+    : `<p>${esc(S.trauma)}</p>`);
+  h += PLAYUI.rolls('🎲 Atributos', AL_AT.map(a => [`ALIEN.doAttr('${a[0]}')`, `🎲 ${a[1]} (${a[0]} ${at[a[0]]})`]));
+  h += PLAYUI.rolls('🎲 Habilidades treinadas', (ALC.SKILLS || []).filter(s => ((S.sk || {})[s.n] | 0) > 0)
+    .map(s => [`ALIEN.doSkill('${esc(s.n)}')`, `🎲 ${esc(s.n)} (${at[s.at] + ((S.sk || {})[s.n] | 0)}d)`]));
+  const W = ALG.WEAPONS || {};
+  const armas = (S.eq || []).map((e, i) => [e, i]).filter(([e]) => [...(W.pistolas || []), ...(W.rifles || []), ...(W.pesadas || []), ...(W.corpo || [])].some(x => x.n === e.n));
+  h += PLAYUI.card('⚔️ Ataques', armas.length ? armas.map(([e, i]) => {
+    const wb = [...(W.pistolas || []), ...(W.rifles || []), ...(W.pesadas || []), ...(W.corpo || [])].find(x => x.n === e.n);
+    return PLAYUI.row(esc(e.n) + (e.q > 1 ? ' ×' + e.q : ''), wb ? `Bônus ${esc(wb.b)} · Dano ${esc(wb.dano)} · ${esc(wb.dist)}` : '', PLAYUI.btn(`ALIEN.doAtk(${i})`, '⚔️ Atacar'));
+  }).join('') : '<p class="m">Nenhuma arma no inventário.</p>');
+  h += PLAYUI.log(S.log);
+  return `<div class="noprint">${h}</div>`;
+}
 function editAt(k, v) {
   if (v === '' || v == null || isNaN(+v)) return;
   S.at[k] = Math.max(0, Math.min(8, Math.round(+v)));
@@ -14299,7 +14688,8 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabTalents, tabEquip, tabPanico, tabXeno, tabRegras][t]();
+  const fns = [tabPrincipal, tabSkills, tabTalents, tabEquip, tabPanico, tabXeno, tabRegras];
+  const body = PLAY ? playHtml() : (fns[t] || tabPrincipal)();
   const at = attrsOf(S);
   const vm = vitMaxOf(S);
   document.getElementById('app').innerHTML = `${crumbs([['Alien RPG', '#alienrpg'], ['Fichas', '#alienrpg/ficha'], S.nome || 'Nova ficha'])}
@@ -14307,7 +14697,7 @@ function renderSheet() {
   <p class="m">${esc(S.agenda) || ''} · Vitalidade ${S.vit}/${vm}${S.android ? '' : ' · Estresse ' + S.stress} · PE ${S.pe}</p>
   <div class="bar u-mt8"><button class="btn${PLAY ? '' : ' ghost'}" onclick="ALIEN.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${ALEDIT ? '' : ' ghost'} playhide" onclick="ALIEN.toggleEdit()">✏️ ${ALEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${ALEDIT && !PLAY ? editPanelHtml() : ''}
-  <nav class="noprint">${AL_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="ALIEN.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${PLAY ? body : `<nav class="noprint">${AL_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="ALIEN.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Catálogo de Criaturas (Xenomorfos) =================
 // Criaturas do Capítulo 11 do livro (ALG.CREATURES, 20) com as tabelas de
@@ -14412,7 +14802,7 @@ return {
   adjVit, adjStress, restSafe, useEmo, toggleCond, adjSup, doSupply, rollMoney, togglePeQ, endSession, spendPE,
   setQ, catHtml, talHtml, critHtml, xenoHtml, doSkill, doAttr, doAtk, doPush, doPanic, doCrit, doTrauma,
   rst, go, goTab, fin, edt, render, alienview, alienlist, renderSheet, save,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editAt, adjAt, editCar, editAndroid, editAndAt, editSkill, adjSkill, editVitMax, editStressMax, editNum, editPanelHtml, vitMaxCalc, stressMaxEff, getEdit: () => ALEDIT, criaturasAlienView, axOpen, axClose, axSet, axSave, axRm, axQuick, quick: axQuick, bestAlienExport, bestAlienImportFile, bestAlienImportJson, getBestAlien, setAxQ: (q) => { axq = q || ''; },
+  toggleEdit, togglePlay, playHtml, playAdj, getPlay: () => PLAY, editAt, adjAt, editCar, editAndroid, editAndAt, editSkill, adjSkill, editVitMax, editStressMax, editNum, editPanelHtml, vitMaxCalc, stressMaxEff, getEdit: () => ALEDIT, criaturasAlienView, axOpen, axClose, axSet, axSave, axRm, axQuick, quick: axQuick, bestAlienExport, bestAlienImportFile, bestAlienImportJson, getBestAlien, setAxQ: (q) => { axq = q || ''; },
   carOf, skillOf, talentOf, allTalents, attrsOf, vitMaxOf, attrPtsUsed, skillPtsUsed, carryMax, carryUsed, panicEntry,
   getS: () => S, setS: c => { S = c; },
   ALC: () => ALC, ALR: () => ALR, ALG: () => ALG, AL_AT, AL_STEPS, AL_TABS
@@ -14866,7 +15256,9 @@ function adjLuck(d) { S.sorte = Math.max(0, Math.min(99, S.sorte + d)); save(); 
 function toggleFerido() { S.ferido = !S.ferido; save(); render(); }
 function setQ(k, v, id) { S[k] = v; const el = document.getElementById(id); const fns = { qsk: skHtml, qsan: sanHtml, qmit: mitHtml, qw: wpnHtml, q: eqHtml, qeq: eqCatHtml }; if (el) el.innerHTML = fns[k] ? fns[k]() : ''; }
 function go(i) { S.step = i; save(); render(); }
-function goTab(i) { S.tab = i; save(); render(); }
+// goTab sai do Modo Jogar: a tela de sessão não tem abas, então quem chama
+// goTab com PLAY ligado é a impressão — assim ela captura as abas, não a sessão.
+function goTab(i) { PLAY = false; S.tab = i; save(); render(); }
 function rst() { PLAY = false; S = blankCoc(); FWZ = true; S.step = 0; render(); }
 function fin() {
   syncDerived();
@@ -15114,6 +15506,48 @@ function tabRules() {
 // Entrar em Jogar fecha o painel Editar; Editar sai do Jogar e abre o painel.
 function toggleEdit() { if (PLAY) { PLAY = false; COEDIT = true; } else COEDIT = !COEDIT; render(); }
 function togglePlay() { PLAY = !PLAY; if (PLAY) COEDIT = false; render(); }
+// Modo Jogar (Layer 2): tela de sessão com PLAYUI (play-app.js). Nenhuma
+// regra nova — steppers/quantidade chamam adjPv/adjPm/adjSan/adjLuck e as
+// ações são as funções existentes (doSkill/doChar/doDmg/doSan/…), que já
+// gravam em S.log (popup/feed da nuvem). Os onclicks de SAN/forçar/gastar
+// Sorte são os mesmos da aba Sanidade/Principal.
+function playAdj(kind, sign) {
+  const amt = PLAYUI.amt('COC', kind);
+  if (kind === 'pv') adjPv(sign * amt);
+  else if (kind === 'pm') adjPm(sign * amt);
+  else if (kind === 'san') adjSan(sign * amt);
+  else if (kind === 'sorte') adjLuck(sign * amt);
+}
+function playHtml() {
+  const last = S._lastRoll;
+  let h = `<div class="sess-grid">`
+    + PLAYUI.res({ ns: 'COC', kind: 'pv', titulo: 'Pontos de Vida', cur: S.pv, max: S.pvMax, cor: '#D64545', adj: 'COC.adjPv', neg: '💥 Dano', pos: '✚ Cura', extra: S.ferido ? ' <span class="chip over">Ferimento grave</span>' : '', note: `Ferimento grave: um só golpe ≥ ${Math.floor(S.pvMax / 2)} PV. A 0 PV, inconsciente; com ferimento grave, morrendo.` })
+    + PLAYUI.res({ ns: 'COC', kind: 'pm', titulo: 'Pontos de Magia', cur: S.pm, max: S.pmMax, cor: '#4C7DF0', adj: 'COC.adjPm', neg: 'Gastar', pos: 'Recuperar', note: 'Recupera 1 por hora de descanso.' })
+    + PLAYUI.res({ ns: 'COC', kind: 'san', titulo: 'Sanidade', cur: S.san, max: S.sanMax, cor: '#8E6CC8', adj: 'COC.adjSan', neg: 'Perder SAN', pos: 'Recuperar', note: `Perdida hoje: ${S.sanDay} (1/5 da SAN = ${Math.floor(S.san / 5)}).` })
+    + PLAYUI.res({ ns: 'COC', kind: 'sorte', titulo: 'Sorte', cur: S.sorte, max: null, cor: '#3FA46A', adj: 'COC.adjLuck', neg: 'Gastar', pos: 'Recuperar', note: 'Gastar Sorte ajusta um teste 1:1 (não vale para SAN, nem para crítico/falha desastrosa).' })
+    + '</div>';
+  h += PLAYUI.stats([['Esquiva', skillVal('Esquiva') + '%'], ['MOV', S.mov], ['BD', esc(S.bd)], ['Build', S.build], ['Crédito', S.credito]]);
+  if (last) h += PLAYUI.card('🎲 Último teste: ' + esc(last.name) + ' ' + last.val + '% — ' + esc(last.lvl),
+    `<div class="sess-rolls">${PLAYUI.btn('COC.doPush()', 'Forçar último teste')}${last.kind !== 'san' ? PLAYUI.btn('COC.spendLuck()', 'Gastar Sorte', 1) : ''}</div>`);
+  h += PLAYUI.togs('Estado', [['COC.toggleFerido()', 'Ferimento grave', !!S.ferido]]);
+  h += PLAYUI.card('Insanidade, fobia e mania',
+    `<p class="u-m4">Estado: <b>${S.insano ? 'insanidade ' + esc(S.insano) : 'lúcido'}</b></p><p class="u-m4"><b>Fobia:</b> ${esc(S.fobia) || '—'}</p><p class="u-m4"><b>Mania:</b> ${esc(S.mania) || '—'}</p>`);
+  h += PLAYUI.card('🧠 Teste de SAN',
+    `<div class="row"><label class="u-f1">Perda (sucesso / falha)<input value="${esc(S._sanloss || '0 / 1D6')}" oninput="COC.setF('_sanloss',this.value)" placeholder="Ex.: 0 / 1D6" style="min-height:48px"></label>${PLAYUI.btn("COC.doSan(S._sanloss||'0 / 1D6')", '🎲 Teste de SAN')}</div>`
+    + `<div class="sess-rolls">${PLAYUI.btn('COC.doIntCheck()', 'Teste de INT (insanidade)', 1)}${PLAYUI.btn("COC.doBout('tempo real')", 'Surto em tempo real (d10)', 1)}${PLAYUI.btn("COC.doBout('resumo')", 'Surto em resumo (d10)', 1)}${PLAYUI.btn('COC.doRealityCheck()', 'Checagem de realidade', 1)}${PLAYUI.btn('COC.newDay()', 'Novo dia', 1)}</div>`);
+  const W = CG.WEAPONS || {};
+  h += PLAYUI.card('⚔️ Armas', (S.wpn || []).length ? (S.wpn || []).map(n => {
+    const w = [...(W.corpo || []), ...(W.pistolas || []), ...(W.rifles || []), ...(W.espingardas || [])].find(x => x.n === n);
+    return PLAYUI.row(esc(n), w ? `${esc(w.sk)} ${skillVal(w.sk)}% · Dano ${esc(w.dmg)} · Alcance ${esc(w.rng)}${w.imp ? ' · empala' : ''}` : 'fora do catálogo',
+      w ? PLAYUI.btn(`COC.doSkill('${qesc(w.sk)}')`, '⚔️ Atacar') + PLAYUI.btn(`COC.doDmg('${qesc(n)}')`, '🎲 Dano', 1) : '');
+  }).join('') : '<p class="m">Nenhuma arma na ficha.</p>');
+  const treinadas = Object.keys(S.sk || {}).filter(n => (S.sk[n] | 0) > 0)
+    .sort((a, b) => skillVal(b) - skillVal(a)).slice(0, 12);
+  h += PLAYUI.rolls('🎲 Perícias treinadas', treinadas.map(n => [`COC.doSkill('${qesc(n)}')`, `🎲 ${esc(n)} ${skillVal(n)}%`]));
+  h += PLAYUI.rolls('🎲 Características', COC_CHARS.map(([k, n]) => [`COC.doChar('${k}')`, `🎲 ${n} (${k} ${S.car[k]}%)`]));
+  h += PLAYUI.log(S.log);
+  return `<div class="noprint">${h}</div>`;
+}
 function editCar(k, v) {
   if (v === '' || v == null || isNaN(+v)) return;
   S.car[k] = Math.max(0, Math.min(99, Math.round(+v)));
@@ -15193,13 +15627,14 @@ function editPanelHtml() {
 }
 function renderSheet() {
   const t = S.tab;
-  const body = [tabPrincipal, tabSkills, tabSanity, tabMythos, tabEquip, tabWeapons, tabRules][t]();
+  const fns = [tabPrincipal, tabSkills, tabSanity, tabMythos, tabEquip, tabWeapons, tabRules];
+  const body = PLAY ? playHtml() : (fns[t] || tabPrincipal)();
   document.getElementById('app').innerHTML = `${crumbs([['Chamado de Cthulhu', '#chamadodecthulhu'], ['Fichas', '#chamadodecthulhu/ficha'], S.nome || 'Novo investigador'])}
   <div class="${PLAY ? 'play' : ''}">  <div class="card noprint hero-card u-mb8">
   <p class="m">PV ${S.pv}/${S.pvMax} · PM ${S.pm}/${S.pmMax} · SAN ${S.san}/${S.sanMax} · Sorte ${S.sorte} · Mitos ${S.mitos}%</p>
   <div class="bar u-mt8"><button class="btn${PLAY ? '' : ' ghost'}" onclick="COC.togglePlay()">${PLAY ? '⏸ Sair do Jogar' : '🎲 Jogar'}</button><button class="btn${COEDIT ? '' : ' ghost'} playhide" onclick="COC.toggleEdit()">✏️ ${COEDIT ? 'Concluir edição' : 'Editar'}</button><button class="btn ghost playhide" data-act="wiz">Passo a passo</button><button class="btn ghost" data-act="export">Exportar</button><button class="btn ghost" data-act="print">Imprimir</button><button class="btn ghost playhide" data-act="del">Excluir</button></div></div>
   ${COEDIT && !PLAY ? editPanelHtml() : ''}
-  <nav class="noprint">${COC_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="COC.goTab(${i})">${n}</button>`).join('')}</nav>${body}</div>`;
+  ${PLAY ? body : `<nav class="noprint">${COC_TABS.map((n, i) => `<button class="${i === t ? 'on' : ''}" onclick="COC.goTab(${i})">${n}</button>`).join('')}</nav>${body}`}</div>`;
 }
 // ================= Catálogo de Criaturas =================
 // Blocos completos do cap. 14 (CR.CREATURES: 15 servidoras + 21
@@ -15420,7 +15855,7 @@ return {
   doSkill, doChar, doPush, spendLuck, doDmg, rollDiceExpr, rollD100, levelOf,
   doSan, doIntCheck, doBout, rollPhobia, rollMania, doRealityCheck, newDay, doTome, toggleSpell, castSpell,
   rst, go, goTab, fin, edt, render, cocview, coclist, renderSheet, save,
-  toggleEdit, togglePlay, getPlay: () => PLAY, editCar, adjCar, editOcc, editIdade, editMitos, editSkill, adjSkill, editMax, editNum, editPanelHtml, syncDerived, getEdit: () => COEDIT, criaturasCocView, cxOpen, cxClose, cxSet, cxSetStat, cxSave, cxRm, cxQuick, quick: cxQuick, creatureHtml, perseguicoesCocView, chaseActions, chaseSpeedAdj, getChase, chaseAdd, chaseSet, chaseRm, chaseSpeed, chaseAdvance, chaseRound, chaseReset, chaseAddVehicle, eqCatHtml, bestCocExport, bestCocImportFile, bestCocImportJson, getBestCoc, setCxQ: (q) => { cxq = q || ''; },
+  toggleEdit, togglePlay, playHtml, playAdj, getPlay: () => PLAY, editCar, adjCar, editOcc, editIdade, editMitos, editSkill, adjSkill, editMax, editNum, editPanelHtml, syncDerived, getEdit: () => COEDIT, criaturasCocView, cxOpen, cxClose, cxSet, cxSetStat, cxSave, cxRm, cxQuick, quick: cxQuick, creatureHtml, perseguicoesCocView, chaseActions, chaseSpeedAdj, getChase, chaseAdd, chaseSet, chaseRm, chaseSpeed, chaseAdvance, chaseRound, chaseReset, chaseAddVehicle, eqCatHtml, bestCocExport, bestCocImportFile, bestCocImportJson, getBestCoc, setCxQ: (q) => { cxq = q || ''; },
   occOf, skillOf, baseOf, skillVal, half, fifth, derived, occPts, persPts, skillPtsUsed, creditRow, parseSanLoss, rollSanLoss,
   getS: () => S, setS: c => { S = c; },
   CC: () => CC, CR: () => CR, CG: () => CG, COC_CHARS, COC_STEPS, COC_TABS
@@ -16863,6 +17298,37 @@ const VCONTENT = (() => {
       '<div class="bar"><button type="button" class="btn ghost" onclick="VCONTENT.spendXp()">Gastar ' + cost + ' XP</button></div></div>';
   }
 
+  // Modo Jogar — tela de sessão (PLAYUI compartilhado): stats-chave +
+  // stateSection (rolador/Fome/caixas já livres em Jogar) + powersSection
+  // como referência (catálogo/add/remove somem pelo CSS .play do VEDIT).
+  // Sem função de ativar poder: não existe uma no app — Checagem de Sangue
+  // continua no rolador da stateSection. Marcas hp/wp são 0 livre,
+  // 1 superficial, 2 agravado; o máximo em uso vem do VEDIT
+  // (ensureBoxes = max manual ou calculado, sem truncar marcas excedentes).
+  function sessionHtml(c) {
+    normalize(c);
+    const bx = (typeof VEDIT !== 'undefined' && VEDIT.ensureBoxes) ? VEDIT.ensureBoxes(c) : { hpN: (c.hp || []).length, wpN: (c.wp || []).length };
+    const marcas = (arr, n) => {
+      const casas = (arr || []).slice(0, n);
+      const sup = casas.filter(v => v === 1).length, agr = casas.filter(v => v === 2).length;
+      return (n - sup - agr) + '/' + n + ' <small>(' + sup + ' sup. · ' + agr + ' agr.)</small>';
+    };
+    let h = '<div class="noprint sess-vtm">';
+    h += PLAYUI.stats([
+      ['Potência do Sangue', num(c.bp, 0, 10) ?? 1],
+      ['Humanidade', (num(c.hum, 0, 10) ?? 7) + '/10'],
+      ['Fome', (num(c.hunger, 0, 5) ?? 1) + '/5'],
+      ['Manchas', num(c.stains, 0, 10) ?? 0],
+      ['Vitalidade livre', marcas(c.hp, bx.hpN)],
+      ['Vontade livre', marcas(c.wp, bx.wpN)],
+    ]);
+    h += stateSection(c);
+    h += powersSection(c);
+    // rollLogV guarda strings; PLAYUI.log espera {label,res,crit}.
+    h += PLAYUI.log((c.rollLogV || []).map(t => ({ label: 'Rolagem', res: t })));
+    return h + '</div>';
+  }
+
   function editSection(c) {
     normalize(c);
     return '<h3>Conteúdo V5</h3><div class="grid">' +
@@ -16879,7 +17345,7 @@ const VCONTENT = (() => {
 
   return {
     data: D, normalize, potency, evaluate, remorsePool, xpCost, xpTotal, xpAvail,
-    powersSection, stateSection, vantagensSection, wizardSection, coterieSection, xpSection, editSection, printXp,
+    powersSection, stateSection, sessionHtml, vantagensSection, wizardSection, coterieSection, xpSection, editSection, printXp,
     baneOf, baneSeverity, baneSection, baneLine, clanStepSection, predatorStepSection, clanWarnings,
     softClan, softPredator, softPredChoice, reapplyPredator,
     addPower, delPower, addNamed, delNamed, addVant, delVant, vantDots,
@@ -27543,6 +28009,60 @@ const PROPUI = (() => { 'use strict';
 })();
 try { if (typeof window !== 'undefined' && window) window.PROPUI = PROPUI; } catch (e) { /* */ }
 if (typeof module !== 'undefined' && module.exports) module.exports = PROPUI._test;
+
+// Modo Jogar — motor genérico da tela de sessão (2026-12-17, João:
+// "Modo Jogar nos outros sistemas"). Helpers puros de HTML usados pelos
+// apps Alien/CoC/CBR/D&D/PF2e/T20/HH/MG (+ Vampiro via VCONTENT).
+// Nenhuma regra aqui: cada sistema passa valores/funções existentes;
+// steppers chamam o adj* do sistema e a quantidade passa pelo
+// playAdj(kind, sinal) do próprio app (que lê o input e chama o adj*).
+// Rolagens usam as funções do sistema -> S.log -> popup/feed da nuvem.
+const PLAYUI = (() => {
+  const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const btn = (onclick, label, ghost) => `<button class="btn${ghost ? ' ghost' : ''} sess-step" onclick="${onclick}">${label}</button>`;
+  const bar = (cur, max, cor) => {
+    if (max == null || !(max > 0)) return '';
+    const pct = Math.max(0, Math.min(100, Math.round(100 * cur / max)));
+    return `<div class="sess-bar" role="progressbar" aria-valuenow="${cur}" aria-valuemax="${max}"><span style="width:${pct}%;background:${cor || 'var(--hero-acc,#888)'}"></span></div>`;
+  };
+  // Cartão de recurso grande: número, barra, steppers -5/-1/+1/+5 e
+  // quantidade + ação negativa/positiva (dano/cura, gastar/recuperar).
+  // o: {ns:'ALIEN', kind:'vit', titulo, cur, max(null=sem teto), cor,
+  //     adj:'ALIEN.adjVit', neg:'💥 Dano', pos:'✚ Cura', note, extra,
+  //     steps:[-5,-1,1,5] (opcional)}
+  function res(o) {
+    const steps = o.steps || [-5, -1, 1, 5];
+    const id = `playamt-${o.ns.toLowerCase()}-${o.kind}`;
+    return `<div class="sess-res card" style="border-top:4px solid ${o.cor || 'var(--hero-acc,#888)'}"><h3>${esc(o.titulo)}</h3>
+  <div class="sess-big">${o.cur}${o.max != null ? `<small>/${o.max}</small>` : ''}${o.extra || ''}</div>
+  ${bar(o.cur, o.max, o.cor)}
+  <div class="sess-step">${steps.map(d => btn(`${o.adj}(${d})`, (d > 0 ? '+' : '−') + Math.abs(d), 1)).join('')}</div>
+  <div class="sess-amt"><input type="number" id="${id}" min="1" value="1" inputmode="numeric" aria-label="Quantidade de ${esc(o.titulo)}">${btn(`${o.ns}.playAdj('${o.kind}',-1)`, o.neg || '−')}${btn(`${o.ns}.playAdj('${o.kind}',1)`, o.pos || '+', 1)}</div>
+  ${o.note ? `<p class="m">${o.note}</p>` : ''}</div>`;
+  }
+  // Grade de stats-chave: [[rótulo, valorHtml], ...]
+  const stats = pairs => `<div class="sess-card card"><div class="sess-stats">${pairs.filter(Boolean).map(p => `<span>${esc(p[0])}<br><b class="sess-stat">${p[1]}</b></span>`).join('')}</div></div>`;
+  const card = (titulo, inner) => `<div class="sess-card card"><h3>${titulo}</h3>${inner}</div>`;
+  // Linha de ação: nome + detalhe à esquerda, botões à direita.
+  const row = (nome, detalhe, botoes) => `<div class="row u-aic sess-row"><span class="u-f1"><b>${nome}</b>${detalhe ? `<br><span class="m">${detalhe}</span>` : ''}</span>${botoes}</div>`;
+  // Botões de rolagem rápida: [[onclick, rótulo], ...]
+  const rolls = (titulo, list) => list.length ? card(titulo, `<div class="sess-rolls">${list.map(r => btn(r[0], r[1], 1)).join('')}</div>`) : '';
+  // Toggles de condição: [[onclick, rótulo, ativo], ...]
+  const togs = (titulo, list) => list.length ? card(titulo, `<div class="sess-togs">${list.map(t => `<button class="btn ${t[2] ? 'on' : 'ghost'} sess-step" aria-pressed="${!!t[2]}" onclick="${t[0]}">${t[1]}</button>`).join('')}</div>`) : '';
+  // Log recente (mesmo formato {label,res,crit} de todos os sistemas).
+  function log(logArr) {
+    const l = (logArr || []).slice(0, 10);
+    return card('🎲 Últimas rolagens', l.length
+      ? l.map(r => `<p class="u-m4">${esc(r.label)}: <b>${esc(r.res)}</b>${r.crit ? ` <span class="chip ok">${esc(r.crit)}</span>` : ''}</p>`).join('')
+      : '<p class="m">Nenhuma rolagem ainda nesta ficha.</p>');
+  }
+  // Lê a quantidade do input do cartão (mínimo 1).
+  function amt(ns, kind) {
+    const el = typeof document !== 'undefined' && document.getElementById(`playamt-${ns.toLowerCase()}-${kind}`);
+    return Math.max(1, Math.abs(Math.round(+(el && el.value))) || 1);
+  }
+  return { esc, btn, bar, res, stats, card, row, rolls, togs, log, amt };
+})();
 
 addEventListener('hashchange',view);view();
 </script>
