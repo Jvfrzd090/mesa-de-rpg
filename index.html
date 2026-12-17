@@ -93,7 +93,7 @@ dialog textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:.8
 button.choice{text-align:left;font:inherit;width:100%;color:inherit}
 .sum li{margin:4px 0}
 .ovl{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding-top:env(safe-area-inset-top,0px)}
-.mdl{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:90vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.mdl{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:90dvh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .mdlh{padding:12px 14px 8px;border-bottom:1px solid var(--line)}.mdlb{padding:10px 14px 16px;overflow:auto;flex:1}
 .qty{display:inline-flex;align-items:center;gap:8px}
 @media (min-width:700px){.ovl{align-items:center}.mdl{border-radius:16px}}
@@ -3578,7 +3578,7 @@ function ivOpen() { CF.q = ''; IVS.open = true; render(); }
 function ivClose() { IVS.open = false; render(); }
 function ivTab(g) { CF.g = g; render(); }
 function ivModal() {
-  return `<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;overflow:auto;padding:16px" onclick="if(event.target===this)OP.ivClose()">
+  return `<div class="noprint" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9995;overflow:auto;padding:16px" onclick="if(event.target===this)OP.ivClose()">
 <div class="card" style="max-width:920px;margin:0 auto">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Catálogo de itens</h2><button onclick="OP.ivClose()">×</button></div>
 <div class="g" style="margin:12px 0 8px">${CG.map(([k, n]) => `<button class="chip${CF.g === k ? ' sel' : ''}" onclick="OP.ivTab('${k}')">${n}</button>`).join('')}</div>
@@ -3662,7 +3662,7 @@ function pwModal() {
   const tabs = [['combatente', 'Combatente'], ['especialista', 'Especialista'], ['ocultista', 'Ocultista'], ['sobrevivente', 'Sobrevivente'], ['origens', 'Origens'], ['geral', 'Gerais'], ['paranormal', 'Poderes Paranormais'], ['especiais', 'Especiais']].filter(([k]) => k === 'origens' || (k === 'especiais' ? PWD.some(p => !!ESP[p.c]) : (TRC[k] || []).length || PWD.some(p => p.c === k)));
   const subs = pwSubs();
   const list = pwList();
-  return `<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;overflow:auto;padding:16px" onclick="if(event.target===this)OP.pwClose()">
+  return `<div class="noprint" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9995;overflow:auto;padding:16px" onclick="if(event.target===this)OP.pwClose()">
 <div class="card" style="max-width:920px;margin:0 auto">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Adicionar Habilidades</h2><button onclick="OP.pwClose()">×</button></div>
 <div class="g" style="margin:12px 0 8px">${tabs.map(([k, n]) => `<button class="chip${PWS.tab === k ? ' sel' : ''}" onclick="OP.pwTab('${k}')">${n}</button>`).join('')}</div>
@@ -11929,7 +11929,7 @@ function hbModal() {
     <label>Pré-requisito (opcional)<input value="${esc(d.pr)}" oninput="FM.hbSet('pr',this.value)" placeholder="Ex.: Nível 5"></label>
     <label>Descrição / efeito<textarea oninput="FM.hbSet('d',this.value)">${esc(d.d)}</textarea></label>`;
   }
-  return `<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;overflow:auto;padding:16px" onclick="if(event.target===this)FM.hbClose()">
+  return `<div class="fm-hb-modal noprint" role="dialog" aria-modal="true" aria-label="Homebrew" style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9995;overflow:auto;padding:16px" onclick="if(event.target===this)FM.hbClose()">
 <div class="card" style="max-width:640px;margin:0 auto">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">${title}</h2><button onclick="FM.hbClose()">×</button></div>
 <p class="m">Conteúdo criado pela sua mesa, fora do livro — aparece com a marca <span class="fm-tag hb">Homebrew</span>. Nada aqui é regra oficial: habilidades homebrew não entram nos cálculos automáticos.</p>
@@ -18574,11 +18574,11 @@ const NUVEM = (() => { 'use strict';
     '.nv-pill.nv-pill-mini{width:44px;height:44px;padding:0;font-size:15px;text-align:center;opacity:.92}',
     '@media(max-width:640px){.nv-pill{font-size:12px;padding:8px 11px}.nv-pill.nv-pill-mini{padding:0}}',
     '@media(prefers-reduced-motion:no-preference){.nv-pill{transition:opacity .25s ease}}',
-    '.nv-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:9992;',
+    '.nv-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:10010;',
     'display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,480px);max-height:40dvh;overflow:hidden}',
     '.nv-toast{pointer-events:auto;cursor:pointer;background:#222;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;',
     'box-shadow:0 6px 24px rgba(0,0,0,.3);text-align:center;max-width:100%}',
-    '.nv-modal-fundo{position:fixed;inset:0;z-index:9991;background:rgba(0,0,0,.55);',
+    '.nv-modal-fundo{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.55);',
     'display:flex;align-items:flex-end;justify-content:center;padding:0}',
     '.nv-modal{background:var(--panel,var(--pn,#fff));color:var(--ink,#222);width:min(560px,100%);',
     'max-height:92dvh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 26px;', 'box-sizing:border-box;font-size:15px;line-height:1.45}',
@@ -18649,7 +18649,7 @@ const NUVEM = (() => { 'use strict';
     '.nv-gm-banner{position:sticky;top:0;z-index:9989;display:flex;align-items:center;gap:10px;flex-wrap:wrap;',
     'padding:10px 14px;background:var(--st-warn-soft,#3d2b00);color:var(--st-warn,#ffe9b0);border-bottom:3px solid var(--st-warn,#8a5a00);font-size:14px;line-height:1.35}',
     '.nv-gm-banner a{color:var(--st-warn,#ffe9b0);font-weight:700;text-underline-offset:3px;margin-left:auto;white-space:nowrap}',
-    '.nv-escudo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:12px 0}',
+    '.nv-escudo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:12px 0}',
     '.nv-agente{border:1px solid var(--line,var(--ln,#ddd));border-radius:16px;padding:14px;background:var(--panel,var(--pn,#fff))}',
     '.nv-agente-topo{display:flex;gap:10px;align-items:center;margin-bottom:8px}',
     '.nv-agente-topo img{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none}',
@@ -19780,7 +19780,7 @@ const NUVEM = (() => { 'use strict';
           f.sheet_id + '\')">' + rotulo + '</button>' +
           ((minha || ehMestre)
             ? '<button type="button" class="nv-btn" onclick="NUVEM.removerFichaCampanha(\'' +
-              f.sheet_id + '\')">Tirar da campanha</button>' : '') + '</div>'; }).join(''); }
+              f.sheet_id + '\')">Remover da campanha</button>' : '') + '</div>'; }).join(''); }
     else html += '<p>Nenhuma ficha na mesa ainda. Cada jogador coloca a sua aqui embaixo.</p>';
     if (camp.fichasNaoCarregadas && !c.hidden_from_players) {
       html += '<p class="nv-sub">⚠️ ' + camp.fichasNaoCarregadas +
@@ -19795,7 +19795,7 @@ const NUVEM = (() => { 'use strict';
         '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
         'onclick="NUVEM.adicionarFicha()">Adicionar à campanha</button></div>' +
         '<p class="nv-sub">Ao colocar, o mestre passa a ver e editar esta ficha ' +
-        'dentro da campanha. Tirar da campanha (ou sair dela) corta o acesso na hora.</p>'; }
+        'dentro da campanha. Remover da campanha (ou sair dela) corta o acesso na hora.</p>'; }
     else html += '<p class="nv-sub">Para colocar uma ficha, ela precisa ser de ' +
       escHtml(SYS_NOMES[c.sys] || c.sys) + ' e estar sincronizada na sua conta. ' +
       'Crie a ficha no sistema e sincronize em Conta.</p>';
@@ -19819,8 +19819,8 @@ const NUVEM = (() => { 'use strict';
         '<div class="nv-linha"><button type="button" class="nv-btn" ' +
         'onclick="NUVEM.renomearCampanha()">Salvar nome e capa</button></div>' +
         '<div class="nv-linha"><button type="button" class="nv-btn nv-perigo" ' +
-        'onclick="NUVEM.apagarCampanha()">Apagar campanha</button></div>' +
-        '<p class="nv-sub">Apagar a campanha não apaga as fichas dos jogadores — ' +
+        'onclick="NUVEM.apagarCampanha()">Excluir campanha</button></div>' +
+        '<p class="nv-sub">Excluir a campanha não exclui as fichas dos jogadores — ' +
         'só desfaz a mesa e corta os acessos.</p></div>'; }
     else { html += '<div class="nv-camp-sec"><h2>Sair da campanha</h2>' +
         '<p>Ao sair, suas fichas saem da mesa e o mestre perde o acesso a elas.</p>' +
@@ -20097,7 +20097,7 @@ const NUVEM = (() => { 'use strict';
       .catch(function (e) { camp.msg = erroCampanhaAmigavel(e); renderCampanha(); return false; }); }
 
   function apagarCampanha() { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
-    if (!confirmar('Apagar a campanha "' + camp.atual.campanha.name + '"? ' +
+    if (!confirmar('Excluir a campanha "' + camp.atual.campanha.name + '"? ' +
         'As fichas dos jogadores NÃO são apagadas — só a mesa é desfeita.')) {
       return Promise.resolve(false); }
     return apiFetch('/rest/v1/campaigns?id=eq.' + encodeURIComponent(camp.atual.campanha.id),
@@ -20844,7 +20844,7 @@ const NUVEM = (() => { 'use strict';
           ? '<button type="button" class="nv-btn" onclick="NUVEM.encerrarCombate()">Encerrar combate</button>'
           : '<button type="button" class="nv-btn" onclick="NUVEM.reabrirCombate()">Reabrir combate</button>') +
         '<button type="button" class="nv-btn nv-perigo" ' +
-        'onclick="NUVEM.apagarCombate()">Apagar combate</button></div></div>';
+        'onclick="NUVEM.apagarCombate()">Excluir combate</button></div></div>';
     }
     return html + feedHtml() + '</div>'; }
   function renderCombate() { var rota = parseCampaignRoute(rotaAtual());
@@ -21166,7 +21166,7 @@ const NUVEM = (() => { 'use strict';
   function reabrirCombate() { return patchCombate({ status: 'active' }); }
   function apagarCombate() { if (!ehMestreAtual() || !camp.combateAtual) {
       return Promise.resolve(false); }
-    if (!confirmar('Apagar o combate "' + camp.combateAtual.combate.name +
+    if (!confirmar('Excluir o combate "' + camp.combateAtual.combate.name +
         '"? As fichas dos jogadores não são afetadas.')) return Promise.resolve(false);
     var campanhaId = camp.atual.campanha.id;
     return apiFetch('/rest/v1/combats?id=eq.' +
@@ -21328,8 +21328,8 @@ const NUVEM = (() => { 'use strict';
             escHtml(n.body) + '</span></span></div>'; }).join('')
         : '<p class="nv-sub">Nenhum jogador anotou nesta sessão ainda.</p>';
       html += '<div class="nv-linha"><button type="button" class="nv-btn nv-perigo" ' +
-        'onclick="NUVEM.apagarSessao()">Apagar sessão</button></div>' +
-        '<p class="nv-sub">Apagar a sessão apaga junto suas anotações privadas, ' +
+        'onclick="NUVEM.apagarSessao()">Excluir sessão</button></div>' +
+        '<p class="nv-sub">Excluir a sessão exclui junto suas anotações privadas, ' +
         'o resumo e as anotações dos jogadores nela.</p>';
     } else {
       html += '<h3>Resumo da sessão</h3>';
@@ -21350,7 +21350,7 @@ const NUVEM = (() => { 'use strict';
         'onclick="NUVEM.salvarMinhaNota()">Salvar minha anotação</button>' +
         (d.minhaNota !== null && d.minhaNota !== undefined
           ? '<button type="button" class="nv-btn nv-perigo" ' +
-            'onclick="NUVEM.apagarMinhaNota()">Apagar minha anotação</button>' : '') +
+            'onclick="NUVEM.apagarMinhaNota()">Excluir minha anotação</button>' : '') +
         '</div>';
     }
     return html + '</div>'; }
@@ -21515,7 +21515,7 @@ const NUVEM = (() => { 'use strict';
       .catch(erroSessao); }
   function apagarMinhaNota() { if (!camp.atual || !camp.sessaoAbertaId || !sessao) {
       return Promise.resolve(false); }
-    if (!confirmar('Apagar sua anotação desta sessão?')) {
+    if (!confirmar('Excluir sua anotação desta sessão?')) {
       return Promise.resolve(false); }
     var id = camp.sessaoAbertaId;
     return apiFetch('/rest/v1/campaign_session_notes?session_id=eq.' +
@@ -21529,7 +21529,7 @@ const NUVEM = (() => { 'use strict';
   function apagarSessao() { if (!ehMestreAtual() || !camp.sessaoAbertaId) {
       return Promise.resolve(false); }
     var x = sessaoPorId(camp.sessaoAbertaId); if (!x) return Promise.resolve(false);
-    if (!confirmar('Apagar a sessão "' + x.title + '"? Suas anotações ' +
+    if (!confirmar('Excluir a sessão "' + x.title + '"? Suas anotações ' +
         'privadas, o resumo e as anotações dos jogadores nela vão junto.')) {
       return Promise.resolve(false); }
     return apiFetch('/rest/v1/campaign_sessions?id=eq.' + encodeURIComponent(x.id),
@@ -23275,7 +23275,7 @@ const PWA = (() => {
     '.pwa-dica .pwa-x{margin-left:auto;min-width:44px;min-height:44px;border:0;background:none;',
     'color:var(--mute,#a39d96);font-size:1.1rem;cursor:pointer}',
     '.pwa-toast{position:fixed;left:50%;transform:translateX(-50%);',
-    'bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:10px;',
+    'bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10011;display:flex;gap:10px;',
     'align-items:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:14px;',
     'background:#201e1d;color:#e8e4e0;border:1px solid #383432;',
     'box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 .95rem var(--body,system-ui,sans-serif)}',
@@ -24137,9 +24137,9 @@ const BACKUP = (() => { 'use strict';
     'border:1px solid var(--c-line,var(--line,#383432));background:transparent;',
     'color:var(--c-ink,var(--ink,#e8e4e0));font:600 .95rem var(--body,system-ui,sans-serif)}',
     '.bk-btn.pri{background:var(--brand,#0b657d);border-color:var(--brand,#0b657d);color:var(--on-brand,#fff)}',
-    '.bk-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;',
+    '.bk-modal{position:fixed;inset:0;z-index:9995;display:flex;align-items:center;justify-content:center;',
     'padding:16px;background:rgba(0,0,0,.55)}',
-    '.bk-caixa{max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:16px;padding:18px;',
+    '.bk-caixa{max-width:520px;width:100%;max-height:88dvh;overflow:auto;border-radius:16px;padding:18px;',
     'background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0));',
     'border:1px solid var(--c-line,var(--line,#383432));font:400 1rem var(--body,system-ui,sans-serif)}',
     '.bk-caixa h3{margin:0 0 8px}.bk-caixa ul{margin:8px 0;padding-left:20px}',
@@ -24165,7 +24165,7 @@ const BACKUP = (() => { 'use strict';
       window.toast(msg); return; } } catch (e) { /* */ }
     var el = document.createElement('div');
     el.setAttribute('role', 'status');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10001;' +
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10012;' +
       'max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#201e1d;color:#e8e4e0;' +
       'border:1px solid #383432;font:600 .95rem system-ui,sans-serif';
     el.textContent = msg;
@@ -24631,8 +24631,8 @@ const EXTRAS = (() => { 'use strict';
     '.ex-barra{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}',
     '.ex-btn{min-height:44px;padding:8px 14px;border-radius:999px;cursor:pointer;font:600 .95rem var(--body,system-ui,sans-serif);',
     'border:1px solid var(--c-line,var(--line,#383432));background:transparent;color:var(--c-ink,var(--ink,#e8e4e0))}',
-    '.ex-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}',
-    '.ex-caixa{max-width:520px;width:100%;max-height:88vh;overflow:auto;border-radius:16px;padding:18px;',
+    '.ex-modal{position:fixed;inset:0;z-index:9995;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}',
+    '.ex-caixa{max-width:520px;width:100%;max-height:88dvh;overflow:auto;border-radius:16px;padding:18px;',
     'background:var(--c-panel,var(--panel,#201e1d));color:var(--c-ink,var(--ink,#e8e4e0));border:1px solid var(--c-line,var(--line,#383432))}',
     '@media print{.ex-card,.ex-barra,.ex-modal{display:none!important}}'
   ].join('');
@@ -25056,6 +25056,21 @@ const UIFIX = (() => { 'use strict';
     '.ov-quick{margin-top:8px}',
     '.ov-quick summary{min-height:44px;display:flex;align-items:center;cursor:pointer}',
     '.ov-reset{min-height:44px}',
+    /* Varredura UI 2026-12-17 — inconsistências claras, camada única:
+       nome longo de acordeão não estoura a linha (nowrap + flex:none);
+       grades com piso limitado à tela (320px); modal do host em dvh;
+       selos de 11px sobem p/ 12px; chip OP clicável a 44px; disabled
+       uniforme (OP era .4, resto .55); placeholder legível nos dois
+       temas; títulos com respiro sob a barra sticky de abas. */
+    'details.acc>summary:has(>.acc-sub) .acc-name{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.ov-grid{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}',
+    '.cri-grid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}',
+    '.mdl{max-height:90dvh}',
+    '.nv-estado,.tr-hint,.ov-manual{font-size:12px}',
+    ':root[data-sys="op"] button.chip,:root[data-sys="op"] .chip[onclick]{min-height:44px}',
+    ':root[data-sys] button[disabled]{opacity:.55}',
+    '::placeholder{color:var(--c-muted,var(--mute,var(--mut,#666)));opacity:1}',
+    '#app h2,#app h3{scroll-margin-top:76px}',
     /* desktop: home em 2 colunas (oportunidade) */
     '@media(min-width:1024px){.choices.home{display:grid!important;grid-template-columns:1fr 1fr;gap:18px}}',
     /* movimento reduzido (achado 15) */
@@ -25068,6 +25083,7 @@ const UIFIX = (() => { 'use strict';
     '#printall select,#printall textarea,#printall .nv-feed,#printall .ui-ancoras,',
     '#printall .ui-wiz-rodape,#printall .ex-barra,#printall .nv-retrato-bar{display:none!important}',
     '#printall .nv-camp-sec,#printall .nv-combatente,#printall .nv-agente{break-inside:avoid}',
+    '.fm-hb-modal,.ovl{display:none!important}',
     '}'
   ].join('');
 
@@ -25212,6 +25228,10 @@ const UIFIX = (() => { 'use strict';
       reais.forEach(function (real) {
         var clone = document.createElement('button');
         clone.type = 'button';
+        // Clone é atalho visual: fora da árvore de acessibilidade e do
+        // Tab, senão Voltar/Avançar aparecem duplicados p/ leitor de tela.
+        clone.setAttribute('aria-hidden', 'true');
+        clone.tabIndex = -1;
         clone.className = real.className;
         clone.textContent = real.textContent.trim();
         clone.addEventListener('click', function () { real.click(); });
@@ -25548,7 +25568,7 @@ const CATAPP = (() => { 'use strict';
   var CSS = [
     '@media screen{',
     '.catapp-abrir{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:8px 0;text-align:left;cursor:pointer}',
-    '.catapp-fundo{position:fixed;inset:0;z-index:9980;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}',
+    '.catapp-fundo{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}',
     '.catapp-modal{background:var(--c-panel,var(--panel,var(--pn,#fff)));color:var(--c-ink,var(--ink,#222));width:100%;max-width:760px;height:100dvh;max-height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom,0px)}',
     '@media(min-width:641px){.catapp-fundo{align-items:center;padding:20px}.catapp-modal{height:min(92dvh,900px);border-radius:18px;border:1px solid var(--c-line,var(--line,var(--ln,#ddd)))}}',
     '.catapp-cab{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;border-bottom:1px solid var(--c-line,var(--line,var(--ln,#ddd)));flex:none}',
@@ -26358,8 +26378,8 @@ const CRISIMP = (() => {
   'use strict';
   const API = 'https://firestore.googleapis.com/v1/projects/cris-ordem-paranormal/databases/(default)/documents/characters/';
   const CSS = `
-.crisimp-modal{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.62)}
-.crisimp-box{background:var(--pn,#1c1a17);color:var(--ink,#eee);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px}
+.crisimp-modal{position:fixed;inset:0;z-index:9995;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.62)}
+.crisimp-box{background:var(--pn,#1c1a17);color:var(--ink,#eee);width:min(560px,100%);max-height:92dvh;overflow:auto;border-radius:16px 16px 0 0;padding:18px}
 @media(min-width:640px){.crisimp-modal{align-items:center}.crisimp-box{border-radius:16px}}
 .crisimp-box h2{margin:0 0 6px}.crisimp-box input,.crisimp-box textarea{width:100%;min-height:44px;font-size:16px}
 .crisimp-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
@@ -26911,8 +26931,7 @@ const TRANS = (() => { 'use strict';
     if (dataAct === 'del' || dataAct === 'delc') return true;
     if (/remover (retrato|marca|condi)/i.test(t)) return false;
     if (/^(excluir|apagar|encerrar combate|sair da campanha|parar de compartilhar|limpar feed|toque.*confirmar)/i.test(t)) return true;
-    if (/^remover( do combate)?$/i.test(t)) return true;
-    if (/tirar da campanha/i.test(t)) return true;
+    if (/^remover( do combate| da campanha)?$/i.test(t)) return true;
     return /apagarCampanha|sairCampanha|encerrarCombate|apagarCombate|removerMembro|tirarFicha|share-revogar|CRIATURAS\.remover|apagarSessao|apagarMinhaNota/.test(oc);
   }
   function ehProgresso(texto) {
