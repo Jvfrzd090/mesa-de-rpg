@@ -20073,16 +20073,37 @@ const NUVEM = (() => { 'use strict';
         try { if (cap.selIni !== null && alvo.setSelectionRange)
           alvo.setSelectionRange(cap.selIni, cap.selFim); } catch (e) { /* */ } } }
   } catch (e) { /* */ } }
+  // Flicker do Escudo (vídeo do João, 2026-12-17): realtime/polling
+  // redesenhavam a tela inteira mesmo sem nada mudar, e os enfeites
+  // (estado vazio .ui-vazio, toggle-switch, stagger) só voltavam ~60 ms
+  // depois via MutationObserver — um frame "cru" a cada re-render.
+  // Correções: (a) HTML idêntico não redesenha (hash da tela);
+  // (b) enfeites aplicados SINCRONAMENTE logo após trocar o HTML.
+  function hashTela(html) { var h = 5381, t = String(html || '');
+    for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + ':' + t.length; }
+  function enfeitarAgora() { try {
+    if (typeof PROPUI !== 'undefined' && PROPUI.cuidarAgora) PROPUI.cuidarAgora();
+    if (typeof TRANS !== 'undefined' && TRANS.escanearAgora) TRANS.escanearAgora();
+    if (typeof JORGE !== 'undefined' && JORGE.cuidarAgora) JORGE.cuidarAgora();
+  } catch (e) { /* enfeite nunca quebra a tela */ } }
   function telaCampanha(html, sys) { try {
       instalarRascunho();
       document.documentElement.dataset.sys = temaCampanha(sys);
       var app = document.getElementById('app');
       if (app) { if (app.classList && app.classList.remove) app.classList.remove('play');
         var rota = rotaAtual();
+        var hash = hashTela(rota + '|' + html);
+        var primeiro = app.firstElementChild;
+        if (primeiro && primeiro.dataset && primeiro.dataset.nvTela === hash)
+          return; // nada mudou: sem re-render, sem flicker, foco intacto
         var cap = capturarFormulario(app);
         app.innerHTML = html;
+        if (app.firstElementChild && app.firstElementChild.dataset)
+          app.firstElementChild.dataset.nvTela = hash;
         restaurarFormulario(app, cap, rota === ultimaRotaTela);
-        ultimaRotaTela = rota; } } catch (e) { /* ignora */ } }
+        ultimaRotaTela = rota;
+        enfeitarAgora(); } } catch (e) { /* ignora */ } }
   function cabecaCampanha(titulo, sub, voltaHref, voltaRotulo) {
     return '<p><a href="' + escHtml(voltaHref || '#') + '">← ' +
       escHtml(voltaRotulo || 'Projeto: Mechamaru') + '</a></p><h1>' + escHtml(titulo) + '</h1>' +
@@ -20327,6 +20348,7 @@ const NUVEM = (() => { 'use strict';
         '<div class="nv-linha"><button type="button" class="nv-btn' +
         (c.hidden_from_players ? ' nv-primario' : '') +
         '" onclick="NUVEM.alternarOcultar()">' +
+        switchHtml(c.hidden_from_players) +
         (c.hidden_from_players ? '🔒 Agentes ocultos para jogadores (ligado)'
                                : 'Ocultar agentes para jogadores') + '</button></div>' +
         '<label for="nv-camp-renome">Nome</label>' +
@@ -20853,6 +20875,10 @@ const NUVEM = (() => { 'use strict';
   function registrarFichaCampanha(sheetId, campaignId) { if (!sheetId || !campaignId) return;
     var m = mapaFichaCampanha(); m[sheetId] = campaignId; gravarJson(K_FICHA_CAMP, m); }
   function rolagensLigadas() { return lsGet(K_ROLAGENS) !== 'off'; }
+  // Toggle já nasce com o switch no markup (transicoes só anima): sem
+  // ele, cada re-render mostrava o botão cru por um frame (flicker).
+  function switchHtml(ligado) { return '<span class="tr-switch' +
+    (ligado ? ' on' : '') + '" aria-hidden="true"></span>'; }
   function alternarRolagens() { lsSet(K_ROLAGENS, rolagensLigadas() ? 'off' : 'on');
     renderCampanha(); }
 
@@ -20868,10 +20894,12 @@ const NUVEM = (() => { 'use strict';
           escHtml(r.label) + ': <b>' + escHtml(r.result) + '</b>' +
           (r.detail ? ' <span class="nv-sub">' + escHtml(r.detail) + '</span>' : '') +
           '</li>'; }).join('') + '</ul>'; }
-    else html += '<p class="nv-sub">Nenhuma rolagem ainda. Role dados com uma ' +
+    else html += '<p class="nv-sub ui-vazio"><span class="ui-vazio-icone" ' +
+      'aria-hidden="true">🎲</span>Nenhuma rolagem ainda. Role dados com uma ' +
       'ficha da mesa e o resultado aparece aqui para todo mundo.</p>';
     html += '<div class="nv-linha"><button type="button" class="nv-btn" ' +
-      'onclick="NUVEM.alternarRolagens()">' +
+      'aria-pressed="' + (rolagensLigadas() ? 'true' : 'false') + '" ' +
+      'onclick="NUVEM.alternarRolagens()">' + switchHtml(rolagensLigadas()) +
       (rolagensLigadas() ? 'Registrar minhas rolagens: ligado'
                          : 'Registrar minhas rolagens: desligado') + '</button>';
     if (atual.papel === 'gm' && rolagens.length) {
@@ -20996,6 +21024,7 @@ const NUVEM = (() => { 'use strict';
     html += '<div class="nv-linha"><button type="button" class="nv-btn' +
       (c.hidden_from_players ? ' nv-primario' : '') +
       '" onclick="NUVEM.alternarOcultar()">' +
+      switchHtml(c.hidden_from_players) +
       (c.hidden_from_players ? '🔒 Agentes ocultos para jogadores (ligado)'
                              : 'Ocultar agentes para jogadores') + '</button></div>' +
       '<label for="nv-escudo-busca">Buscar agente</label>' +
@@ -21010,7 +21039,9 @@ const NUVEM = (() => { 'use strict';
     return html; }
   function cartoesEscudoHtml() { var lista = fichasEscudoFiltradas();
     if (!camp.atual || !camp.atual.fichas.length) {
-      return '<div class="nv-camp-sec"><p>Nenhuma ficha na mesa ainda. ' +
+      return '<div class="nv-camp-sec"><p class="ui-vazio">' +
+        '<span class="ui-vazio-icone" aria-hidden="true">📄</span>' +
+        'Nenhuma ficha na mesa ainda. ' +
         'Convide os jogadores e peça para colocarem as fichas na campanha.</p></div>'; }
     if (!lista.length) return '<p class="nv-sub">Nenhum agente com esse nome.</p>';
     return '<div class="nv-escudo-grid">' + lista.map(cartaoAgenteHtml).join('') + '</div>'; }
@@ -21020,7 +21051,7 @@ const NUVEM = (() => { 'use strict';
     injetarCss(); telaCampanha(escudoHtml(), camp.atual && camp.atual.campanha.sys); }
   function buscarEscudo(valor) { camp.buscaEscudo = String(valor || '');
     try { var caixa = document.getElementById('nv-escudo-cards');
-      if (caixa) caixa.innerHTML = cartoesEscudoHtml(); } catch (e) { /* ignora */ } }
+      if (caixa) { caixa.innerHTML = cartoesEscudoHtml(); enfeitarAgora(); } } catch (e) { /* ignora */ } }
   function ordenarEscudo(valor) { camp.ordemEscudo = valor === 'pv' ? 'pv' : 'nome';
     renderEscudo(); }
 
@@ -21101,6 +21132,7 @@ const NUVEM = (() => { 'use strict';
       html += '<div class="nv-linha"><button type="button" class="nv-btn' +
         (visivel ? ' nv-primario' : '') +
         '" onclick="NUVEM.alternarCombatesVisiveis()">' +
+        switchHtml(visivel) +
         (visivel ? '👁️ Mostrar combates aos jogadores (ligado)'
                  : 'Mostrar combates aos jogadores') + '</button></div>' +
         '<p class="nv-sub">' + (visivel
@@ -22098,12 +22130,18 @@ const NUVEM = (() => { 'use strict';
       aoVivo.ticksPoll = (aoVivo.ticksPoll || 0) + 1;
       if (aoVivo.conectado && aoVivo.ticksPoll % 3 !== 0) return;
       tocarSinoAoVivo(); }, 12000); }
+  // Sino coalescido: rajada de eventos realtime (sync grava várias
+  // linhas) vira UM reload; reload silencioso no máximo a cada ~1,5 s
+  // e nunca sobreposto — antes cada evento redesenhava a tela (flicker).
   function tocarSinoAoVivo() { if (aoVivo.encerrado || !aoVivo.campanhaId) return;
+    if (aoVivo.carregandoSino) { aoVivo.sinoPendente = true; return; }
     if (aoVivo.timerSino) clearTimeout(aoVivo.timerSino);
+    var espera = Math.max(400, 1500 - (Date.now() - (aoVivo.ultimoSino || 0)));
     aoVivo.timerSino = setTimeout(function () { aoVivo.timerSino = null;
       var rota = parseCampaignRoute(rotaAtual());
       if (!rota || (rota.tipo !== 'campanha' && rota.tipo !== 'escudo' &&
           rota.tipo !== 'combate')) return;
+      aoVivo.carregandoSino = true; aoVivo.ultimoSino = Date.now();
       carregarCampanha(aoVivo.campanhaId,
         { dados: rota.tipo === 'escudo' || rota.tipo === 'combate',
           silencioso: true }).then(function () {
@@ -22111,7 +22149,17 @@ const NUVEM = (() => { 'use strict';
           if (rota.tipo === 'combate') {
             return carregarCombate(aoVivo.campanhaId, rota.combateId,
               { silencioso: true }); }
-          return true; }); }, 400); }
+          return true; }).then(function () {
+          aoVivo.carregandoSino = false;
+          if (aoVivo.sinoPendente) { aoVivo.sinoPendente = false;
+            tocarSinoAoVivo(); } }); }, espera); }
+  // Só o texto "● ao vivo / ○ atualizando" muda — sem redesenhar a tela
+  // (reconexão do WebSocket não pode flickar o Escudo inteiro).
+  function atualizarStatusAoVivo() { try {
+    Array.prototype.forEach.call(document.querySelectorAll('.nv-ao-vivo'),
+      function (el) { el.textContent = aoVivo.conectado
+        ? '● ao vivo' : '○ atualizando a cada ~12 s'; });
+  } catch (e) { /* ignora */ } }
   function conectarAoVivo(campaignId) { if (!sessao || !ehHttp() || viewer) return;
     if (aoVivo.campanhaId === campaignId && !aoVivo.encerrado) return;
     pararAoVivo();
@@ -22133,7 +22181,7 @@ const NUVEM = (() => { 'use strict';
       var msg = parseMensagemRealtime(ev && ev.data);
       if (!msg) return;
       if (msg.tipo === 'join-ok') { aoVivo.conectado = true; aoVivo.tentativas = 0;
-        renderEscudo(); renderCombate(); }
+        atualizarStatusAoVivo(); }
       else if (msg.tipo === 'join-erro') { aoVivo.conectado = false;
         try { ws.close(); } catch (e) { /* ignora */ } }
       else if (msg.tipo === 'sistema' && msg.status === 'error') {
@@ -22144,7 +22192,7 @@ const NUVEM = (() => { 'use strict';
     ws.onclose = function () { if (aoVivo.ws !== ws) return;
       aoVivo.ws = null; aoVivo.conectado = false;
       if (aoVivo.encerrado) return;
-      renderEscudo(); renderCombate();
+      atualizarStatusAoVivo();
       aoVivo.tentativas++;
       var espera = Math.min(30000, 2000 * aoVivo.tentativas);
       aoVivo.timerReconectar = setTimeout(tentarWebSocketAoVivo, espera); };
@@ -23659,7 +23707,7 @@ const NUVEM = (() => { 'use strict';
         user: sessao ? cloneJson(sessao.user) : null, status: statusAtual, lastSyncAt: estado.lastSyncAt || null,
         pendingMigration: pendentesMigracao(), localCount: fichasLocais().length, cloudCount: Object.keys(estado.map).length,
         conflitos: conflitos.length, lixeira: lixeira.length, migrationDone: !!(sessao && estado.migrationDoneFor === sessao.user.id) }; }, _pure: {
-      stableStringify: stableStringify, hashSheet: hashSheet, ensureIds: ensureIds, sysOf: sysOf, nameOf: nameOf, planSync: planSync,
+      stableStringify: stableStringify, hashSheet: hashSheet, hashTela: hashTela, ensureIds: ensureIds, sysOf: sysOf, nameOf: nameOf, planSync: planSync,
       erroRefreshDefinitivo: erroRefreshDefinitivo, refreshSessao: refreshSessao, sessaoFresca: sessaoFresca,
       countPendingMigration: countPendingMigration, mergeSheetInPlace: mergeSheetInPlace, estimateBytes: estimateBytes, isOversized: isOversized,
       buildAuthorizeUrl: buildAuthorizeUrl, buildRedirectTo: buildRedirectTo, parseAuthCallback: parseAuthCallback, normalizeUser: normalizeUser,
@@ -27712,6 +27760,11 @@ const TRANS = (() => { 'use strict';
     if (btn.__trSwitch) return; btn.__trSwitch = true;
     var ligado = /ligado|ocultos|visíveis/i.test(btn.textContent || '') &&
       !/desligado/i.test(btn.textContent || '');
+    var pronto = btn.querySelector('.tr-switch');
+    if (pronto) { // switch já veio no markup (nuvem): só sincroniza
+      pronto.classList.toggle('on', ligado);
+      btn.setAttribute('aria-pressed', ligado ? 'true' : 'false');
+      return; }
     var s = document.createElement('span');
     s.className = 'tr-switch' + (ligado ? ' on' : '');
     s.setAttribute('aria-hidden', 'true');
@@ -27861,7 +27914,9 @@ const TRANS = (() => { 'use strict';
     else init();
   }
 
-  return { _test: { ehDestrutivo: ehDestrutivo, ehProgresso: ehProgresso,
+  return { escanearAgora: function () { try { injetarCss();
+      escanear(document.body); } catch (e) { /* */ } },
+    _test: { ehDestrutivo: ehDestrutivo, ehProgresso: ehProgresso,
     ehToggle: ehToggle, ehCarregando: ehCarregando, pctDe: pctDe,
     passosTween: passosTween, HOLD_MS: HOLD_MS, CSS: CSS } };
 })();
@@ -28054,11 +28109,11 @@ const PROPUI = (() => { 'use strict';
   } catch (e) { /* */ } }
 
   var agendado = false;
+  function cuidarAgora() { // síncrono: logo após um re-render, sem frame cru
+    injetarCss(); cuidarTabelas(); cuidarVazios(); cuidarSecao();
+    cuidarPerigo(); }
   function cuidarTudo() { if (agendado) return; agendado = true;
-    setTimeout(function () { agendado = false;
-      injetarCss(); cuidarTabelas(); cuidarVazios(); cuidarSecao();
-      cuidarPerigo();
-    }, 60); }
+    setTimeout(function () { agendado = false; cuidarAgora(); }, 60); }
   function navegadorReal() { try {
       var p = typeof location !== 'undefined' ? location.protocol : '';
       return (p === 'http:' || p === 'https:' || p === 'file:') &&
@@ -28079,7 +28134,7 @@ const PROPUI = (() => { 'use strict';
     else init();
   }
 
-  return { cuidarTudo: cuidarTudo,
+  return { cuidarTudo: cuidarTudo, cuidarAgora: cuidarAgora,
     _test: { DESCANSO: DESCANSO, ehVazio: ehVazio, iconeVazio: iconeVazio,
       tituloSecao: tituloSecao, ehPerigo: ehPerigo, CSS: CSS } };
 })();
@@ -28486,12 +28541,19 @@ const JORGE = (() => { 'use strict';
       });
   } catch (e) { /* */ } }
 
+  var staggerRota = null; // stagger só na 1ª montagem de cada rota:
+  // re-render ao vivo (polling/realtime) não repete a cascata (flicker).
   function cuidarStaggerSnap() { try {
-    Array.prototype.forEach.call(document.querySelectorAll(
-      '.choices:not(.home),.nv-lista,.ex-recentes,.nv-feed-lista'),
+    var rota = typeof location !== 'undefined' ? location.hash : '';
+    var primeira = rota !== staggerRota;
+    var listas = document.querySelectorAll(
+      '.choices:not(.home),.nv-lista,.ex-recentes,.nv-feed-lista');
+    if (listas.length && primeira) staggerRota = rota;
+    Array.prototype.forEach.call(listas,
       function (lista) {
         if (lista.dataset.uiStagger) return;
         lista.dataset.uiStagger = '1';
+        if (!primeira) return;
         lista.classList.add('ui-stagger');
         Array.prototype.forEach.call(lista.children, function (filho, i) {
           filho.style.setProperty('--i', Math.min(i, 10));
@@ -28552,11 +28614,11 @@ const JORGE = (() => { 'use strict';
   }
 
   var agendado = false;
+  function cuidarAgora() { // síncrono pós-render (sem frame cru)
+    injetarCss(); cuidarPill(); vigiarMudancas(); cuidarCabecalho();
+    cuidarAtalhos(); cuidarStaggerSnap(); }
   function cuidarTudo() { if (agendado) return; agendado = true;
-    setTimeout(function () { agendado = false;
-      injetarCss(); cuidarPill(); vigiarMudancas(); cuidarCabecalho();
-      cuidarAtalhos(); cuidarStaggerSnap();
-    }, 60); }
+    setTimeout(function () { agendado = false; cuidarAgora(); }, 60); }
   function navegadorReal() { try {
       var p = typeof location !== 'undefined' ? location.protocol : '';
       return (p === 'http:' || p === 'https:' || p === 'file:') &&
@@ -28584,7 +28646,7 @@ const JORGE = (() => { 'use strict';
     else init();
   }
 
-  return { cuidarTudo: cuidarTudo, erro: erro, abrirMenu: abrirMenu,
+  return { cuidarTudo: cuidarTudo, cuidarAgora: cuidarAgora, erro: erro, abrirMenu: abrirMenu,
     _test: { raioFora: raioFora, deveDestacar: deveDestacar,
       ehRotaFicha: ehRotaFicha, deveFecharSwipe: deveFecharSwipe,
       atrasoStagger: atrasoStagger, MENU_FICHA: MENU_FICHA, CSS: CSS } };
