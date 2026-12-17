@@ -19956,7 +19956,13 @@ const NUVEM = (() => { 'use strict';
         if (rota && rota.id === id && rota.tipo === 'combate') renderCombate();
         return false; }); }
 
-  function confirmar(texto) { try { return typeof confirm === 'function' ? !!confirm(texto) : true; }
+  // Segurar pra confirmar (transicoes-app.js): quem segurou 900ms já
+  // confirmou — não pergunta de novo. Marca vale por 1,5s e é consumida.
+  function confirmar(texto) { try {
+      if (typeof window !== 'undefined' && window.__trHoldOk &&
+          Date.now() - window.__trHoldOk < 1500) {
+        window.__trHoldOk = 0; return true; }
+      return typeof confirm === 'function' ? !!confirm(texto) : true; }
     catch (e) { return false; } }
   function recarregarAtual() { return camp.atual ? carregarCampanha(camp.atual.campanha.id)
     : Promise.resolve(false); }
@@ -26644,6 +26650,423 @@ const CRISIMP = (() => {
 })();
 try { if (typeof window !== 'undefined' && window) window.CRISIMP = CRISIMP; } catch (e) { /* */ }
 if (typeof module !== 'undefined' && module.exports) module.exports = CRISIMP._test;
+
+// Transições (2026-12-17) — 8 itens do reel @jorgedaweb que fazem
+// sentido no Mechamaru (João: "aplica todos que fazem sentido"):
+//  1 segurar pra confirmar (destrutivas)  2 skeleton de carregamento
+//  3 botão vira progresso  4 indicador de aba deslizando
+//  5 menu/popover nasce do botão  6 busca abre suave
+//  7 toggle que estica  8 barras PV/PE acompanham (largura + número)
+// Fora: botão imã (mouse; grupo é celular) e coração de líquido.
+// Camada genérica por observação, como micro-app.js: handlers dos
+// sistemas intactos. <400ms (exceto segurar 900ms e skeleton),
+// prefers-reduced-motion desliga, impressão intacta.
+const TRANS = (() => { 'use strict';
+  var HOLD_MS = 900, SKEL_DELAY = 150;
+
+  /* ------------------------- helpers puros ------------------------- */
+  // Só as destrutivas combinadas. "Remover retrato/marca/item" fica fora.
+  function ehDestrutivo(texto, onclick, dataAct) {
+    var t = String(texto || '').trim().replace(/\s+/g, ' ');
+    var oc = String(onclick || '');
+    if (dataAct === 'del' || dataAct === 'delc') return true;
+    if (/remover (retrato|marca|condi)/i.test(t)) return false;
+    if (/^(excluir|apagar|encerrar combate|sair da campanha|parar de compartilhar|limpar feed|toque.*confirmar)/i.test(t)) return true;
+    if (/^remover( do combate)?$/i.test(t)) return true;
+    if (/tirar da campanha/i.test(t)) return true;
+    return /apagarCampanha|sairCampanha|encerrarCombate|apagarCombate|removerMembro|tirarFicha|share-revogar|CRIATURAS\.remover|apagarSessao|apagarMinhaNota/.test(oc);
+  }
+  function ehProgresso(texto) {
+    return /^(sincronizar agora|buscar ficha|exportar backup|importar backup)$/i
+      .test(String(texto || '').trim());
+  }
+  function ehToggle(texto) {
+    return /ocultar agentes|agentes ocultos|mostrar combates|combates visíveis|registrar minhas rolagens/i
+      .test(String(texto || ''));
+  }
+  function ehCarregando(texto) {
+    return /^carregando\b.*…?$/i.test(String(texto || '').trim()) ||
+      /^preparando o link…$/i.test(String(texto || '').trim());
+  }
+  function pctDe(atual, max) {
+    if (!max) return null;
+    return Math.max(0, Math.min(100, Math.round((atual || 0) / max * 100)));
+  }
+  // Tween de número: passos intermediários entre de→para (inteiros).
+  function passosTween(de, para, n) {
+    n = n || 8; var out = [];
+    for (var i = 1; i <= n; i++) out.push(Math.round(de + (para - de) * i / n));
+    return out;
+  }
+
+  var CSS = [
+    '@media screen{',
+    /* 1. segurar pra confirmar: preenchimento da esquerda p/ direita */
+    '.tr-hold{position:relative;overflow:hidden;touch-action:none;',
+    '-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
+    '.tr-hold::before{content:"";position:absolute;inset:0;width:0;',
+    'background:rgba(179,38,30,.35);pointer-events:none}',
+    '.tr-hold.tr-segurando::before{width:100%;transition:width .9s linear}',
+    '.tr-hint{font-size:11px;opacity:.75;font-weight:600;margin-left:6px;',
+    'text-transform:uppercase;letter-spacing:.04em}',
+    /* 2. skeleton */
+    '@keyframes tr-skel{0%{opacity:.45}50%{opacity:.9}100%{opacity:.45}}',
+    '.tr-skel{display:grid;gap:10px;padding:6px 0}',
+    '.tr-skel i{display:block;border-radius:12px;background:var(--ln,#ddd);',
+    'animation:tr-skel 1.2s ease-in-out infinite}',
+    '.tr-skel i:nth-child(1){height:64px}.tr-skel i:nth-child(2){height:44px;width:82%}',
+    '.tr-skel i:nth-child(3){height:44px;width:64%}',
+    '.tr-sr{position:absolute;width:1px;height:1px;overflow:hidden;',
+    'clip:rect(0 0 0 0);white-space:nowrap}',
+    /* 3. botão vira progresso */
+    '.tr-prog{position:relative;overflow:hidden}',
+    '.tr-prog::before{content:"";position:absolute;inset:0;width:40%;',
+    'background:rgba(255,255,255,.35);animation:tr-prog-vai 1s ease-in-out infinite}',
+    '@keyframes tr-prog-vai{0%{transform:translateX(-110%)}',
+    '100%{transform:translateX(280%)}}',
+    '.tr-prog-ok::before{width:100%;transform:none;animation:none;',
+    'background:rgba(20,108,46,.35);transition:width .2s ease-out}',
+    /* 4. indicador de aba deslizando */
+    '.tabs,.sheet-tabs,.fm-mestre-tabs{position:relative}',
+    '.tr-tab-ind{position:absolute;bottom:2px;left:0;height:3px;border-radius:3px;',
+    'background:var(--c-accent-fill,var(--acc,var(--brand,#0b657d)));',
+    'transition:transform .28s cubic-bezier(.4,0,.2,1),width .28s cubic-bezier(.4,0,.2,1);',
+    'pointer-events:none}',
+    /* 5. menu/popover nasce do botão (origem no canto do gatilho) */
+    '@keyframes tr-nasce{from{opacity:0;transform:scale(.82)}',
+    'to{opacity:1;transform:scale(1)}}',
+    '.tr-nasce{animation:tr-nasce .24s cubic-bezier(.2,.9,.3,1.2) 1}',
+    '.nv-roll-pop{transform-origin:bottom right}',
+    '[role="menu"],.menu,.popover{transform-origin:top left}',
+    /* 6. busca abre suave */
+    '.ex-busca,.catapp-modal input{transition:box-shadow .25s ease,transform .25s ease}',
+    '.ex-busca:focus,.catapp-modal input:focus{transform:scale(1.012);',
+    'box-shadow:0 0 0 3px var(--c-accent-fill,var(--brand,#0b657d))}',
+    /* 7. toggle que estica */
+    '.tr-switch{display:inline-block;vertical-align:middle;width:40px;height:22px;',
+    'border-radius:999px;background:var(--ln,#bbb);position:relative;',
+    'margin-right:8px;flex:none;transition:background .25s ease}',
+    '.tr-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;',
+    'height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);',
+    'transition:transform .3s cubic-bezier(.34,1.4,.4,1),width .18s ease}',
+    '.tr-switch.on{background:var(--c-accent-fill,var(--brand,#0b657d))}',
+    '.tr-switch.on::after{transform:translateX(18px)}',
+    '.tr-switch.tr-esticando::after{width:24px}',
+    '.fm-exp-toggle input[type="checkbox"],#crisimp-modular{appearance:none;',
+    '-webkit-appearance:none;width:40px!important;height:22px;border-radius:999px;',
+    'background:var(--ln,#bbb);position:relative;cursor:pointer;flex:none;',
+    'transition:background .25s ease;vertical-align:middle}',
+    '.fm-exp-toggle input[type="checkbox"]::after,#crisimp-modular::after{',
+    'content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;',
+    'border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);',
+    'transition:transform .3s cubic-bezier(.34,1.4,.4,1),width .18s ease}',
+    '.fm-exp-toggle input[type="checkbox"]:checked,#crisimp-modular:checked{',
+    'background:var(--c-accent-fill,var(--brand,#0b657d))}',
+    '.fm-exp-toggle input[type="checkbox"]:checked::after,',
+    '#crisimp-modular:checked::after{transform:translateX(18px)}',
+    '.fm-exp-toggle input[type="checkbox"]:active::after,',
+    '#crisimp-modular:active::after{width:24px}',
+    /* 8. barras acompanham */
+    '.nv-res-fill,.fm-bar i{transition:width .35s cubic-bezier(.4,0,.2,1)}',
+    '@media(prefers-reduced-motion:reduce){',
+    '.tr-hold.tr-segurando::before{transition:none}',
+    '.tr-skel i,.tr-prog::before,.tr-nasce{animation:none!important}',
+    '.tr-tab-ind,.tr-switch,.tr-switch::after,.ex-busca,.catapp-modal input,',
+    '.nv-res-fill,.fm-bar i{transition:none!important}',
+    '.ex-busca:focus,.catapp-modal input:focus{transform:none}}',
+    '}',
+    '@media print{.tr-hint,.tr-tab-ind,.tr-switch{display:none!important}}'
+  ].join('');
+
+  function reduzido() { try {
+    return typeof matchMedia !== 'undefined' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { return false; } }
+  function injetarCss() { try {
+    if (document.getElementById('trans-css')) return;
+    var st = document.createElement('style');
+    st.id = 'trans-css'; st.textContent = CSS;
+    document.head.appendChild(st); } catch (e) { /* */ } }
+
+  /* ---------- 1. segurar pra confirmar ---------- */
+  var segurando = null; // {btn, timer}
+  function infoBtn(btn) {
+    return { texto: btn.textContent || '',
+      onclick: btn.getAttribute && btn.getAttribute('onclick'),
+      act: btn.dataset && btn.dataset.act };
+  }
+  function ehBtnDestrutivo(btn) {
+    if (!btn || btn.disabled) return false;
+    // Substituir backup: botão Importar com radio substituir marcado
+    // (o digitar SUBSTITUIR continua valendo — segurar é a 2ª trava).
+    if (/^importar$/i.test((btn.textContent || '').trim()) &&
+        btn.closest && btn.closest('.bk-caixa')) {
+      var radios = btn.closest('.bk-caixa').querySelectorAll('input[type="radio"]');
+      return !!(radios[1] && radios[1].checked);
+    }
+    var i = infoBtn(btn);
+    return ehDestrutivo(i.texto, i.onclick, i.act);
+  }
+  function decorarHold(btn) {
+    if (btn.__trHold) return; btn.__trHold = true;
+    btn.classList.add('tr-hold');
+    if (!btn.querySelector('.tr-hint')) {
+      var s = document.createElement('span');
+      s.className = 'tr-hint'; s.textContent = 'segure';
+      s.setAttribute('aria-hidden', 'true');
+      btn.appendChild(s);
+    }
+    var rotulo = (btn.getAttribute('aria-label') || btn.textContent || '').trim();
+    btn.setAttribute('aria-label', rotulo +
+      ' — segure para confirmar (teclado: Enter abre a confirmação)');
+    btn.title = 'Segure para confirmar';
+  }
+  function disparar(btn) {
+    btn.__trLiberado = Date.now();
+    // nuvem.js confirmar() respeita esta marca (não pergunta de novo).
+    try { window.__trHoldOk = Date.now(); } catch (e) { /* */ }
+    btn.click();
+    // Fluxos de dois toques (Excluir → Toque para confirmar): o segurar
+    // substitui os dois — confirma o estado seguinte automaticamente.
+    setTimeout(function () { try {
+      var cand = document.querySelectorAll('button');
+      for (var i = 0; i < cand.length; i++) {
+        if (/toque.*confirmar/i.test(cand[i].textContent || '') &&
+            cand[i].offsetParent !== null) {
+          cand[i].__trLiberado = Date.now();
+          try { window.__trHoldOk = Date.now(); } catch (e) { /* */ }
+          cand[i].click(); break;
+        }
+      }
+    } catch (e) { /* */ } }, 60);
+  }
+  function cancelarSegurar() {
+    if (!segurando) return;
+    clearTimeout(segurando.timer);
+    segurando.btn.classList.remove('tr-segurando');
+    segurando = null;
+  }
+  function aoPointerDown(ev) { try {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (!btn || !ehBtnDestrutivo(btn)) return;
+    decorarHold(btn);
+    ev.preventDefault();
+    cancelarSegurar();
+    btn.classList.add('tr-segurando');
+    segurando = { btn: btn, timer: setTimeout(function () {
+      var b = segurando && segurando.btn; segurando = null;
+      if (b) { b.classList.remove('tr-segurando'); disparar(b); }
+    }, HOLD_MS) };
+  } catch (e) { /* */ } }
+  function aoClick(ev) { try {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (!btn) return;
+    if (ehProgresso(btn.textContent) && !btn.disabled) progressoBotao(btn);
+    if (ehToggle(btn.textContent)) esticarToggle(btn);
+    if (!ehBtnDestrutivo(btn)) return;
+    if (btn.__trLiberado && Date.now() - btn.__trLiberado < 1500) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    decorarHold(btn);
+    if (ev.detail === 0) { // teclado/assistivo: confirmação normal
+      var ok = true;
+      try { ok = typeof confirm === 'function'
+        ? confirm('Confirmar: ' + (btn.textContent || '').trim()
+            .replace(/\s*segure$/i, '') + '?') : true; } catch (e) { ok = false; }
+      if (ok) disparar(btn);
+    }
+    // clique de ponteiro curto: nada acontece (tem que segurar)
+  } catch (e) { /* nunca quebrar */ } }
+
+  /* ---------- 3. botão vira progresso ---------- */
+  function progressoBotao(btn) { try {
+    if (btn.__trProg) return; btn.__trProg = true;
+    var original = btn.textContent;
+    btn.classList.add('tr-prog');
+    btn.setAttribute('aria-busy', 'true');
+    var fim = function (ok) {
+      if (!document.contains(btn)) return;
+      btn.classList.remove('tr-prog');
+      btn.removeAttribute('aria-busy');
+      if (ok) { btn.classList.add('tr-prog-ok');
+        btn.textContent = '✓ ' + original.trim(); }
+      setTimeout(function () { try {
+        if (document.contains(btn)) {
+          btn.classList.remove('tr-prog-ok');
+          if (btn.textContent.indexOf('✓') === 0) btn.textContent = original;
+        } btn.__trProg = false;
+      } catch (e) { btn.__trProg = false; } }, 750);
+    };
+    // Termina no toast de sucesso/erro, ou no teto de espera.
+    var vigia = setInterval(function () {
+      var t = document.querySelector('.nv-toast,.bk-toast');
+      if (t && /erro|não consegui|falha|inválid/i.test(t.textContent)) {
+        clearInterval(vigia); fim(false);
+      } else if (t && /sincronizado|importado|exportado|pronto|copiad/i
+          .test(t.textContent)) { clearInterval(vigia); fim(true); }
+    }, 200);
+    setTimeout(function () { clearInterval(vigia); fim(true); }, 2600);
+  } catch (e) { /* */ } }
+
+  /* ---------- 7. toggle que estica ---------- */
+  function decorarToggle(btn) {
+    if (btn.__trSwitch) return; btn.__trSwitch = true;
+    var ligado = /ligado|ocultos|visíveis/i.test(btn.textContent || '') &&
+      !/desligado/i.test(btn.textContent || '');
+    var s = document.createElement('span');
+    s.className = 'tr-switch' + (ligado ? ' on' : '');
+    s.setAttribute('aria-hidden', 'true');
+    btn.insertBefore(s, btn.firstChild);
+    btn.setAttribute('aria-pressed', ligado ? 'true' : 'false');
+  }
+  function esticarToggle(btn) { try {
+    decorarToggle(btn);
+    var s = btn.querySelector('.tr-switch'); if (!s) return;
+    s.classList.add('tr-esticando');
+    setTimeout(function () { s.classList.remove('tr-esticando'); }, 200);
+  } catch (e) { /* */ } }
+
+  /* ---------- 2. skeleton / 4. abas / 8. barras ---------- */
+  var barrasVistas = {}; // chave -> {pct, atual}
+  function chaveBarra(el) {
+    var cartao = el.closest('.nv-agente,.nv-combatente,.card,.sess-card');
+    var nome = cartao ? (cartao.querySelector('.nv-agente-nome,.nv-membro-nome,h2,h3') || {}).textContent : '';
+    var rotulo = el.closest('.nv-res,.fm-bl') ||
+      (el.parentNode && el.parentNode.previousElementSibling);
+    return (nome || '') + '|' + ((rotulo && rotulo.textContent) || '')
+      .replace(/[\d\s\/+temp.⚠◐críticobaixo]/gi, '').slice(0, 40);
+  }
+  function animarBarras(raiz) { try {
+    if (reduzido() || !raiz.querySelectorAll) return;
+    raiz.querySelectorAll('.nv-res-fill,.fm-bar i').forEach(function (fill) {
+      var pct = parseFloat(fill.style.width) || 0;
+      var chave = chaveBarra(fill);
+      var antes = barrasVistas[chave];
+      barrasVistas[chave] = pct;
+      if (antes === undefined || antes === pct || fill.__trBar) return;
+      fill.__trBar = true;
+      fill.style.transition = 'none';
+      fill.style.width = antes + '%';
+      void fill.offsetWidth;
+      fill.style.transition = '';
+      requestAnimationFrame(function () { fill.style.width = pct + '%'; });
+      // número acompanha: "atual / max" no topo do recurso
+      var topo = fill.closest('.nv-res');
+      var numEl = topo && topo.querySelector('.nv-res-topo span:last-child');
+      var m = numEl && /(\d+)\s*\/\s*(\d+)/.exec(numEl.textContent);
+      if (m) {
+        var para = +m[1], max = +m[2];
+        var de = Math.round(antes / 100 * max);
+        if (de !== para) {
+          var passos = passosTween(de, para, 8), i = 0;
+          var iv = setInterval(function () {
+            if (!document.contains(numEl) || i >= passos.length) {
+              clearInterval(iv);
+              if (document.contains(numEl))
+                numEl.textContent = para + ' / ' + max;
+              return;
+            }
+            numEl.textContent = passos[i++] + ' / ' + max;
+          }, 40);
+        }
+      }
+    });
+  } catch (e) { /* */ } }
+
+  function indicadorAbas(raiz) { try {
+    if (!raiz.querySelectorAll) return;
+    raiz.querySelectorAll('.tabs,.sheet-tabs,.fm-mestre-tabs')
+      .forEach(function (nav) {
+        var ativo = nav.querySelector('button.on,a.on,[aria-selected="true"]');
+        if (!ativo) return;
+        var ind = nav.querySelector(':scope > .tr-tab-ind');
+        if (!ind) {
+          ind = document.createElement('span');
+          ind.className = 'tr-tab-ind'; ind.setAttribute('aria-hidden', 'true');
+          nav.appendChild(ind);
+        }
+        var x = ativo.offsetLeft, w = ativo.offsetWidth;
+        if (ind.__trX === x && ind.__trW === w) return;
+        ind.__trX = x; ind.__trW = w;
+        ind.style.width = w + 'px';
+        ind.style.transform = 'translateX(' + x + 'px)';
+      });
+  } catch (e) { /* */ } }
+
+  function skeletonizar(raiz) { try {
+    if (!raiz.querySelectorAll) return;
+    raiz.querySelectorAll('p,.nv-sub,.lead').forEach(function (el) {
+      if (el.__trSkel || el.children.length) return;
+      if (!ehCarregando(el.textContent)) return;
+      el.__trSkel = true;
+      var texto = el.textContent.trim();
+      // Sem flash em carga rápida: só vira skeleton se demorar.
+      setTimeout(function () { try {
+        if (!document.contains(el) || !ehCarregando(el.textContent)) return;
+        el.setAttribute('aria-busy', 'true');
+        el.innerHTML = '<span class="tr-sr" role="status">' + texto + '</span>' +
+          '<span class="tr-skel" aria-hidden="true"><i></i><i></i><i></i></span>';
+      } catch (e) { /* */ } }, SKEL_DELAY);
+    });
+  } catch (e) { /* */ } }
+
+  function escanear(raiz) { try {
+    if (!raiz || raiz.nodeType !== 1) return;
+    skeletonizar(raiz); indicadorAbas(raiz); animarBarras(raiz);
+    if (raiz.querySelectorAll) {
+      raiz.querySelectorAll('button').forEach(function (btn) {
+        if (ehBtnDestrutivo(btn)) decorarHold(btn);
+        else if (ehToggle(btn.textContent)) decorarToggle(btn);
+      });
+      // 5. popover/menu novo nasce (origem definida no CSS)
+      raiz.querySelectorAll('.nv-roll-pop,[role="menu"],.menu,.popover')
+        .forEach(function (el) {
+          if (!el.__trNasce && !reduzido()) {
+            el.__trNasce = true; el.classList.add('tr-nasce');
+          }
+        });
+    }
+  } catch (e) { /* */ } }
+
+  var scanTimer = null;
+  function agendarScan() {
+    if (scanTimer) return;
+    scanTimer = setTimeout(function () {
+      scanTimer = null; escanear(document.body);
+    }, 30);
+  }
+  function navegadorReal() { try {
+      var p = typeof location !== 'undefined' ? location.protocol : '';
+      return (p === 'http:' || p === 'https:' || p === 'file:') &&
+        typeof document !== 'undefined' && !!document.body &&
+        typeof document.body.appendChild === 'function' && !!document.head;
+    } catch (e) { return false; } }
+  function init() { try {
+    if (!navegadorReal()) return;
+    injetarCss();
+    escanear(document.body);
+    document.addEventListener('pointerdown', aoPointerDown, true);
+    document.addEventListener('pointerup', cancelarSegurar, true);
+    document.addEventListener('pointercancel', cancelarSegurar, true);
+    document.addEventListener('pointerleave', cancelarSegurar, true);
+    document.addEventListener('click', aoClick, true);
+    window.addEventListener('resize', agendarScan);
+    window.addEventListener('hashchange', agendarScan);
+    if (typeof MutationObserver !== 'undefined')
+      new MutationObserver(agendarScan).observe(document.body,
+        { childList: true, subtree: true });
+  } catch (e) { /* inerte sem DOM */ } }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+
+  return { _test: { ehDestrutivo: ehDestrutivo, ehProgresso: ehProgresso,
+    ehToggle: ehToggle, ehCarregando: ehCarregando, pctDe: pctDe,
+    passosTween: passosTween, HOLD_MS: HOLD_MS, CSS: CSS } };
+})();
+try { if (typeof window !== 'undefined' && window) window.TRANS = TRANS; } catch (e) { /* */ }
+if (typeof module !== 'undefined' && module.exports) module.exports = TRANS._test;
 
 addEventListener('hashchange',view);view();
 </script>
