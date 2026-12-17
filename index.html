@@ -17009,6 +17009,12 @@ const VCONTENT = (() => {
    - "Ocultar agentes para jogadores" (campaigns.hidden_from_players):
      ligado, jogador só vê a própria ficha — na tela E no RLS (SQL
      fase3-escudo.sql substitui as políticas de leitura da Fase 2).
+     Desligado, jogador vê as fichas dos colegas em "Fichas da mesa"
+     (selo 👁️ Somente leitura; a própria, "Sua ficha") e abre no
+     visualizador. Aviso de oculto também dentro da seção; linha da
+     mesa com ficha embutida nula é recuperada buscando em sheets;
+     polling de segurança ~36 s mesmo com Realtime conectado; SQL
+     fase8-fichas-colegas.sql reafirma as políticas (idempotente).
    - Feed de rolagens (campaign_rolls): captura sem tocar nos sistemas —
      diff do log da ficha (S.log/rollLogV) no hook de save existente,
      wrap de OP.rsk/rat/atk/dmg/rr com leitura do resultado, diff do
@@ -18378,7 +18384,8 @@ const NUVEM = (() => { 'use strict';
         registro: dados && isObj(dados.record) ? dados.record : null,
         antigo: dados && isObj(dados.old_record) ? dados.old_record : null }; }
     if (msg.event === 'system') return { tipo: 'sistema',
-      status: msg.payload && msg.payload.status ? msg.payload.status : null };
+      status: msg.payload && msg.payload.status ? msg.payload.status : null,
+      mensagem: msg.payload && msg.payload.message ? String(msg.payload.message) : null };
     return { tipo: 'outro', evento: msg.event || null }; }
 
   /* ====================== armazenamento local guardado ===================== */
@@ -19677,14 +19684,25 @@ const NUVEM = (() => { 'use strict';
 
     // Fichas da campanha
     html += '<div class="nv-camp-sec"><h2>Fichas da mesa</h2>';
+    // Ocultar ligado: o aviso mora DENTRO da seção (piloto 2026-12-16:
+    // jogador só via a própria ficha e não entendia o porquê — o aviso
+    // do topo da página passava despercebido).
+    if (c.hidden_from_players && !ehMestre) { html += '<p class="nv-sub">🔒 ' +
+        '<b>O mestre ocultou os agentes nesta campanha</b> — por isso as ' +
+        'fichas dos colegas não aparecem aqui, só a sua. Para verem as ' +
+        'fichas uns dos outros, peça ao mestre para desligar “Ocultar ' +
+        'agentes para jogadores”.</p>'; }
     if (atual.fichas.length) { html += atual.fichas.map(function (f) {
         var minha = sessao && f.sheet.owner === sessao.user.id;
         var rotulo = minha ? 'Abrir minha ficha'
           : (ehMestre ? 'Abrir e editar' : 'Ver ficha');
+        var selo = minha ? '<span class="nv-badge">Sua ficha</span>'
+          : (ehMestre ? '<span class="nv-badge">✏️ Mestre edita</span>'
+                      : '<span class="nv-badge nv-badge-jog">👁️ Somente leitura</span>');
         return '<div class="nv-membro">' +
           avatarRetratoHtml(f.sheet.name, retratoDe(Object.assign({}, f.sheet, f.sheet.data)), 'nv-retrato-mini') +
           '<span class="nv-membro-nome"><b>' +
-          escHtml(f.sheet.name || 'Sem nome') + '</b><br><span class="nv-sub">' +
+          escHtml(f.sheet.name || 'Sem nome') + '</b> ' + selo + '<br><span class="nv-sub">' +
           escHtml(SYS_NOMES[f.sheet.sys] || f.sheet.sys) + ' · de ' +
           escHtml(f.donoNome || 'Jogador(a)') + '</span></span>' +
           '<button type="button" class="nv-btn nv-primario" onclick="NUVEM.abrirFichaCampanha(\'' +
@@ -19693,6 +19711,11 @@ const NUVEM = (() => { 'use strict';
             ? '<button type="button" class="nv-btn" onclick="NUVEM.removerFichaCampanha(\'' +
               f.sheet_id + '\')">Tirar da campanha</button>' : '') + '</div>'; }).join(''); }
     else html += '<p>Nenhuma ficha na mesa ainda. Cada jogador coloca a sua aqui embaixo.</p>';
+    if (camp.fichasNaoCarregadas && !c.hidden_from_players) {
+      html += '<p class="nv-sub">⚠️ ' + camp.fichasNaoCarregadas +
+        (camp.fichasNaoCarregadas === 1 ? ' ficha da mesa não carregou' :
+          ' fichas da mesa não carregaram') +
+        ' agora — recarregue a página; se continuar, avise o mestre.</p>'; }
     var candidatas = fichasCandidatasCampanha(c);
     if (candidatas.length) { html += '<label for="nv-camp-ficha">Colocar minha ficha na campanha</label>' +
         '<select id="nv-camp-ficha">' + candidatas.map(function (sh) {
@@ -19822,26 +19845,49 @@ const NUVEM = (() => { 'use strict';
           return { user_id: m.user_id, role: m.role, joined_at: m.joined_at,
                    nome: null, avatar: null }; });
         var fichas = (Array.isArray(res[2]) ? res[2] : [])
-          .filter(function (f) { return isObj(f.sheets); })
           .map(function (f) { return { sheet_id: f.sheet_id, added_by: f.added_by,
-            sheet: f.sheets, donoNome: null }; });
-        // Escudo precisa dos dados: se vieram sem, mantém os já carregados.
-        if (!opts.dados && camp.atual && camp.atual.campanha.id === id) {
-          var dadosAntigos = {};
-          camp.atual.fichas.forEach(function (f) { if (f.sheet.data) dadosAntigos[f.sheet_id] = f.sheet; });
-          fichas.forEach(function (f) { var antiga = dadosAntigos[f.sheet_id];
-            if (antiga && antiga.version === f.sheet.version) f.sheet.data = antiga.data; }); }
+            sheet: isObj(f.sheets) ? f.sheets : null, donoNome: null }; });
+        // Linha da mesa visível mas ficha embutida nula (RLS do embed ou
+        // soluço do PostgREST): busca a ficha direto em sheets antes de
+        // desistir — antes ela sumia da lista em silêncio. Com ocultar
+        // ligado o RLS corta a linha inteira, então isto não vaza nada.
+        var semEmbed = fichas.filter(function (f) { return !f.sheet; });
+        var recuperarPasso = semEmbed.length
+          ? apiFetch('/rest/v1/sheets?id=in.(' +
+              semEmbed.map(function (f) { return encodeURIComponent(f.sheet_id); }).join(',') +
+              ')&select=id,owner,sys,name,version,updated_at' +
+              ',retrato:data->>_retrato,imgLegado:data->>img' +
+              (opts.dados ? ',data' : ''))
+            .then(function (rows) { var porSheetId = {};
+              (Array.isArray(rows) ? rows : []).forEach(function (r) {
+                if (r && r.id) porSheetId[r.id] = r; });
+              semEmbed.forEach(function (f) {
+                if (porSheetId[f.sheet_id]) f.sheet = porSheetId[f.sheet_id]; }); })
+            .catch(function () { /* segue sem elas; nota na tela avisa */ })
+          : Promise.resolve();
         var papel = null;
         membros.forEach(function (m) { if (m.user_id === sessao.user.id) papel = m.role; });
-        var ids = {};
-        membros.forEach(function (m) { ids[m.user_id] = true; });
-        fichas.forEach(function (f) { ids[f.sheet.owner] = true;
-          registrarFichaCampanha(f.sheet_id, id); });
-        var listaIds = Object.keys(ids);
-        var perfisPasso = listaIds.length
-          ? apiFetch('/rest/v1/profiles?id=in.(' + listaIds.map(encodeURIComponent).join(',') +
-              ')&select=id,display_name,avatar_url').catch(function () { return []; })
-          : Promise.resolve([]);
+        var perfisPasso = recuperarPasso.then(function () {
+          // O que nem a busca direta trouxe fica fora da lista, mas
+          // contado: a tela avisa (só sem ocultar — com ocultar, nem a
+          // existência das fichas dos colegas é revelada).
+          camp.fichasNaoCarregadas = fichas.filter(function (f) { return !f.sheet; }).length;
+          fichas = fichas.filter(function (f) { return !!f.sheet; });
+          // Escudo precisa dos dados: se vieram sem, mantém os já carregados.
+          if (!opts.dados && camp.atual && camp.atual.campanha.id === id) {
+            var dadosAntigos = {};
+            camp.atual.fichas.forEach(function (f) { if (f.sheet.data) dadosAntigos[f.sheet_id] = f.sheet; });
+            fichas.forEach(function (f) { var antiga = dadosAntigos[f.sheet_id];
+              if (antiga && antiga.version === f.sheet.version) f.sheet.data = antiga.data; }); }
+          var ids = {};
+          membros.forEach(function (m) { ids[m.user_id] = true; });
+          fichas.forEach(function (f) { ids[f.sheet.owner] = true;
+            registrarFichaCampanha(f.sheet_id, id); });
+          var listaIds = Object.keys(ids);
+          return listaIds.length
+            ? apiFetch('/rest/v1/profiles?id=in.(' + listaIds.map(encodeURIComponent).join(',') +
+                ')&select=id,display_name,avatar_url').catch(function () { return []; })
+            : []; });
         return perfisPasso.then(function (perfis) { var porId = {}, nomes = {};
           (Array.isArray(perfis) ? perfis : []).forEach(function (p) { porId[p.id] = p;
             nomes[p.id] = p.display_name; });
@@ -21425,8 +21471,15 @@ const NUVEM = (() => { 'use strict';
     if (aoVivo.timerSino) { clearTimeout(aoVivo.timerSino); aoVivo.timerSino = null; }
     if (aoVivo.ws) { try { aoVivo.ws.close(); } catch (e) { /* ignora */ } aoVivo.ws = null; } }
   function agendarPollAoVivo() { if (aoVivo.timerPoll) return;
-    aoVivo.timerPoll = setInterval(function () { if (aoVivo.encerrado || aoVivo.conectado) return;
+    aoVivo.ticksPoll = 0;
+    aoVivo.timerPoll = setInterval(function () { if (aoVivo.encerrado) return;
       try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) { /* ignora */ }
+      // Sem WebSocket: relê a cada ~12 s. Com WebSocket "conectado",
+      // relê mesmo assim a cada ~36 s (rede de segurança: evento perdido
+      // ou erro de assinatura engolido não deixa a lista velha — colega
+      // que coloca a ficha aparece sem recarregar a página).
+      aoVivo.ticksPoll = (aoVivo.ticksPoll || 0) + 1;
+      if (aoVivo.conectado && aoVivo.ticksPoll % 3 !== 0) return;
       tocarSinoAoVivo(); }, 12000); }
   function tocarSinoAoVivo() { if (aoVivo.encerrado || !aoVivo.campanhaId) return;
     if (aoVivo.timerSino) clearTimeout(aoVivo.timerSino);
@@ -21466,6 +21519,10 @@ const NUVEM = (() => { 'use strict';
         renderEscudo(); renderCombate(); }
       else if (msg.tipo === 'join-erro') { aoVivo.conectado = false;
         try { ws.close(); } catch (e) { /* ignora */ } }
+      else if (msg.tipo === 'sistema' && msg.status === 'error') {
+        // Assinatura recusada (ex.: tabela fora da publicação): sem isto
+        // o canal parecia conectado e o polling nunca assumia.
+        aoVivo.conectado = false; }
       else if (msg.tipo === 'mudanca') { tocarSinoAoVivo(); } };
     ws.onclose = function () { if (aoVivo.ws !== ws) return;
       aoVivo.ws = null; aoVivo.conectado = false;
@@ -22810,6 +22867,8 @@ const NUVEM = (() => { 'use strict';
           fichas: camp.atual.fichas.map(function (f) { return { sheet_id: f.sheet_id,
             owner: f.sheet.owner, nome: f.sheet.name, donoNome: f.donoNome,
             temRetrato: !!retratoDe(Object.assign({}, f.sheet, f.sheet.data)) }; }) } : null,
+        oculto: !!(camp.atual && camp.atual.campanha.hidden_from_players),
+        fichasNaoCarregadas: camp.fichasNaoCarregadas || 0,
         filtroSys: camp.filtroSys || null,
         conviteToken: camp.conviteToken === undefined ? undefined : camp.conviteToken,
         erro: camp.erro || '', msg: camp.msg || '' }; },
