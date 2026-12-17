@@ -18564,11 +18564,18 @@ const NUVEM = (() => { 'use strict';
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
     'padding:8px 14px;font-size:14px;font-weight:600;min-height:44px}', '.nv-btn:active{transform:scale(.98)}',
     '.nv-btn.nv-primario{background:var(--c-accent-fill,var(--acc,var(--hero-acc,var(--brand,#0b657d))));border-color:var(--c-accent-fill,var(--acc,var(--hero-acc,var(--brand,#0b657d))));color:var(--c-on-accent,#fff)}', '.nv-btn[disabled]{opacity:.55;cursor:default}',
-    '.nv-pill{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:44px;z-index:9990;border:none;cursor:pointer;',
+    /* Flutuantes (2026-12-17): pill/share nunca cobrem botões do fim da
+       página — body.nv-flutuantes reserva rodapé rolável; sincronizado
+       recolhe p/ selo mini após ~3,5s (cheia só erro/pendente/offline). */
+    'body.nv-flutuantes{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}',
+    '.nv-pill{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:44px;max-width:min(72vw,340px);z-index:9990;border:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
     'box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px 14px;font-size:13px;font-weight:600;', 'border:1px solid var(--line,var(--ln,#ddd))}',
+    '.nv-pill.nv-pill-mini{width:44px;height:44px;padding:0;font-size:15px;text-align:center;opacity:.92}',
+    '@media(max-width:640px){.nv-pill{font-size:12px;padding:8px 11px}.nv-pill.nv-pill-mini{padding:0}}',
+    '@media(prefers-reduced-motion:no-preference){.nv-pill{transition:opacity .25s ease}}',
     '.nv-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:9992;',
-    'display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,480px)}',
+    'display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,480px);max-height:40dvh;overflow:hidden}',
     '.nv-toast{pointer-events:auto;cursor:pointer;background:#222;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;',
     'box-shadow:0 6px 24px rgba(0,0,0,.3);text-align:center;max-width:100%}',
     '.nv-modal-fundo{position:fixed;inset:0;z-index:9991;background:rgba(0,0,0,.55);',
@@ -18591,7 +18598,8 @@ const NUVEM = (() => { 'use strict';
     '.nv-share-pill{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9990;cursor:pointer;',
     'background:var(--panel,var(--pn,#fff));color:var(--ink,#222);border-radius:999px;',
     'box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px 14px;font-size:13px;font-weight:700;',
-    'border:1px solid var(--line,var(--ln,#ddd));min-height:44px}',
+    'border:1px solid var(--line,var(--ln,#ddd));min-height:44px;max-width:min(52vw,260px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '@media(max-width:640px){.nv-share-pill{font-size:12px;padding:8px 11px}}',
     '.nv-share-banner{position:sticky;top:0;z-index:9989;display:flex;align-items:center;gap:10px;flex-wrap:wrap;',
     'padding:10px 14px;background:#222;color:#fff;border-bottom:3px solid var(--brand,#22d3ee);font-size:14px;line-height:1.35}',
     '.nv-share-banner b{font-weight:800}', '.nv-share-banner .nv-share-quando{opacity:.75;font-size:12px}',
@@ -18785,23 +18793,68 @@ const NUVEM = (() => { 'use strict';
       el.addEventListener('click', function () {
         try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) { /* */ } });
       caixa.appendChild(el);
+      ajustarFilaFlutuantes();
       setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) { /* ignora */ }
       }, 5200); } catch (e) { /* toast nunca quebra nada */ }
   }
 
-  var pillEl = null;
+  var pillEl = null, pillTimer = null, pillStatusMostrado = '';
+  var PILL_MINI_MS = 3500;
+  // Sincronizado é informação passageira: cheia por instantes, depois
+  // selo mini (continua botão de conta). Erro/pendente/offline/
+  // sincronizando ficam cheios — são estados que pedem atenção.
+  function pillRecolhe(status) { return status === 'sincronizado'; }
+  function fundoToast(alturaPopup) { return alturaPopup > 0
+    ? 'calc(' + (68 + alturaPopup + 10) + 'px + env(safe-area-inset-bottom,0px))'
+    : 'calc(72px + env(safe-area-inset-bottom,0px))'; }
+  function marcarFlutuantes() { try {
+      var tem = !!((pillEl && pillEl.parentNode) ||
+        (shareBtnEl && shareBtnEl.parentNode));
+      if (document.body && document.body.classList) {
+        if (tem) document.body.classList.add('nv-flutuantes');
+        else document.body.classList.remove('nv-flutuantes'); }
+    } catch (e) { /* ignora */ } }
+  // Fila vertical: toast sobe acima do popup de rolagem quando ele está
+  // visível; popup/pill/share ocupam faixas próprias, sem sobrepor.
+  function ajustarFilaFlutuantes() { try {
+      var caixa = document.getElementById('nv-toasts');
+      if (caixa) caixa.style.bottom = fundoToast(
+        popupRolagemEl && popupRolagemEl.parentNode
+          ? (popupRolagemEl.offsetHeight || 120) : 0);
+    } catch (e) { /* ignora */ } }
   function atualizarPill() { if (!navegadorReal()) return;
-    try { if (!sessao || viewer || gmEdit) { if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
-        pillEl = null;
+    try { if (!sessao || viewer || gmEdit) {
+        if (pillTimer) { clearTimeout(pillTimer); pillTimer = null; }
+        if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
+        pillEl = null; pillStatusMostrado = '';
+        marcarFlutuantes();
         return; }
       injetarCss();
       if (!pillEl || !pillEl.parentNode) { pillEl = document.createElement('button');
         pillEl.type = 'button';
         pillEl.className = 'nv-pill';
-        pillEl.title = 'Conta e sincronização';
         pillEl.addEventListener('click', function () { abrirModal(); });
-        document.body.appendChild(pillEl); }
-      pillEl.textContent = rotuloStatus(); } catch (e) { /* ignora */ }
+        document.body.appendChild(pillEl);
+        pillStatusMostrado = ''; }
+      var mudou = pillStatusMostrado !== statusAtual;
+      pillStatusMostrado = statusAtual;
+      pillEl.title = 'Conta e sincronização — ' + rotuloStatus();
+      pillEl.setAttribute('aria-label', pillEl.title);
+      if (pillRecolhe(statusAtual)) {
+        if (mudou || !pillEl.classList.contains('nv-pill-mini')) {
+          pillEl.classList.remove('nv-pill-mini');
+          pillEl.textContent = rotuloStatus();
+          if (pillTimer) clearTimeout(pillTimer);
+          pillTimer = setTimeout(function () { pillTimer = null;
+            try { if (pillEl && pillStatusMostrado === 'sincronizado') {
+              pillEl.classList.add('nv-pill-mini');
+              pillEl.textContent = '☁️✓'; } } catch (e) { /* */ }
+          }, PILL_MINI_MS); }
+      } else {
+        if (pillTimer) { clearTimeout(pillTimer); pillTimer = null; }
+        pillEl.classList.remove('nv-pill-mini');
+        pillEl.textContent = rotuloStatus(); }
+      marcarFlutuantes(); } catch (e) { /* ignora */ }
   }
 
   function pendentesMigracao() { if (!sessao) return 0;
@@ -19157,6 +19210,7 @@ const NUVEM = (() => { 'use strict';
     try { var rota = (viewer || gmEdit) ? null : parseSheetRoute(rotaAtual());
       if (!rota) { if (shareBtnEl && shareBtnEl.parentNode) shareBtnEl.parentNode.removeChild(shareBtnEl);
         shareBtnEl = null;
+        marcarFlutuantes();
         return; }
       injetarCss();
       if (!shareBtnEl || !shareBtnEl.parentNode) { shareBtnEl = document.createElement('button');
@@ -19166,7 +19220,8 @@ const NUVEM = (() => { 'use strict';
         shareBtnEl.title = 'Compartilhar ficha (somente leitura)';
         shareBtnEl.addEventListener('click', function () { var r = parseSheetRoute(rotaAtual());
           if (r) abrirCompartilhar(r.localId); });
-        document.body.appendChild(shareBtnEl); } } catch (e) { /* ignora */ }
+        document.body.appendChild(shareBtnEl); }
+      marcarFlutuantes(); } catch (e) { /* ignora */ }
     atualizarBarraRetrato();
   }
 
@@ -21583,7 +21638,8 @@ const NUVEM = (() => { 'use strict';
       clearTimeout(popupRolagemTimer); popupRolagemTimer = null; }
     if (popupRolagemEl && popupRolagemEl.parentNode) {
       popupRolagemEl.parentNode.removeChild(popupRolagemEl); }
-    popupRolagemEl = null; }
+    popupRolagemEl = null;
+    ajustarFilaFlutuantes(); }
   function armarTimerPopup() { if (popupRolagemTimer) clearTimeout(popupRolagemTimer);
     popupRolagemTimer = setTimeout(fecharPopupRolagem, 6000); }
   function mostrarPopupRolagem(entrada, quem) {
@@ -21619,6 +21675,7 @@ const NUVEM = (() => { 'use strict';
       el.addEventListener('touchend', armarTimerPopup);
       document.body.appendChild(el);
       popupRolagemEl = el;
+      ajustarFilaFlutuantes();
       armarTimerPopup();
       return true; } catch (e) { return false; } }
   // Rolagem própria capturada: popup se for dado (ou forçado, ex. OP).
@@ -23105,6 +23162,7 @@ const NUVEM = (() => { 'use strict';
       recorteRetrato: recorteRetrato, tentativasRetrato: tentativasRetrato,
       escolherRetrato: escolherRetrato, avatarRetratoHtml: avatarRetratoHtml,
       RETRATO_MAX_BYTES: RETRATO_MAX_BYTES,
+      pillRecolhe: pillRecolhe, fundoToast: fundoToast,
       SYS_LIST: SYS_LIST.slice(), LIMITE_BYTES: LIMITE_BYTES } };
 
   // Init adiado e só em navegador real (http/https/file). No harness de
@@ -23217,7 +23275,7 @@ const PWA = (() => {
     '.pwa-dica .pwa-x{margin-left:auto;min-width:44px;min-height:44px;border:0;background:none;',
     'color:var(--mute,#a39d96);font-size:1.1rem;cursor:pointer}',
     '.pwa-toast{position:fixed;left:50%;transform:translateX(-50%);',
-    'bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:10px;',
+    'bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;gap:10px;',
     'align-items:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:14px;',
     'background:#201e1d;color:#e8e4e0;border:1px solid #383432;',
     'box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 .95rem var(--body,system-ui,sans-serif)}',
@@ -23254,6 +23312,15 @@ const PWA = (() => {
       el.appendChild(b);
     }
     document.body.appendChild(el);
+    // Informativo some sozinho; com botão (nova versão) fica até agir
+    // ou dispensar no ✕ — nunca cobre a faixa das pills (bottom 72px).
+    if (!rotuloBotao) setTimeout(function () { if (el.remove) el.remove(); }, 6000);
+    else { var x = document.createElement('button');
+      x.type = 'button'; x.textContent = '✕'; x.title = 'Dispensar';
+      x.setAttribute('aria-label', 'Dispensar aviso de nova versão');
+      x.style.cssText = 'background:none;color:inherit;padding:8px 6px';
+      x.onclick = function () { if (el.remove) el.remove(); };
+      el.appendChild(x); }
     return el;
   }
 
@@ -24098,7 +24165,7 @@ const BACKUP = (() => { 'use strict';
       window.toast(msg); return; } } catch (e) { /* */ }
     var el = document.createElement('div');
     el.setAttribute('role', 'status');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10001;' +
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10001;' +
       'max-width:calc(100vw - 24px);padding:12px 16px;border-radius:14px;background:#201e1d;color:#e8e4e0;' +
       'border:1px solid #383432;font:600 .95rem system-ui,sans-serif';
     el.textContent = msg;
