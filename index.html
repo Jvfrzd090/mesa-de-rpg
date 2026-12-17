@@ -17945,6 +17945,20 @@ const NUVEM = (() => { 'use strict';
   // combats_visible_to_players, default false; ausente = desligado).
   function podeVerCombates(papel, campanha) {
     return papel === 'gm' || !!(campanha && campanha.combats_visible_to_players); }
+  // Entradas de combate no feed nascem em registrarCombateFeed com o
+  // rótulo "Combate · ..." (iniciativa/dano/cura). Com combates ocultos,
+  // jogador não pode vê-las nem no feed nem no popup — senão o feed
+  // entrega a existência e os detalhes do combate que a tela esconde.
+  // Filtro de exibição (cliente), em profundidade com o RLS da Fase 9
+  // (nuvem/fase9-feed-combate.sql), que esconde essas linhas no servidor;
+  // o cliente também filtra p/ bancos sem a Fase 9 e dados já em memória.
+  function ehEntradaCombate(rolagem) {
+    return !!(rolagem && typeof rolagem.label === 'string' &&
+      rolagem.label.indexOf('Combate ·') === 0); }
+  function filtrarRolagensVisiveis(rolagens, papel, campanha) {
+    var lista = Array.isArray(rolagens) ? rolagens : [];
+    if (podeVerCombates(papel, campanha)) return lista.slice();
+    return lista.filter(function (r) { return !ehEntradaCombate(r); }); }
   // Quem edita a ficha dentro da campanha: o dono, sempre; o mestre, as
   // fichas colocadas na campanha dele. Outro jogador só vê.
   function podeEditarFichaCampanha(meuId, donoId, papel) {
@@ -20529,8 +20543,9 @@ const NUVEM = (() => { 'use strict';
             rolagensAnteriores.forEach(function (r) { if (r.id) idsAntes[r.id] = true; });
             var rotaPop = parseCampaignRoute(rotaAtual());
             if (rotaPop && rotaPop.id === id) {
-              var novasAlheias = camp.rolagens.filter(function (r) {
-                return r.id && !idsAntes[r.id] && r.userId !== sessao.user.id; });
+              var novasAlheias = filtrarRolagensVisiveis(camp.rolagens, papel, campanha)
+                .filter(function (r) {
+                  return r.id && !idsAntes[r.id] && r.userId !== sessao.user.id; });
               if (novasAlheias.length) { var ultima = novasAlheias[0];
                 mostrarPopupRolagem({ label: ultima.label, result: ultima.result,
                     detail: ultima.detail },
@@ -20887,7 +20902,8 @@ const NUVEM = (() => { 'use strict';
     if (camp.feedIndisponivel) return html +
       '<p class="nv-sub">O feed ainda não foi ativado no servidor ' +
       '(falta rodar o SQL da Fase 3 no Supabase).</p></div>';
-    var rolagens = camp.rolagens || [];
+    var todasRolagens = camp.rolagens || [];
+    var rolagens = filtrarRolagensVisiveis(todasRolagens, atual.papel, atual.campanha);
     if (rolagens.length) { html += '<ul class="nv-feed">' + rolagens.map(function (r) {
         return '<li><span class="nv-feed-quando">' + escHtml(formatarDataRolagem(r.createdAt)) +
           '</span> <b>' + escHtml(r.sheetName || r.quem || 'Alguém') + '</b> · ' +
@@ -20902,7 +20918,7 @@ const NUVEM = (() => { 'use strict';
       'onclick="NUVEM.alternarRolagens()">' + switchHtml(rolagensLigadas()) +
       (rolagensLigadas() ? 'Registrar minhas rolagens: ligado'
                          : 'Registrar minhas rolagens: desligado') + '</button>';
-    if (atual.papel === 'gm' && rolagens.length) {
+    if (atual.papel === 'gm' && todasRolagens.length) {
       html += '<button type="button" class="nv-btn nv-perigo" ' +
         'onclick="NUVEM.limparFeed()">Limpar feed</button>'; }
     return html + '</div></div>'; }
@@ -23719,6 +23735,8 @@ const NUVEM = (() => { 'use strict';
       temaCampanha: temaCampanha, erroCampanhaAmigavel: erroCampanhaAmigavel,
       podeEditarFichaCampanha: podeEditarFichaCampanha,
       podeVerCombates: podeVerCombates,
+      ehEntradaCombate: ehEntradaCombate,
+      filtrarRolagensVisiveis: filtrarRolagensVisiveis,
       fichaCompativelCampanha: fichaCompativelCampanha,
       validarNovaCampanha: validarNovaCampanha, normalizarConvite: normalizarConvite,
       validarNovoCombate: validarNovoCombate, validarNpcCombate: validarNpcCombate,
