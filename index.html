@@ -3924,6 +3924,16 @@ function addEqItem(n, q, silent) {
 }
 function rmEq(i) { S.eq.splice(i, 1); save(); render(); }
 function adjFer(d) { S.fer = Math.max(0, (S.fer || 0) + d); save(); render(); }
+// Descanso (regra confirmada por João 2026-12-17): cada noite recupera
+// só 1 ferimento — nunca zera. Único caminho de descanso da ficha
+// (Principal e Modo Jogar chamam daqui); o ajuste manual −1/+1 e o
+// campo do Editar continuam livres, como em todos os sistemas.
+function descansar() {
+  const antes = S.fer || 0;
+  S.fer = Math.max(0, antes - 1);
+  logRoll('Descanso', antes > 0 ? 'recuperou 1 ferimento (' + antes + ' → ' + S.fer + ')' : 'sem ferimentos para recuperar (0)');
+  save(); render();
+}
 function adjMedo(d) { S.medo = Math.max(0, (S.medo || 0) + d); save(); render(); }
 function adjEq(i, field, d) {
   const e = S.eq[i]; if (!e) return;
@@ -4142,7 +4152,7 @@ function wstepFicha() {
   <p><b>Ocupação:</b> ${esc(S.ocu) || '—'} · <b>Descritor:</b> ${esc(S.desc) || '—'}</p>
   <p><b>Característica:</b> ${esc((S.cars || []).join(', ')) || '—'}</p>
   <p><b>Atributos:</b> ${MG_AT.map(a => a[1] + ' ' + at[a[0]]).join(' · ')}</p>
-  <p><b>Nível:</b> 1 · <b>Ferimentos:</b> 0/${at.vit} (morre com mais ferimentos que a Vitalidade)</p>
+  <p><b>Nível:</b> ${S.lvl || 1} · <b>Ferimentos:</b> ${S.fer || 0}/${at.vit} (morre com mais ferimentos que a Vitalidade; cada noite de descanso recupera 1 ferimento)</p>
   <p><b>Equipamento:</b> ${(S.eq || []).map(e => esc(e.n) + (e.q > 1 ? ' ×' + e.q : '')).join(', ') || '—'}</p>
   ${S.mag.length ? `<p><b>Magias:</b> ${S.mag.map(esc).join(', ')}</p>` : ''}
   ${S.ocu === 'Treinador' ? `<p><b>PokéPraga inicial:</b> ${(S.poke || []).length ? (S.poke || []).map(p => esc(p.bicho) + ' (' + esc((p.els || []).join(' + ')) + ')').join(', ') : 'ainda não sorteada — o Treinador começa com uma PokéPraga incomum (role na tabela adiante).'}</p>${(S.poke || []).length ? '' : `<div class="bar"><button class="btn" onclick="MG.pokeInitial()">🎲 Sortear PokéPraga inicial (incomum)</button></div>`}` : ''}
@@ -4180,7 +4190,7 @@ function tabPrincipal() {
   ${boom4 ? `<p class="chip over">💥 Nível 4! Seu goblin fica tão feliz que explode de alegria. <button class="btn sm playhide" onclick="MG.rst()">${RSTARM ? 'Confirmar: apagar esta ficha' : 'Fazer um novo goblin'}</button></p>` : ''}
   <div class="mg-at">${MG_AT.map(a => atBox(a, at)).join('')}</div>
   <p class="m">Teste: role tantos d6 quanto o atributo. Cada 4, 5 ou 6 é 1 hit. 0 hits: falhou! · 1 hit: conseguiu, mas deu ruim… · 2 hits: conseguiu! · 3+ hits: conseguiu e foi épico! Um dado 6 explode (role mais um dado). Se todos os dados caírem 1, seu goblin explode.</p>
-  <div class="row"><span><b>Ferimentos:</b> ${S.fer}/${at.vit}</span><button class="btn ghost sm" onclick="MG.adjFer(-1)">−1</button><button class="btn ghost sm" onclick="MG.adjFer(1)">+1</button><button class="btn ghost sm" onclick="MG.adjFer(-99)" title="Descanso: cada noite remove 1 ferimento">🌙 Descansar</button></div>
+  <div class="row"><span><b>Ferimentos:</b> ${S.fer}/${at.vit}</span><button class="btn ghost sm" onclick="MG.adjFer(-1)">−1</button><button class="btn ghost sm" onclick="MG.adjFer(1)">+1</button><button class="btn ghost sm" onclick="MG.descansar()" title="Descanso: cada noite recupera 1 ferimento">🌙 Descansar</button></div>
   ${S.adapt === 'cthulu' ? `<div class="row u-mt6"><span><b>Medo:</b> ${S.medo} (perde o personagem se passar da Noção ${at.noc})</span><button class="btn ghost sm" onclick="MG.adjMedo(-1)">−1</button><button class="btn ghost sm" onclick="MG.adjMedo(1)">+1</button></div>` : ''}
   <div class="bar u-mt8"><button class="btn" onclick="MG.lvlRoll()">⬆ Subir de nível</button></div>
   <p class="m">Ao derrotar um oponente, role um dado: se cair 6, ganha 1 nível e aprende uma nova Técnica da ocupação.</p>
@@ -4325,7 +4335,7 @@ function tabRegras() {
   <p><b>Esquivar:</b> teste de Combate — cada hit reduz os hits do atacante. Quem esquiva não pode atacar no próximo turno.</p>
   <p><b>Bloquear:</b> cada ferimento reduz 1 de Durabilidade da proteção. Com durabilidade zero, não pode bloquear.</p>
   <p><b>Magias:</b> só o Bruxo. Para conjurar, faça um teste de Noção. Com zero hits, normalmente uma coisa muito ruim acontece.</p>
-  <p><b>Ferimentos e morte:</b> morre se os ferimentos forem maiores que a Vitalidade. Cada noite de descanso remove 1 ferimento.</p>
+  <p><b>Ferimentos e morte:</b> morre se os ferimentos forem maiores que a Vitalidade. Cada noite de descanso recupera 1 ferimento.</p>
   <p><b>Níveis:</b> ao derrotar um oponente, role 1 dado — se cair 6, ganha 1 nível e aprende a nova Técnica da ocupação. No nível 4, o goblin explode de alegria (morre). Regra opcional "Níveis Épicos": se chegou ao nível 4 e os outros jogadores acreditarem, pode escolher outra ocupação e ganhar níveis nela.</p>
   <p><b>Regras opcionais:</b> Esquivar, Bloquear, Defesa (o defensor testa Combate e cada hit reduz os hits do atacante), Manobras de combate e Níveis Épicos — veja as regras completas no livro.</p>
   <h3>Aventuras</h3>${advTipos}${advTabs}${locais ? `<h3>Locais</h3>${locais}` : ''}
@@ -4464,7 +4474,7 @@ function playHtml() {
   let h = '<div class="noprint">';
   h += `<div class="sess-grid">${PLAYUI.res({ ns: 'MG', kind: 'fer', titulo: 'Ferimentos', cur: S.fer || 0, max: at.vit, cor: '#D64545', adj: 'MG.adjFer', neg: 'Curar', pos: '💥 Ferir', steps: [-1, 1], extra: dead ? ' <span class="chip over">💀 Morto</span>' : '', note: 'Morre com mais ferimentos que a Vitalidade (' + at.vit + ').' })}${S.adapt === 'cthulu' ? PLAYUI.res({ ns: 'MG', kind: 'medo', titulo: 'Medo', cur: S.medo || 0, max: null, cor: '#7B5EA7', adj: 'MG.adjMedo', neg: '− Medo', pos: '+ Medo', steps: [-1, 1], note: 'Perde o personagem se passar da Noção (' + at.noc + ').' }) : ''}</div>`;
   h += PLAYUI.stats(MG_AT.map(a => [a[1], at[a[0]]]));
-  h += PLAYUI.card('Descanso', `<p class="m">Cada noite de descanso remove 1 ferimento.</p><div class="sess-rolls">${PLAYUI.btn('MG.adjFer(-1)', '🌙 Descansar (−1 ferimento)')}</div>`);
+  h += PLAYUI.card('Descanso', `<p class="m">Cada noite de descanso recupera 1 ferimento.</p><div class="sess-rolls">${PLAYUI.btn('MG.descansar()', '🌙 Descansar (−1 ferimento)')}</div>`);
   const combate = (S.eq || []).map((e, i) => [e, i]).filter(([e]) => e.t === 'arma' || e.t === 'prot');
   if (combate.length) {
     h += PLAYUI.card('⚔️ Armas e proteções', combate.map(([e, i]) => {
@@ -4621,7 +4631,7 @@ function mglist() {
 }
 return {
   blank: blankMg, norm: normMg, load: loadMg, open: openMg, lab: labMg,
-  setF, setOcu, setDesc, rollName, rollCar, rollOcu, rollDesc, toggleCar, pickEq, addEqItem, rmEq, adjFer, adjMedo, adjEq, toggleMag,
+  setF, setOcu, setDesc, rollName, rollCar, rollOcu, rollDesc, toggleCar, pickEq, addEqItem, rmEq, adjFer, descansar, adjMedo, adjEq, toggleMag,
   setQ, catHtml, enHtml, doRoll, doAtk, doCast, doCastByName, lvlRoll, rst, go, goTab, fin, edt, render, mgview, mglist, renderSheet, criaturasMgView, mxOpen, mxClose, mxSet, mxSave, mxRm, mxQuick, quick: mxQuick, bestMgExport, bestMgImportFile, bestMgImportJson, getBestMg, setMxQ: (q) => { mxq = q || ''; },
   addPoke, addPokeSel, rmPoke, adjPokeFer, rollDungeon, rollMagicItem, save,
   showPoke, mgTabs, elSlug, elBonus, pokeStats, pokeRar, rollElement, rollBicho, pokeNeed, pokeStones,
