@@ -8,6 +8,14 @@
 <meta property="og:title" content="Projeto: Mechamaru">
 <meta property="og:description" content="Suas fichas, campanhas e combates em um só lugar.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://mesa-de-rpg-mu.vercel.app/">
+<meta property="og:image" content="https://mesa-de-rpg-mu.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Projeto: Mechamaru">
+<meta name="twitter:description" content="Suas fichas, campanhas e combates em um só lugar.">
+<meta name="twitter:image" content="https://mesa-de-rpg-mu.vercel.app/og.png">
 <meta name="theme-color" content="#161514">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -17543,6 +17551,7 @@ const NUVEM = (() => { 'use strict';
   var K_PKCE = 'mesa-nuvem-pkce';
   var K_REFRESH_LOCK = 'mesa-nuvem-refresh-lock'; // trava entre abas do refresh
   var K_CONVITE = 'mesa-nuvem-convite-pendente'; // convite guardado durante o login
+  var K_ULTIMO_LOGIN = 'mesa-ultimo-login'; // 'google'|'email' (etiqueta no login)
   var K_FICHA_CAMP = 'mesa-nuvem-ficha-campanha'; // cloudId -> campaignId (feed)
   var K_ROLAGENS = 'mesa-nuvem-rolagens';       // 'off' = não registrar as minhas
   var K_FILA_ROLAGENS = 'mesa-nuvem-rolagens-fila'; // posts do feed p/ tentar de novo
@@ -18879,6 +18888,10 @@ const NUVEM = (() => { 'use strict';
   function lsDel(chave) { try { if (typeof localStorage !== 'undefined' && localStorage &&
           typeof localStorage.removeItem === 'function') localStorage.removeItem(chave); } catch (e) { /* ignora */ }
     delete memoriaFallback[chave]; }
+  // Lote 2 @jorgedaweb: etiqueta "última vez você entrou com…".
+  function registrarUltimoLogin(metodo) { lsSet(K_ULTIMO_LOGIN, metodo); }
+  function ultimoLogin() { var v = lsGet(K_ULTIMO_LOGIN);
+    return v === 'google' || v === 'email' ? v : null; }
   function lerJson(chave, padrao) { try { var cru = lsGet(chave);
       if (!cru) return padrao;
       var v = JSON.parse(cru);
@@ -19373,14 +19386,23 @@ const NUVEM = (() => { 'use strict';
         ? '<div class="nv-aviso"><b>Você está no arquivo local</b>O login só ' +
           'funciona no site publicado (o Google precisa de um endereço https ' + 'para voltar). Suas fichas locais continuam funcionando aqui.</div>'
         : '';
+      // Lote 2 @jorgedaweb (login refeito): Google primeiro e grande;
+      // e-mail vira botão que expande; etiqueta da última vez; privacidade
+      // visível. Sem botão de provedor que não temos.
+      var ultimo = ultimoLogin();
+      var etiqueta = ultimo ? '<p class="nv-status">Última vez você entrou com ' +
+        (ultimo === 'google' ? 'Google' : 'link por e-mail') + '.</p>' : '';
       return '<button type="button" class="nv-btn nv-fechar" data-nv="fechar" aria-label="Fechar">✕</button>' + '<h2>☁️ Projeto: Mechamaru — sincronizar suas fichas</h2>' +
         '<p>Entrar é <b>opcional</b>: sem conta, tudo continua como hoje, ' + 'guardado neste aparelho. Com conta, suas fichas são copiadas para a ' +
-        'nuvem e aparecem nos seus outros aparelhos — e você não perde nada ' + 'se trocar de celular.</p>' + fileAviso +
-        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' + 'data-nv="google">Entrar com Google</button></div>' +
-        '<p>Prefere e-mail? Receba um link de acesso (sem senha). O envio tem ' +
+        'nuvem e aparecem nos seus outros aparelhos — e você não perde nada ' + 'se trocar de celular.</p>' + fileAviso + etiqueta +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-primario nv-login-google" ' + 'data-nv="google" style="flex:1;min-height:56px;font-size:1.05rem">Entrar com Google</button></div>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn nv-login-email-btn u-f1" data-nv="email-abrir" aria-expanded="false">Prefiro receber um link por e-mail</button></div>' +
+        '<div id="nv-email-area" hidden>' +
+        '<p>Sem senha: enviamos um link de acesso. O envio tem ' +
         'limite de poucos e-mails por hora no plano gratuito, então pode demorar.</p>' +
         '<input type="email" id="nv-email" placeholder="seu@email.com" autocomplete="email">' +
-        '<div class="nv-linha"><button type="button" class="nv-btn" data-nv="email">' + 'Enviar link por e-mail</button></div>' +
+        '<div class="nv-linha"><button type="button" class="nv-btn" data-nv="email">' + 'Enviar link por e-mail</button></div></div>' +
+        '<p class="nv-sub"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a> · suas fichas são suas; compartilhar é sempre escolha sua.</p>' +
         '<p class="nv-status" id="nv-msg"></p>'; }
     var u = sessao.user;
     var locais = fichasLocais();
@@ -19495,6 +19517,11 @@ const NUVEM = (() => { 'use strict';
         var acao = alvo.getAttribute('data-nv');
         if (acao === 'fechar') fecharModal();
         else if (acao === 'google') signInGoogle();
+        else if (acao === 'email-abrir') { var area = document.getElementById('nv-email-area');
+          if (area) { area.hidden = !area.hidden;
+            alvo.setAttribute('aria-expanded', area.hidden ? 'false' : 'true');
+            if (!area.hidden) { var campoE = document.getElementById('nv-email');
+              if (campoE) campoE.focus(); } } }
         else if (acao === 'email') { var campo = document.getElementById('nv-email');
           signInEmail(campo ? campo.value : ''); }
         else if (acao === 'sincronizar') syncNow({ reason: 'manual' });
@@ -20205,7 +20232,21 @@ const NUVEM = (() => { 'use strict';
       '<h1>' + escHtml(c.name) + ' <span class="nv-badge' +
       (ehMestre ? '' : ' nv-badge-jog') + '">' + papelRotulo(atual.papel) + '</span></h1>' +
       '<p class="nv-sub">' + escHtml(SYS_NOMES[c.sys] || c.sys) + ' · ' +
-      atual.membros.length + (atual.membros.length === 1 ? ' membro' : ' membros') + '</p>';
+      atual.membros.length + (atual.membros.length === 1 ? ' membro' : ' membros') + '</p>' +
+      // Lote 2 @jorgedaweb: avatares do grupo sobrepostos (foto ou
+      // monograma), teto de 6 + "+N".
+      '<div class="nv-avatares" aria-label="Membros da campanha">' +
+      atual.membros.slice(0, 6).map(function (m) {
+        return m.avatar
+          ? '<img class="nv-avatar-grupo" src="' + escHtml(m.avatar) +
+            '" alt="" title="' + escHtml(nomeMembro(m)) + '" referrerpolicy="no-referrer">'
+          : '<span class="nv-avatar-grupo" title="' + escHtml(nomeMembro(m)) +
+            '" aria-hidden="true">' +
+            escHtml((nomeMembro(m).trim()[0] || '?').toUpperCase()) + '</span>';
+      }).join('') +
+      (atual.membros.length > 6
+        ? '<span class="nv-avatar-grupo nv-avatar-mais">+' +
+          (atual.membros.length - 6) + '</span>' : '') + '</div>';
     if (camp.msg) html += '<p class="nv-status">' + escHtml(camp.msg) + '</p>';
     if (ehMestre) { html += '<div class="nv-linha"><button type="button" ' +
         'class="nv-btn nv-primario" onclick="NUVEM.abrirEscudo()">🛡️ Escudo do Mestre</button></div>'; }
@@ -20314,9 +20355,17 @@ const NUVEM = (() => { 'use strict';
     var link = '';
     try { link = buildInviteLink(location.origin, location.pathname, camp.conviteToken); }
     catch (e) { link = buildInviteLink('', '/', camp.conviteToken); }
+    // Lote 2 @jorgedaweb (atrito): compartilhar nativo em 1 toque quando
+    // existe (WhatsApp etc.); copiar continua 1 toque ao lado.
+    var temShare = false;
+    try { temShare = typeof navigator !== 'undefined' && navigator &&
+      typeof navigator.share === 'function'; } catch (e) { /* sem share */ }
     return '<label for="nv-convite-link">Link de convite (quem tiver, entra como jogador)</label>' +
       '<input type="text" id="nv-convite-link" readonly value="' + escHtml(link) + '">' +
-      '<div class="nv-linha"><button type="button" class="nv-btn nv-primario" ' +
+      '<div class="nv-linha">' +
+      (temShare ? '<button type="button" class="nv-btn nv-primario" ' +
+        'onclick="NUVEM.compartilharConvite()">Compartilhar convite…</button>' : '') +
+      '<button type="button" class="nv-btn' + (temShare ? '' : ' nv-primario') + '" ' +
       'onclick="NUVEM.copiarConvite()">Copiar link</button>' +
       '<button type="button" class="nv-btn" onclick="NUVEM.regenerarConvite()">Gerar novo link</button>' +
       '<button type="button" class="nv-btn nv-perigo" onclick="NUVEM.revogarConvite()">Desligar convite</button></div>' +
@@ -20548,6 +20597,21 @@ const NUVEM = (() => { 'use strict';
     if (campo) { campo.focus(); campo.select(); }
     toast('Toque e segure no link para copiar.');
     return Promise.resolve(false); }
+
+  // Lote 2 @jorgedaweb: compartilhar convite pela folha nativa do
+  // aparelho (WhatsApp etc.); sem navigator.share, cai no copiar.
+  function compartilharConvite() { var campo = null;
+    try { campo = document.getElementById('nv-convite-link'); } catch (e) { /* ignora */ }
+    var link = campo ? campo.value : '';
+    if (!link) return Promise.resolve(false);
+    var nomeCamp = camp.atual && camp.atual.campanha ? camp.atual.campanha.name : 'campanha';
+    try { if (typeof navigator !== 'undefined' && navigator &&
+          typeof navigator.share === 'function') {
+        return navigator.share({ title: 'Projeto: Mechamaru',
+          text: 'Entra na campanha "' + nomeCamp + '" no Projeto: Mechamaru:',
+          url: link }).then(function () { return true; },
+          function () { return false; }); } } catch (e) { /* fallback */ }
+    return copiarConvite(); }
 
   function removerJogador(userId) { if (!camp.atual || camp.atual.papel !== 'gm') return Promise.resolve(false);
     var membro = null;
@@ -22654,6 +22718,7 @@ const NUVEM = (() => { 'use strict';
       return Promise.resolve(false); }
     return prepararPkce().then(function (pk) { var url = buildAuthorizeUrl({ redirectTo: buildRedirectTo(location),
         codeChallenge: pk.challenge, codeChallengeMethod: pk.method });
+      registrarUltimoLogin('google');
       location.assign(url);
       return true; }).catch(function () { toast('Não consegui iniciar o login com Google. Tente de novo.');
       return false; }); }
@@ -22667,6 +22732,7 @@ const NUVEM = (() => { 'use strict';
     return prepararPkce().then(function (pk) { return apiFetch('/auth/v1/otp', { method: 'POST', semRefresh: true, body: {
           email: limpo, create_user: true, code_challenge: pk.challenge, code_challenge_method: pk.method,
           options: { email_redirect_to: buildRedirectTo(location) } } }); }).then(function () {
+      registrarUltimoLogin('email');
       mensagemModal('Link enviado para ' + limpo + '. Confira a caixa de entrada ' +
         '(e o spam). No plano gratuito o envio é limitado, então pode demorar alguns minutos.');
       return true; }).catch(function (e) { var msg = (e && e.status === 429)
@@ -23483,7 +23549,7 @@ const NUVEM = (() => { 'use strict';
     novaCampanha: alternarNovaCampanha, criarCampanha: criarCampanha,
     abrirCampanha: function (id) { if (rotaAtual() === '#campanha/' + id) { carregarCampanha(id); return; }
       try { location.hash = '#campanha/' + id; } catch (e) { carregarCampanha(id); } },
-    convidar: convidar, copiarConvite: copiarConvite, regenerarConvite: regenerarConvite,
+    convidar: convidar, copiarConvite: copiarConvite, compartilharConvite: compartilharConvite, regenerarConvite: regenerarConvite,
     revogarConvite: revogarConvite, removerJogador: removerJogador, sairCampanha: sairCampanha,
     apagarCampanha: apagarCampanha, renomearCampanha: renomearCampanha,
     adicionarFicha: adicionarFichaCampanha, removerFichaCampanha: removerFichaCampanha,
@@ -28073,6 +28139,458 @@ const PLAYUI = (() => {
   }
   return { esc, btn, bar, res, stats, card, row, rolls, togs, log, amt };
 })();
+
+// Lotes @jorgedaweb aprovados por João (2026-12-17: "Faz os 3 lotes em
+// sequência") — análise em jorgedaweb-analise-2026-12-17.md. Módulo
+// injetado por último pelo build (seção 4aq), camada genérica como
+// micro/transições/propostas-ui: não muda regra, dado nem identidade.
+//  Lote 1 — polimento: cantos concêntricos, entrelinha tokenizada,
+//    campo com erro balançando, visto de sucesso se desenhando,
+//    checkbox de condição animado (+ OG/screenshots no build/manifest).
+//  Lote 2 — campanha viva: destacar valor que mudou remotamente
+//    (login/convite/avatares moram no nuvem.js).
+//  Lote 3 — gestos: cabeçalho encolhe, segurar pra atalhos (+ botão ⋯),
+//    swipe fechar, stagger, scroll-snap, pico-e-fim do wizard.
+// Tudo respeita prefers-reduced-motion; impressão intacta.
+const JORGE = (() => { 'use strict';
+
+  /* ------------------------- helpers puros ------------------------- */
+  // Cantos concêntricos: raio de fora = raio de dentro + respiro.
+  function raioFora(raioDentro, respiro) {
+    return Math.max(0, Number(raioDentro || 0) + Number(respiro || 0));
+  }
+  // Mudança remota? Valor mudou sem interação local recente (o próprio
+  // toque/clique/tecla nos últimos 2s explica a mudança = foi você).
+  function deveDestacar(antes, depois, msDesdeInteracao) {
+    if (antes === depois || antes == null || depois == null) return false;
+    return !(msDesdeInteracao != null && msDesdeInteracao < 2000);
+  }
+  // Ações do menu de atalhos da ficha (segurar ou botão ⋯).
+  var MENU_FICHA = [
+    { id: 'abrir', rotulo: '📄 Abrir ficha' },
+    { id: 'jogar', rotulo: '🎲 Abrir e jogar' },
+    { id: 'compartilhar', rotulo: '🔗 Compartilhar' },
+    { id: 'exportar', rotulo: '⬇️ Exportar' },
+    { id: 'excluir', rotulo: '🗑️ Excluir…', perigo: true }
+  ];
+  function ehRotaFicha(href) {
+    return /^#[a-z0-9]+\/ficha\/[^/]+$/.test(String(href || '')) &&
+      !/\/ficha\/criar$/.test(String(href || ''));
+  }
+  // Swipe fechar: arrastou pra baixo o bastante ou rápido o bastante.
+  function deveFecharSwipe(dy, ms) {
+    if (dy > 90) return true;
+    return dy > 40 && ms > 0 && dy / ms > 0.5;
+  }
+  // Stagger: atraso por item com teto (não vira fila longa).
+  function atrasoStagger(i) { return Math.min(i, 10) * 40; }
+
+  /* ------------------------------ CSS ------------------------------ */
+  var CSS = [
+    /* L1: entrelinha tokenizada (corpo 1,5 / subtítulo 1,25 / título 1,08
+       — 1,0 apertaria acentos do português) */
+    ':root{--lh-corpo:1.5;--lh-sub:1.25;--lh-titulo:1.08}',
+    '@media screen{',
+    'body{line-height:var(--lh-corpo)}',
+    'h1,h2,h3,.brand-home h1{line-height:var(--lh-titulo)}',
+    '.lead,.nv-sub,.brand-tag,.hero-sub{line-height:var(--lh-sub)}',
+    'details.acc p,.acc-body,.catapp-caixa p,.nv-modal p,.ui-vazio,',
+    '.sess-card p,.card p{line-height:var(--lh-corpo)}',
+    /* L1: cantos concêntricos — aninhado = pai menos o respiro.
+       Cartão --r-lg(16) com respiro ~12 => filho ~4-8; modal 16 com
+       respiro ~16 => filho 8 (sm); banner dentro do cartão da home. */
+    '.card .card,.nv-camp-sec .nv-camp-sec,.card .choice,',
+    '.nv-modal .nv-aviso,.mdl .card,.catapp-caixa .card{border-radius:var(--r-sm)}',
+    '.nv-agente .bx,.nv-agente .bl,.sess-card .bx,.sess-card .bl{border-radius:var(--r-sm)}',
+    '.choices.home .choice.main{border-radius:calc(var(--r-lg) + 2px)}',
+    '.choices.home .choice.main .banner{border-radius:var(--r-lg) var(--r-lg) 0 0}',
+    '.nv-modal input,.nv-modal select,.nv-modal textarea,',
+    '.mdl input,.catapp-caixa input{border-radius:var(--r-sm)}',
+    '.card>.ui-tab-wrap,.nv-camp-sec>.ui-tab-wrap{border-radius:var(--r-sm)}',
+    /* L1: campo com erro balança uma vez */
+    '@keyframes ui-balanca{10%,90%{transform:translateX(-1px)}',
+    '20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}',
+    '40%,60%{transform:translateX(4px)}}',
+    '.ui-erro-balanca{animation:ui-balanca .45s ease both;',
+    'border-color:var(--st-crit,#b3261e)!important;',
+    'box-shadow:0 0 0 2px color-mix(in srgb,var(--st-crit,#b3261e) 35%,transparent)}',
+    /* L1: visto de sucesso se desenhando (SVG stroke) */
+    '.ui-visto{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.18em}',
+    '.ui-visto path{fill:none;stroke:currentColor;stroke-width:3;',
+    'stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;',
+    'stroke-dashoffset:24;animation:ui-visto-desenha .5s .05s ease forwards}',
+    '@keyframes ui-visto-desenha{to{stroke-dashoffset:0}}',
+    /* L1: checkbox de condição animado (marca com um pulso curto) */
+    '.cond-check input[type=checkbox]{transition:transform .18s ease}',
+    '.cond-check input[type=checkbox]:checked{animation:ui-check-pop .28s ease}',
+    '@keyframes ui-check-pop{0%{transform:scale(.7)}55%{transform:scale(1.18)}100%{transform:scale(1)}}',
+    /* L2: valor que mudou remotamente — pulso + selo "mudou" */
+    '@keyframes ui-mudou-pulso{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand,#22d3ee) 55%,transparent)}',
+    '100%{box-shadow:0 0 0 14px transparent}}',
+    '.ui-mudou{animation:ui-mudou-pulso .9s ease 2;position:relative}',
+    '.ui-mudou-selo{position:absolute;top:-9px;right:8px;z-index:3;',
+    'background:var(--brand,#0b657d);color:#fff;font-size:.68rem;font-weight:700;',
+    'padding:2px 8px;border-radius:var(--r-pill,999px);pointer-events:none;',
+    'animation:ui-mudou-selo 3.2s ease forwards}',
+    '@keyframes ui-mudou-selo{0%,75%{opacity:1}100%{opacity:0}}',
+    /* L2: avatares do grupo sobrepostos (markup no nuvem.js) */
+    '.nv-avatares{display:inline-flex;align-items:center;margin:2px 0 8px}',
+    '.nv-avatares .nv-avatar-grupo{width:34px;height:34px;border-radius:50%;',
+    'border:2px solid var(--panel,var(--pn,#222));margin-left:-9px;object-fit:cover;',
+    'background:var(--brand,#0b657d);color:#fff;display:inline-flex;',
+    'align-items:center;justify-content:center;font-weight:700;font-size:.85rem}',
+    '.nv-avatares .nv-avatar-grupo:first-child{margin-left:0}',
+    '.nv-avatares .nv-avatar-mais{background:var(--mute,#666)}',
+    /* L3: cabeçalho da ficha encolhe ao rolar (sticky compacto) */
+    '.nv-retrato-bar{transition:padding .25s ease}',
+    '.nv-retrato-bar.ui-encolhido{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);',
+    'z-index:50;padding:5px 10px;gap:8px;box-shadow:0 6px 18px #0003}',
+    '.nv-retrato-bar.ui-encolhido .nv-retrato-sub{display:none}',
+    '.nv-retrato-bar.ui-encolhido img,.nv-retrato-bar.ui-encolhido .nv-retrato-mono{width:30px!important;height:30px!important}',
+    '.nv-retrato-bar.ui-encolhido .playhide{display:none}',
+    '.ui-cabeca-recursos{margin-left:auto;font-weight:700;white-space:nowrap;',
+    'font-variant-numeric:tabular-nums}',
+    /* L3: menu de atalhos (segurar / ⋯) */
+    '.ui-menu-fundo{position:fixed;inset:0;z-index:9996;background:#0008;',
+    'display:flex;align-items:flex-end;justify-content:center}',
+    '.ui-menu{background:var(--panel,var(--pn,#222));color:var(--ink,#eee);',
+    'width:min(440px,100%);border-radius:var(--r-lg,16px) var(--r-lg,16px) 0 0;',
+    'padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));',
+    'animation:ui-menu-sobe .22s ease}',
+    '@keyframes ui-menu-sobe{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}',
+    '.ui-menu h3{margin:0 0 10px}',
+    '.ui-menu button{display:flex;width:100%;min-height:48px;align-items:center;',
+    'gap:10px;background:none;border:0;border-top:1px solid var(--line,var(--ln,#444));',
+    'color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;padding:10px 4px}',
+    '.ui-menu button.ui-menu-perigo{color:var(--st-crit,#e5534b)}',
+    '.ui-atalho-btn{flex:none;width:44px;height:44px;border:0;background:none;',
+    'color:inherit;font-size:1.25rem;cursor:pointer;border-radius:var(--r-pill,999px)}',
+    /* L3: stagger de entrada das listas (teto via --i) */
+    '@keyframes ui-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+    '.ui-stagger>*{animation:ui-entra .32s ease both;animation-delay:calc(var(--i,0)*40ms)}',
+    /* L3: scroll-snap nas fileiras horizontais */
+    '.ui-snap{scroll-snap-type:x proximity}',
+    '.ui-snap>*{scroll-snap-align:start}',
+    /* L3: pico-e-fim do wizard — visto grande discreto */
+    '.ui-fim{position:fixed;inset:0;z-index:9997;display:flex;flex-direction:column;',
+    'gap:10px;align-items:center;justify-content:center;background:#0007;',
+    'color:#fff;font-weight:700;pointer-events:none;animation:ui-fim-some 1.15s ease forwards}',
+    '.ui-fim .ui-visto{width:64px;height:64px;color:#4ade80}',
+    '@keyframes ui-fim-some{0%,70%{opacity:1}100%{opacity:0}}',
+    /* swipe fechar: modal acompanha o dedo */
+    '.ui-arrastando{transition:none!important}',
+    '}',
+    '@media (prefers-reduced-motion:reduce){',
+    '.ui-erro-balanca,.ui-mudou,.ui-mudou-selo,.ui-stagger>*,.ui-menu,',
+    '.cond-check input[type=checkbox]:checked{animation:none!important}',
+    '.ui-visto path{animation:none;stroke-dashoffset:0}',
+    '.ui-fim{animation-duration:.01s}}',
+    '@media print{.ui-menu-fundo,.ui-fim,.ui-mudou-selo,.ui-atalho-btn{display:none!important}}'
+  ].join('');
+
+  function injetarCss() { try {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('jorge-lotes-css')) return;
+    var st = document.createElement('style');
+    st.id = 'jorge-lotes-css'; st.textContent = CSS;
+    document.head.appendChild(st); } catch (e) { /* */ } }
+  function semMovimento() { try {
+    return typeof matchMedia !== 'undefined' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { return false; } }
+
+  /* ------------- L1: erro balançando + visto desenhando ------------- */
+  function erro(el) { try {
+    if (!el || !el.classList) return;
+    el.classList.remove('ui-erro-balanca');
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add('ui-erro-balanca');
+    el.setAttribute('aria-invalid', 'true');
+    setTimeout(function () { try {
+      el.classList.remove('ui-erro-balanca');
+      el.removeAttribute('aria-invalid'); } catch (e) { /* */ } }, 1400);
+  } catch (e) { /* */ } }
+  var VISTO_SVG = '<svg class="ui-visto" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M4 12.5 L9.5 18 L20 6"/></svg>';
+  // Pill "Sincronizado ✓": troca o ✓ seco pelo visto que se desenha,
+  // uma vez por transição para sincronizado.
+  var pillVistoFeito = false;
+  function cuidarPill() { try {
+    var pill = document.querySelector('.nv-pill');
+    if (!pill) return;
+    var txt = pill.textContent || '';
+    if (/Sincronizado/.test(txt) && !pill.querySelector('.ui-visto')) {
+      if (!pillVistoFeito) {
+        pill.innerHTML = txt.replace('✓', VISTO_SVG);
+        pillVistoFeito = true;
+      }
+    } else if (!/Sincronizado/.test(txt)) pillVistoFeito = false;
+  } catch (e) { /* */ } }
+
+  function initLote1() {
+    // Validação nativa (e-mail, required) balança o campo.
+    document.addEventListener('invalid', function (ev) { erro(ev.target); }, true);
+    // Erros de fluxo conhecidos: SUBSTITUIR errado, link/JSON inválido —
+    // mensagem de erro visível perto de um campo faz o campo balançar.
+    document.addEventListener('click', function () {
+      setTimeout(function () { try {
+        Array.prototype.forEach.call(document.querySelectorAll(
+          '.nv-modal .nv-status,.bk-caixa .bk-msg,.ex-caixa .ex-msg,#nv-msg'),
+          function (m) {
+            if (!/não|inválid|erro|confira|digite/i.test(m.textContent || '')) return;
+            var caixa = m.closest('.nv-modal,.bk-caixa,.ex-caixa') || document;
+            var campo = caixa.querySelector('input:not([type=hidden])');
+            if (campo && document.activeElement !== campo) erro(campo);
+          });
+      } catch (e) { /* */ } }, 350);
+    }, true);
+  }
+
+  /* ---------------- L2: destacar o que mudou ---------------- */
+  var ultimaInteracao = 0;
+  // Cartões/valores vigiados: Escudo, fichas da mesa, Modo Jogar, ficha.
+  var SELETORES_VIGIA = '.nv-agente,.nv-ficha-mesa,.sess-card,.nv-combatente';
+  var retratos = {}; // chave -> texto dos recursos
+  function textoRecursos(el) {
+    var t = (el.textContent || '').replace(/\s+/g, ' ');
+    var m = t.match(/(PV|PE|Vida|Sanidade|Esforço|HP|PM|SAN|Vitalidade|Estresse|Humanidade|Fome)[^0-9]{0,12}\d+\s*\/\s*\d+/g);
+    return m ? m.join('|') : null;
+  }
+  function chaveCartao(el, i) {
+    var nome = el.querySelector('b,h3,.nv-agente-nome');
+    return (nome ? nome.textContent.trim() : 'cartao') + '#' + i;
+  }
+  function vigiarMudancas() { try {
+    var agora = Date.now();
+    Array.prototype.forEach.call(document.querySelectorAll(SELETORES_VIGIA),
+      function (el, i) {
+        var rec = textoRecursos(el);
+        if (!rec) return;
+        var k = chaveCartao(el, i), antes = retratos[k];
+        retratos[k] = rec;
+        if (antes === undefined) return; // primeira vista não destaca
+        if (!deveDestacar(antes, rec, agora - ultimaInteracao)) return;
+        el.classList.remove('ui-mudou'); void el.offsetWidth;
+        el.classList.add('ui-mudou');
+        if (!el.querySelector('.ui-mudou-selo')) {
+          var selo = document.createElement('span');
+          selo.className = 'ui-mudou-selo';
+          selo.textContent = 'mudou';
+          el.appendChild(selo);
+          setTimeout(function () { try { selo.remove(); } catch (e) { /* */ } }, 3300);
+        }
+        setTimeout(function () { try { el.classList.remove('ui-mudou'); } catch (e) { /* */ } }, 1900);
+      });
+  } catch (e) { /* */ } }
+  function initLote2() {
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, function () { ultimaInteracao = Date.now(); }, true);
+    });
+  }
+
+  /* ---------------- L3: gestos e presença ---------------- */
+  function cuidarCabecalho() { try {
+    var bar = document.getElementById('nv-retrato-bar');
+    if (!bar) return;
+    var encolhe = window.scrollY > 140;
+    bar.classList.toggle('ui-encolhido', encolhe);
+    var rec = bar.querySelector('.ui-cabeca-recursos');
+    if (encolhe && !rec) {
+      var fonte = document.querySelector('.sess-card,.nv-agente,#app .card');
+      var txt = fonte ? textoRecursos(fonte) : null;
+      if (txt) {
+        rec = document.createElement('span');
+        rec.className = 'ui-cabeca-recursos';
+        rec.textContent = txt.split('|')[0];
+        bar.appendChild(rec);
+      }
+    } else if (!encolhe && rec) rec.remove();
+  } catch (e) { /* */ } }
+
+  function fecharMenu() { try {
+    var f = document.querySelector('.ui-menu-fundo');
+    if (f) f.remove();
+  } catch (e) { /* */ } }
+  function depoisDeAbrir(seletor, tentativas) {
+    var n = tentativas || 0;
+    var t = setInterval(function () {
+      var el = document.querySelector(seletor);
+      if (el) { clearInterval(t); el.click(); }
+      else if (++n > 20) clearInterval(t);
+    }, 150);
+  }
+  function acaoMenu(id, href) {
+    fecharMenu();
+    if (id === 'abrir') { location.hash = href; return; }
+    location.hash = href;
+    if (id === 'jogar') depoisDeAbrir('#app button:not(.ghost)');
+    else if (id === 'compartilhar') depoisDeAbrir('.nv-share-pill');
+    else if (id === 'exportar') depoisDeAbrir('#app [data-act="export"]');
+    else if (id === 'excluir') depoisDeAbrir('#app [data-act="del"]');
+  }
+  function abrirMenu(href, nome) { try {
+    fecharMenu();
+    var fundo = document.createElement('div');
+    fundo.className = 'ui-menu-fundo';
+    fundo.innerHTML = '<div class="ui-menu" role="dialog" aria-modal="true" ' +
+      'aria-label="Atalhos da ficha"><h3>' + String(nome || 'Ficha')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</h3>' +
+      MENU_FICHA.map(function (a) {
+        return '<button type="button" data-ui-acao="' + a.id + '"' +
+          (a.perigo ? ' class="ui-menu-perigo"' : '') + '>' + a.rotulo + '</button>';
+      }).join('') +
+      '<button type="button" data-ui-acao="fechar">Fechar</button></div>';
+    fundo.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-ui-acao]') : null;
+      if (ev.target === fundo || (b && b.dataset.uiAcao === 'fechar')) fecharMenu();
+      else if (b) acaoMenu(b.dataset.uiAcao, href);
+    });
+    document.body.appendChild(fundo);
+    var primeiro = fundo.querySelector('button');
+    if (primeiro) primeiro.focus();
+  } catch (e) { /* */ } }
+  function cuidarAtalhos() { try {
+    Array.prototype.forEach.call(document.querySelectorAll('#app a[href^="#"]'),
+      function (a) {
+        var href = a.getAttribute('href');
+        if (!ehRotaFicha(href) || a.dataset.uiAtalho) return;
+        a.dataset.uiAtalho = '1';
+        var nome = (a.querySelector('b') || a).textContent.trim().slice(0, 60);
+        // Alternativa acessível ao segurar: botão ⋯ ao lado do cartão.
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ui-atalho-btn noprint';
+        btn.textContent = '⋯';
+        btn.setAttribute('aria-label', 'Atalhos de ' + nome);
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation(); abrirMenu(href, nome);
+        });
+        if (a.parentNode) a.parentNode.insertBefore(btn, a.nextSibling);
+        // Segurar (long-press) no cartão abre o mesmo menu; clique curto
+        // continua abrindo a ficha; segurar-confirmar destrutivo não é
+        // afetado (vive em botões, não em cartões de lista).
+        var timer = null, segurou = false;
+        a.addEventListener('pointerdown', function () {
+          segurou = false;
+          timer = setTimeout(function () { segurou = true; abrirMenu(href, nome); }, 550);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+          a.addEventListener(ev, function () { if (timer) clearTimeout(timer); });
+        });
+        a.addEventListener('click', function (ev) {
+          if (segurou) { ev.preventDefault(); ev.stopPropagation(); segurou = false; }
+        }, true);
+        a.addEventListener('contextmenu', function (ev) {
+          ev.preventDefault(); abrirMenu(href, nome);
+        });
+      });
+  } catch (e) { /* */ } }
+
+  function cuidarStaggerSnap() { try {
+    Array.prototype.forEach.call(document.querySelectorAll(
+      '.choices:not(.home),.nv-lista,.ex-recentes,.nv-feed-lista'),
+      function (lista) {
+        if (lista.dataset.uiStagger) return;
+        lista.dataset.uiStagger = '1';
+        lista.classList.add('ui-stagger');
+        Array.prototype.forEach.call(lista.children, function (filho, i) {
+          filho.style.setProperty('--i', Math.min(i, 10));
+        });
+      });
+    Array.prototype.forEach.call(document.querySelectorAll(
+      '.ex-recentes,.ui-fileira,.tabs,.sheet-tabs'),
+      function (f) { f.classList.add('ui-snap'); });
+  } catch (e) { /* */ } }
+
+  function initSwipe() {
+    var alvo = null, y0 = 0, t0 = 0;
+    document.addEventListener('touchstart', function (ev) {
+      var t = ev.target;
+      alvo = t.closest ? t.closest('.nv-modal,.mdl,.catapp-caixa,.nv-rolagem-popup') : null;
+      if (!alvo) return;
+      // Só começa o arrasto pelo topo do modal (não briga com a rolagem).
+      var r = alvo.getBoundingClientRect();
+      if (ev.touches[0].clientY - r.top > 72) { alvo = null; return; }
+      y0 = ev.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    document.addEventListener('touchmove', function (ev) {
+      if (!alvo) return;
+      var dy = ev.touches[0].clientY - y0;
+      if (dy > 0) {
+        alvo.classList.add('ui-arrastando');
+        alvo.style.transform = 'translateY(' + dy + 'px)';
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', function (ev) {
+      if (!alvo) return;
+      var dy = ev.changedTouches[0].clientY - y0;
+      var el = alvo; alvo = null;
+      el.classList.remove('ui-arrastando');
+      el.style.transform = '';
+      if (deveFecharSwipe(dy, Date.now() - t0)) {
+        var fechar = el.querySelector('[data-nv="fechar"],.nv-fechar,[aria-label="Fechar"]');
+        if (fechar) fechar.click();
+        else if (el.classList.contains('nv-rolagem-popup')) el.remove();
+        else { var fundo = el.closest('.nv-modal-fundo'); if (fundo) fundo.click(); }
+      }
+    }, { passive: true });
+  }
+  function initPicoFim() {
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || !/Concluir ficha/.test(b.textContent || '')) return;
+      if (semMovimento()) return;
+      setTimeout(function () { try {
+        var fim = document.createElement('div');
+        fim.className = 'ui-fim';
+        fim.setAttribute('aria-hidden', 'true');
+        fim.innerHTML = VISTO_SVG + '<span>Ficha pronta!</span>';
+        document.body.appendChild(fim);
+        setTimeout(function () { try { fim.remove(); } catch (e) { /* */ } }, 1200);
+      } catch (e) { /* */ } }, 60);
+    }, true);
+  }
+
+  var agendado = false;
+  function cuidarTudo() { if (agendado) return; agendado = true;
+    setTimeout(function () { agendado = false;
+      injetarCss(); cuidarPill(); vigiarMudancas(); cuidarCabecalho();
+      cuidarAtalhos(); cuidarStaggerSnap();
+    }, 60); }
+  function navegadorReal() { try {
+      var p = typeof location !== 'undefined' ? location.protocol : '';
+      return (p === 'http:' || p === 'https:' || p === 'file:') &&
+        typeof document !== 'undefined' && !!document.body &&
+        typeof document.body.appendChild === 'function' && !!document.head;
+    } catch (e) { return false; } }
+  function init() { try {
+    if (!navegadorReal()) return;
+    injetarCss(); cuidarTudo();
+    initLote1(); initLote2(); initSwipe(); initPicoFim();
+    window.addEventListener('scroll', cuidarCabecalho, { passive: true });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') fecharMenu();
+    });
+    if (typeof MutationObserver !== 'undefined' && document.body)
+      new MutationObserver(cuidarTudo).observe(document.body,
+        { childList: true, subtree: true });
+    window.addEventListener('hashchange', function () {
+      retratos = {}; cuidarTudo();
+    });
+  } catch (e) { /* inerte sem DOM */ } }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+
+  return { cuidarTudo: cuidarTudo, erro: erro, abrirMenu: abrirMenu,
+    _test: { raioFora: raioFora, deveDestacar: deveDestacar,
+      ehRotaFicha: ehRotaFicha, deveFecharSwipe: deveFecharSwipe,
+      atrasoStagger: atrasoStagger, MENU_FICHA: MENU_FICHA, CSS: CSS } };
+})();
+try { if (typeof window !== 'undefined' && window) window.JORGE = JORGE; } catch (e) { /* */ }
+if (typeof module !== 'undefined' && module.exports) module.exports = JORGE._test;
 
 addEventListener('hashchange',view);view();
 </script>
