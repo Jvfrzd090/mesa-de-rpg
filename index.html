@@ -11546,7 +11546,7 @@ const NAI = {}; for (const k in NAF) NAI[NAF[k]] = k;
 const QT = [2, 2, 3, 3, 4];
 const SAVES = { 'Astúcia': 'INT', 'Fortitude': 'CON', 'Integridade': 'CON', 'Reflexos': 'DES', 'Vontade': 'SAB' };
 const GRADE_QUOTA = [{ 1: 2 }, { 1: 3, 2: 1 }, { 1: 3, 2: 2, 3: 1 }, { 1: 3, 2: 3, 3: 2, 4: 1 }, { 1: Infinity, 2: 4, 3: 3, 4: 2 }];
-const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, pvMax: '', peMax: '', q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '', conceito: '', artes: [], fraq: '', benef: '' }, treinos: {}, hb: [], onis: [], formaAtiva: '', tmpPE: 0, tmpPV: 0, votos: [], conds: {}, exaustao: 0, estilo: { n: '', d: '' }, sombra: { n: '', d: '' }, chama: '', resolucao: 0, despEstado: {}, asc: {}, formaApr: {}, formaGratis: false, inter: { fort: 0, treino: 0, bonus: 0, atr: 'CON' } };
+const D = { sys: 'fm', id: '', nome: '', jogador: '', campanha: '', grau: '', lv: 1, fx: {}, na: { AU: 0, CL: 0, BAR: 0, DOM: 0, ER: 0 }, ap: {}, apx: [], tax: [], sm: [], lim: 1, hl: {}, pa: {}, mestre: '', pv: null, pe: null, pvMax: '', peMax: '', derOv: {}, q: '', ls: '', tec: { n: '', c: '', fb: '', at: 'INT', mec: [], ct: [], fei: [], dom: { n: '', d: '', custo: '' } }, inv: [], asp: { tr: '', id: '', li: '', co: '', dm: '' }, met: 'fixo', base: {}, dados: {}, ori: 'inato', cla: 'gojo', p2: '', p1: '', pts: {}, esp: 'lutador', chave: '', save: '', save2: '', xa: 'INT', sk: {}, done: 0, step: 0, tab: 0, log: [], morte: { suc: 0, fal: 0 }, dvUsados: 0, fmq: '', fmpropq: '', exp: false, dom: '', sede: '', cardem: [], resp: '', resp2: '', formas: {}, nich: { arma: '', grau: '' }, carne: { arma: '', grau: '' }, desp: {}, kek: { n: '', d: '', conceito: '', artes: [], fraq: '', benef: '' }, treinos: {}, hb: [], onis: [], formaAtiva: '', tmpPE: 0, tmpPV: 0, votos: [], conds: {}, exaustao: 0, estilo: { n: '', d: '' }, sombra: { n: '', d: '' }, chama: '', resolucao: 0, despEstado: {}, asc: {}, formaApr: {}, formaGratis: false, inter: { fort: 0, treino: 0, bonus: 0, atr: 'CON' } };
 let S = JSON.parse(JSON.stringify(D)), FWZ = false, FEDIT = false, FPLAY = false;
 // ================= Expansão Caçadores & Demônios 0.1c =================
 // Origens da expansão no formato de FMC.ORI: Caçador de Oni é um '21' com
@@ -11793,6 +11793,53 @@ function saveOpts() {
 // pronta deve poder ser alterado a qualquer momento.
 const cap = () => { const c = calc(); const ov = (v, d) => (v === '' || v == null || isNaN(+v)) ? d : Math.max(0, +v); return { pv: ov(S.pvMax, c.pv), pe: ov(S.peMax, S.esp === 'restringido' ? c.est : c.pe) }; };
 const curV = k => { const M = cap()[k]; return Math.max(0, Math.min(M, S[k] == null ? M : S[k])); };
+// Derivados da Principal editáveis (pedido de player, 2026-12-19: iniciativa
+// e deslocamento; auditoria incluiu Defesa, Atenção e CD da técnica, que
+// também não eram editáveis). Override em S.derOv (''/ausente = cálculo),
+// mesmo padrão manual/↺ cálculo das criaturas: apagar, digitar o valor do
+// cálculo ou ↺ volta ao calculado; trocar nível/atributos/equipamento não
+// sobrescreve o manual. Ficha antiga sem derOv = valores idênticos.
+// Energia reversa fica fora: é metade do PE atual (edita-se pelo PE);
+// Integridade da alma = PV máximo (já editável via pvMax).
+const DER_FIELDS = [['def', 'Defesa'], ['aten', 'Atenção'], ['ini', 'Iniciativa'], ['mov', 'Deslocamento (m)'], ['cd', 'CD da técnica']];
+function derCalc(c) {
+  c = c || calc();
+  return {
+    def: 10 + c.m.DES + Math.floor(c.lv / 2) + c.eq.def + c.ap.def + c.treino.def,
+    aten: 10 + c.per('Percepção') + c.fx.f.aten,
+    ini: c.m.DES + c.fx.f.ini,
+    mov: (S.ori === 'restringido' ? 12 : 9) + c.fx.f.mov + c.eq.mov + c.treino.mov,
+    cd: 10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt
+  };
+}
+const derNum = v => { if (v === '' || v == null) return null; const n = +String(v).replace(',', '.'); return isFinite(n) ? n : null; };
+function derVal(k, c) { const calcV = derCalc(c)[k]; const ov = derNum((S.derOv || {})[k]); return ov == null ? calcV : ov; }
+function derivados(c) {
+  const cl = derCalc(c), eff = {}, manual = {};
+  DER_FIELDS.forEach(([k]) => { const ov = derNum((S.derOv || {})[k]); manual[k] = ov != null; eff[k] = ov == null ? cl[k] : ov; });
+  return { calc: cl, eff, manual };
+}
+function derSet(k, v) {
+  if (!DER_FIELDS.some(([x]) => x === k)) return;
+  S.derOv = S.derOv || {};
+  const n = derNum(v);
+  if (n == null || n === derCalc()[k]) delete S.derOv[k];
+  else S.derOv[k] = k === 'mov' ? n : Math.round(n);
+  if (!Object.keys(S.derOv).length) delete S.derOv;
+  save(); render();
+}
+function derReset(k) { if (S.derOv) { delete S.derOv[k]; if (!Object.keys(S.derOv).length) delete S.derOv; } save(); render(); }
+const derMark = (Dv, k) => Dv.manual[k] ? ' <span class="ov-manual">manual</span>' : '';
+const derFmt = (k, v) => k === 'ini' ? sg(v) : String(v).replace('.', ',');
+function derEditHtml(c) {
+  const Dv = derivados(c);
+  return `<div class="ov-grid">${DER_FIELDS.map(([k, lbl]) => `<div class="ov-field"><label>${lbl}${derMark(Dv, k)}<input class="ov-inp" inputmode="decimal" value="${Dv.eff[k]}" placeholder="${Dv.calc[k]}" title="Cálculo: ${derFmt(k, Dv.calc[k])}${k === 'mov' ? ' m' : ''} — apagar o campo volta ao cálculo" onchange="FM.derSet('${k}',this.value)"></label>${Dv.manual[k] ? `<button type="button" class="btn ghost sm" onclick="FM.derReset('${k}')">↺ cálculo</button>` : ''}</div>`).join('')}</div>`;
+}
+function rollIni() {
+  const b = derVal('ini'), r = d1(20);
+  logRoll('Iniciativa', 'd20 [' + r + '] ' + sg(b) + ' = ' + (r + b), String(r + b));
+  save(); render();
+}
 const fc = f => f.c === '' || f.c == null ? (FMC.CST[f.nv] ?? 0) : +f.c;
 function dados(s) {
   let t = 0, x = [], m; const re = /([+-]?)\s*(\d+)d(\d+)|([+-])\s*(\d+)/g;
@@ -11846,6 +11893,7 @@ function normFm(c) {
   if (!c.base || typeof c.base !== 'object') c.base = {};
   if (!c.dados || typeof c.dados !== 'object') c.dados = {};
   if (!c.pts || typeof c.pts !== 'object') c.pts = {};
+  if (!c.derOv || typeof c.derOv !== 'object' || Array.isArray(c.derOv)) c.derOv = {};
   if (!c.sk || typeof c.sk !== 'object') c.sk = {};
   if (!c.hl || typeof c.hl !== 'object') c.hl = {};
   if (!c.pa || typeof c.pa !== 'object') c.pa = {};
@@ -12763,7 +12811,7 @@ function ctCard(x, i) {
 function wstepTec() {
   const c = calc(), t = S.tec, lv = c.lv, mxn = 1 + Math.floor((lv - 1) / 4);
   const qtd = 2 + Math.floor(lv / 2) + (lv >= 10) + (lv >= 20) + (S.ori === 'inato' ? 1 : 0) + (c.fx.f.fei ? 1 + (lv >= 5) + (lv >= 10) + (lv >= 15) + (lv >= 20) : 0);
-  const cd = 10 + Math.floor(lv / 2) + c.m[t.at] + c.bt;
+  const cd = derVal('cd', c);
   return `<div class="card"><h3>5. Técnica e Feitiços</h3>${S.exp && S.ori === 'exp-cacador' ? '<p class="m">Com a expansão ativa, o Caçador de Oni não recebe Técnicas Marciais: ele usa os Estilos de Respiração, na aba Caçadores &amp; Demônios da ficha.</p>' : ''}${S.exp && S.ori === 'exp-oni' ? '<p class="m">Com a expansão ativa, o Oni usa Kekkijutsu (poderes sobrenaturais) e pode aprender Respirações com a Característica Lendária Hibridismo — veja a aba Caçadores &amp; Demônios.</p>' : ''}
   <label>Nome da técnica<input value="${esc(t.n)}" onchange="FM.setF('tec.n',this.value)" placeholder="Ex.: Dez Sombras"></label>
   <label>Conceito (o que ela permite fazer na narrativa)<textarea onchange="FM.setF('tec.c',this.value)">${esc(t.c)}</textarea></label>
@@ -12801,7 +12849,7 @@ function wstepFim() {
   <p><b>Nome:</b> ${esc(S.nome) || 'Sem nome'} · <b>Jogador:</b> ${esc(S.jogador) || '—'} · <b>Campanha:</b> ${esc(S.campanha) || '—'}</p>
   <p><b>Origem:</b> ${esc(c.o.n)}${S.ori === 'herdado' && FMC.CLAS[S.cla] ? ', clã ' + esc(FMC.CLAS[S.cla].n) : ''} · <b>Especialização:</b> ${esc(c.e.n)} · <b>Nível:</b> ${c.lv} · <b>Grau:</b> ${esc(gradeName())}</p>
   <p><b>Atributos:</b> ${FM_AT.map(([k, n]) => n + ' ' + c.v[k] + ' (' + sg(c.m[k]) + ')').join(' · ')}</p>
-  <p><b>PV:</b> ${c.pv} · <b>${S.esp === 'restringido' ? 'Estamina' : 'PE'}:</b> ${S.esp === 'restringido' ? c.est : c.pe} · <b>DV:</b> ${c.lv}d${c.e.dv} · <b>Defesa:</b> ${10 + c.m.DES + Math.floor(c.lv / 2) + c.eq.def + c.ap.def} · <b>CD da técnica:</b> ${10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt}</p>
+  <p><b>PV:</b> ${c.pv} · <b>${S.esp === 'restringido' ? 'Estamina' : 'PE'}:</b> ${S.esp === 'restringido' ? c.est : c.pe} · <b>DV:</b> ${c.lv}d${c.e.dv} · <b>Defesa:</b> ${derVal('def', c)} · <b>CD da técnica:</b> ${derVal('cd', c)}</p>
   <p><b>Técnica:</b> ${esc(S.tec.n) || '—'} · <b>Feitiços:</b> ${S.tec.fei.length} · <b>Equipamento:</b> ${(S.inv || []).map(x => esc(x.n)).join(', ') || '—'}</p>
   ${c.inc ? '<p class="chip over">Faltam atributos para definir.</p>' : ''}${c.oi ? '<p class="chip over">Faltam escolhas da origem.</p>' : ''}${c.used > c.tot ? '<p class="chip over">Há mais perícias treinadas do que o permitido.</p>' : ''}
   <div class="bar"><button class="btn" onclick="FM.fin()">Concluir ficha ✓</button></div></div>`;
@@ -12844,7 +12892,7 @@ function barHtml(label, x, y, color) {
 function tabPrincipal() {
   const c = calc(), M = cap(), pv = curV('pv'), pe = curV('pe'), rs = S.esp === 'restringido';
   const e = c.e;
-  const def = 10 + c.m.DES + Math.floor(c.lv / 2) + c.eq.def + c.ap.def + c.treino.def;
+  const Dv = derivados(c), def = Dv.eff.def;
   const atHtml = `<div class="fm-at">${FM_AT.map(([k, n]) => `<div class="fm-box"><b>${n}</b><div class="fm-big">${c.v[k]}</div><span class="m">${sg(c.m[k])}</span><button class="btn ghost sm u-mt4" onclick="FM.rollAttr('${k}')">🎲 d20</button></div>`).join('')}</div>`;
   const saves = Object.keys(SAVES).map(n => `<div class="fm-box"><b>${n}</b><div class="fm-big">${sg(c.saveBonus(n))}</div><span class="m">${trainedSave(n) ? 'treinado' : FMC.AN[SAVES[n]]}</span><button class="btn ghost sm u-mt4" onclick="FM.rollSave('${n}')">🎲 d20</button></div>`).join('');
   const dvLeft = c.lv - S.dvUsados;
@@ -12865,7 +12913,8 @@ function tabPrincipal() {
   <div class="row u-mt8"><span><b>Dados de Vida:</b> ${dvLeft} de ${c.lv} (1d${e.dv})</span><button class="btn ghost sm" onclick="FM.spendDV()" ${dvLeft < 1 ? 'disabled' : ''}>Gastar 1 DV (cura 1d${e.dv} + CON)</button><button class="btn ghost sm" onclick="FM.restShort()">🛌 Descanso curto</button><button class="btn ghost sm" onclick="FM.restLong()">😴 Descanso longo</button></div>
   <p class="m">Descanso curto: recupera metade do PE máximo e permite gastar dados de vida (cada um soma o modificador de Constituição). Descanso longo: recupera toda a vida, toda a energia e todos os dados de vida.</p>
   ${atHtml}
-  <div class="fm-at"><div class="fm-box"><b>Defesa</b><div class="fm-big">${def}</div></div><div class="fm-box"><b>Atenção</b><div class="fm-big">${10 + c.per('Percepção') + c.fx.f.aten}</div></div><div class="fm-box"><b>Iniciativa</b><div class="fm-big">${sg(c.m.DES + c.fx.f.ini)}</div></div><div class="fm-box"><b>Integridade da alma</b><div class="fm-big">${M.pv}</div></div><div class="fm-box"><b>Deslocamento</b><div class="fm-big">${((S.ori === 'restringido' ? 12 : 9) + c.fx.f.mov + c.eq.mov + c.treino.mov)} m</div></div><div class="fm-box"><b>Carga</b><div class="fm-big">${c.eq.used}/${c.eq.cap}</div></div><div class="fm-box"><b>Bônus de treino</b><div class="fm-big">${sg(c.bt)}</div></div><div class="fm-box"><b>CD da técnica</b><div class="fm-big">${10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt}</div></div></div>
+  <div class="fm-at"><div class="fm-box"><b>Defesa</b>${derMark(Dv, 'def')}<div class="fm-big">${def}</div></div><div class="fm-box"><b>Atenção</b>${derMark(Dv, 'aten')}<div class="fm-big">${Dv.eff.aten}</div></div><div class="fm-box"><b>Iniciativa</b>${derMark(Dv, 'ini')}<div class="fm-big">${sg(Dv.eff.ini)}</div><button class="btn ghost sm u-mt4" onclick="FM.rollIni()">🎲 d20</button></div><div class="fm-box"><b>Integridade da alma</b><div class="fm-big">${M.pv}</div></div><div class="fm-box"><b>Deslocamento</b>${derMark(Dv, 'mov')}<div class="fm-big">${derFmt('mov', Dv.eff.mov)} m</div></div><div class="fm-box"><b>Carga</b><div class="fm-big">${c.eq.used}/${c.eq.cap}</div></div><div class="fm-box"><b>Bônus de treino</b><div class="fm-big">${sg(c.bt)}</div></div><div class="fm-box"><b>CD da técnica</b>${derMark(Dv, 'cd')}<div class="fm-big">${Dv.eff.cd}</div></div></div>
+  <details class="ov-quick"><summary>✏️ Editar derivados (Defesa, Atenção, Iniciativa, Deslocamento, CD)</summary>${derEditHtml(c)}<p class="m">Valor editado fica <span class="ov-manual">manual</span> e não muda ao trocar nível, atributos ou equipamento — apagar o campo, digitar o valor do cálculo ou usar “↺ cálculo” volta ao calculado.</p></details>
   <p class="m">Resistência treinada: ${esc(e.rs)} · Técnica: ${esc(S.tec.n) || '—'}${c.ap.rd ? ' · Redução de dano físico: ' + c.ap.rd : ''}${c.treino.rdFis ? ' · RD ' + c.treino.rdFis + ' contra dano físico e congelante <span class="fm-tag">Treinamento</span>' : ''}${c.eq.over ? ' · <span class="chip over">Sobrecarregado: Defesa −5 e deslocamento −4,5 m</span>' : ''}${c.eq.imp ? ' · <span class="chip over">Acima do dobro do limite: impossível carregar</span>' : ''}</p>
   ${c.fx.ls.length ? `<p class="m">Efeitos de talentos: ${esc(c.fx.ls.join('; '))}.</p>` : ''}${c.fx.pend ? '<p class="chip over">Faltam escolhas nos seus talentos.</p>' : ''}${c.ap.ls.length ? `<p class="m">Efeitos de aptidões: ${esc(c.ap.ls.join('; '))}.</p>` : ''}
   <div class="bar"><button class="btn" onclick="FM.lvlUp()">⬆ Subir de nível${S.lv >= lvMax() ? ' (acima do teto de referência ' + lvMax() + ' — aviso)' : ''}</button><button class="btn ghost" onclick="FM.lvlDown()" ${S.lv <= 1 ? 'disabled' : ''}>Voltar um nível</button></div>
@@ -12986,7 +13035,7 @@ function tabHab() {
 function tabTec() {
   const c = calc(), t = S.tec, lv = c.lv, mxn = 1 + Math.floor((lv - 1) / 4);
   const qtd = 2 + Math.floor(lv / 2) + (lv >= 10) + (lv >= 20) + (S.ori === 'inato' ? 1 : 0) + (c.fx.f.fei ? 1 + (lv >= 5) + (lv >= 10) + (lv >= 15) + (lv >= 20) : 0);
-  const cd = 10 + Math.floor(lv / 2) + c.m[t.at] + c.bt;
+  const cd = derVal('cd', c);
   let h = `<div class="card"><h2>Técnica amaldiçoada</h2><label>Nome da técnica<input value="${esc(t.n)}" onchange="FM.setF('tec.n',this.value)"></label><label>Conceito (o que ela permite fazer na narrativa)<textarea onchange="FM.setF('tec.c',this.value)">${esc(t.c)}</textarea></label><label>Funcionamento básico (mecânica, itens, benefícios e limitações)<textarea onchange="FM.setF('tec.fb',this.value)">${esc(t.fb)}</textarea></label><label class="row"><span>Atributo da técnica</span><select onchange="FM.setF('tec.at',this.value)">${opt(FMC.A, t.at, a => FMC.AN[a])}</select></label><p>CD da técnica: <b>${cd}</b> <span class="m">(10 + metade do nível + atributo + bônus de treinamento)</span></p><p class="m">Referência do livro para o nível ${lv}: ${qtd} feitiços, com níveis de 0 a ${mxn}. Nada é bloqueado: use os números que você e o Narrador combinarem.</p></div>`;
   h += `<div class="card"><h2>Regras próprias</h2><p class="m">Seções livres para o que a sua técnica tiver de único: marcas, shikigamis, limitações, domínio, requisitos especiais.</p>` + t.mec.map((x, i) => `<div class="card u-m8"><input type="text" value="${esc(x.n)}" onchange="FM.setF('tec.mec.${i}.n',this.value)" placeholder="Título" aria-label="Título"><textarea onchange="FM.setF('tec.mec.${i}.d',this.value)" aria-label="Texto">${esc(x.d)}</textarea><button class="btn ghost sm" onclick="FM.rmMec(${i})">Remover</button></div>`).join('') + `<button class="btn ghost" onclick="FM.addMec()">Adicionar seção</button></div>`;
   h += `<div class="card"><h2>Contadores</h2><p class="m">Para qualquer recurso da técnica, como pregos, cargas, marcas ou invocações ativas.</p>` + t.ct.map(ctCard).join('') + `<button class="btn ghost" onclick="FM.addCt()">Adicionar contador</button></div>`;
@@ -13183,6 +13232,7 @@ function editPanelHtml() {
   h += `<h3>Vida e energia</h3>
   <div class="row"><label class="u-f1">PV máximo manual (vazio = calculado: ${c.pv})<input type="number" min="0" value="${esc(S.pvMax)}" onchange="FM.setF('pvMax',this.value)" placeholder="${c.pv}"></label><label class="u-f1">${S.esp === 'restringido' ? 'Estamina' : 'PE'} máximo manual (vazio = calculado: ${S.esp === 'restringido' ? c.est : c.pe})<input type="number" min="0" value="${esc(S.peMax)}" onchange="FM.setF('peMax',this.value)" placeholder="${S.esp === 'restringido' ? c.est : c.pe}"></label></div>
   <p class="m">Máximos em uso agora: PV ${M.pv} · ${S.esp === 'restringido' ? 'Estamina' : 'PE'} ${M.pe}. Apague o campo para voltar ao calculado.</p>
+  <h3>Derivados</h3>${derEditHtml(c)}<p class="m">Defesa, Atenção, Iniciativa, Deslocamento e CD da técnica: vazio/igual ao cálculo volta ao calculado; valor diferente fica manual.</p>
   <div class="row"><label class="u-f1">Dados de Vida gastos<input type="number" min="0" value="${S.dvUsados}" onchange="FM.setF('dvUsados',this.value,true)"></label><label class="u-f1">Portas da Morte — sucessos<input type="number" min="0" max="3" value="${S.morte.suc}" onchange="FM.setF('morte.suc',this.value,true)"></label><label class="u-f1">falhas<input type="number" min="0" max="3" value="${S.morte.fal}" onchange="FM.setF('morte.fal',this.value,true)"></label></div>`;
   if (S.exp) h += `<div class="row"><label class="u-f1">PV temporário<input type="number" min="0" value="${S.tmpPV || 0}" onchange="FM.setF('tmpPV',this.value,true)"></label><label class="u-f1">PE temporário<input type="number" min="0" value="${S.tmpPE || 0}" onchange="FM.setF('tmpPE',this.value,true)"></label></div>`;
   // Aspectos
@@ -13247,11 +13297,12 @@ function sessFormasHtml(ei, secund) {
 }
 function playHtml() {
   const c = calc(), M = cap(), rs = S.esp === 'restringido', TB = c.treino;
-  const def = 10 + c.m.DES + Math.floor(c.lv / 2) + c.eq.def + c.ap.def + c.treino.def;
+  const Dv = derivados(c), def = Dv.eff.def;
   const dvLeft = c.lv - S.dvUsados;
   let h = `<div class="sess-grid">${sessResHtml('pv', 'PV', '#D64545')}${sessResHtml('pe', rs ? 'Estamina' : 'PE', '#4C7DF0')}</div>`;
   h += `<div class="sess-card"><div class="sess-grid">
-  <span>Defesa<br><b class="sess-big">${def}</b></span><span>Atenção<br><b class="sess-big">${10 + c.per('Percepção') + c.fx.f.aten}</b></span><span>Iniciativa<br><b class="sess-big">${sg(c.m.DES + c.fx.f.ini)}</b></span><span>Deslocamento<br><b class="sess-big">${((S.ori === 'restringido' ? 12 : 9) + c.fx.f.mov + c.eq.mov + c.treino.mov)} m</b></span>${rs ? '' : `<span>CD da técnica<br><b class="sess-big">${10 + Math.floor(c.lv / 2) + c.m[S.tec.at] + c.bt}</b></span><span>Energia reversa<br><b class="sess-big">${Math.floor(curV('pe') / 2)} PER</b></span>`}</div></div>`;
+  <span>Defesa${derMark(Dv, 'def')}<br><b class="sess-big">${def}</b></span><span>Atenção${derMark(Dv, 'aten')}<br><b class="sess-big">${Dv.eff.aten}</b></span><span>Iniciativa${derMark(Dv, 'ini')}<br><b class="sess-big">${sg(Dv.eff.ini)}</b><br>${sessBtn('FM.rollIni()', '🎲 Rolar', 1)}</span><span>Deslocamento${derMark(Dv, 'mov')}<br><b class="sess-big">${derFmt('mov', Dv.eff.mov)} m</b></span>${rs ? '' : `<span>CD da técnica${derMark(Dv, 'cd')}<br><b class="sess-big">${Dv.eff.cd}</b></span><span>Energia reversa<br><b class="sess-big">${Math.floor(curV('pe') / 2)} PER</b></span>`}</div>
+  <details class="ov-quick"><summary>✏️ Editar derivados</summary>${derEditHtml(c)}<p class="m">Apagar o campo ou “↺ cálculo” volta ao calculado.</p></details></div>`;
   // Expansão: forma ativa, Respirações, Marca, RCT Melhorada, Adaptando.
   if (S.exp) {
     const est = FMXEST(), eiP = est.findIndex(e => e.n === S.resp), eiS = est.findIndex(e => e.n === S.resp2);
@@ -14018,7 +14069,7 @@ return {
   oniForm, oniCard, oniCreatorHtml, oniBestiarioHtml, bestiarioLivroHtml, criaRow, postoND, oniMaxCar, oniMov, oniMovEff, oniMaxCarEff, oniOvReset, oniOvCard, oniCarDesc, ONI_TIPOS,
   getONI: () => ONI, getINI: () => INI, mestreTab, mestreTabsHtml, getBest, bestSave, bestJson, bestExport, bestImportJson, bestImportFile, migrateOnis, mestreView,
   go, goTab, fin, edt, rst, render, fmview, fmlist, renderSheet, save,
-  toggleEdit, editBase, adjBase, editLv, editOri, editCla, editEsp, editExp, editPts, editPanelHtml, cap, curV,
+  toggleEdit, editBase, adjBase, editLv, editOri, editCla, editEsp, editExp, editPts, editPanelHtml, cap, curV, derSet, derReset, derVal, derivados, derCalc, rollIni,
   togglePlay, playHtml, playAdj, adjTmp, deathToggle, isPlay: () => FPLAY,
   calc, bon, fxs, NA, hasA, aef, eqx, smx, cursm, fc, dados, owned, chk, mkc, prt,
   treinoBonus, lvMax, formaCusto, spendPE, TR_N, HASHIRA_BONUS,
@@ -18671,11 +18722,12 @@ const NUVEM = (() => { 'use strict';
         if (df !== null && df !== undefined) out.derivados.push({ label: 'Defesa', valor: df });
         if (lim) out.derivados.push({ label: 'PE/turno', valor: lim });
         out.derivados.push({ label: 'Desloc.', valor: '9m' });
-      } else if (sys === 'fm') { var capFm = null, calcFm = null;
+      } else if (sys === 'fm') { var capFm = null, calcFm = null, derFm = null;
         try { if (typeof FM !== 'undefined' && FM && FM.load && FM.cap) {
             var antesFm = FM.getS ? FM.getS() : null;
             FM.load(cloneJson(d)); capFm = FM.cap();
             calcFm = FM.calc ? FM.calc() : null;
+            derFm = FM.derivados ? FM.derivados(calcFm) : null;
             if (antesFm) FM.load(antesFm); } } catch (e) { capFm = null; }
         var maxPv = capFm ? capFm.pv : numOuNull(d.pvMax);
         var maxPe = capFm ? capFm.pe : numOuNull(d.peMax);
@@ -18685,10 +18737,21 @@ const NUVEM = (() => { 'use strict';
           d.pe === null || d.pe === undefined ? maxPe : numOuNull(d.pe),
           maxPe, 'pe', { tmp: numOuNull(d.tmpPE) || 0 }));
         if (calcFm && calcFm.v) { out.stats = statsDe(calcFm.v, ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE']);
-          var defFm = 10 + (calcFm.m ? calcFm.m.DES : 0) + Math.floor((d.lv || 1) / 2) +
-            (calcFm.eq ? calcFm.eq.def : 0) + (calcFm.ap && calcFm.ap.def ? calcFm.ap.def : 0);
-          out.derivados.push({ label: 'Defesa', valor: defFm }); }
-        else out.stats = statsDe(d.base, ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE']);
+          // Derivados efetivos da ficha (manual vence o cálculo, FM.derivados):
+          // Escudo e combate usam o valor definido pelo jogador.
+          var defFm = derFm ? derFm.eff.def : 10 + (calcFm.m ? calcFm.m.DES : 0) +
+            Math.floor((d.lv || 1) / 2) + (calcFm.eq ? calcFm.eq.def : 0) +
+            (calcFm.ap && calcFm.ap.def ? calcFm.ap.def : 0) +
+            (calcFm.treino && calcFm.treino.def ? calcFm.treino.def : 0);
+          out.derivados.push({ label: 'Defesa', valor: defFm });
+          if (derFm) { out.bonusIni = Math.round(derFm.eff.ini);
+            out.derivados.push({ label: 'Iniciativa',
+              valor: (derFm.eff.ini >= 0 ? '+' : '') + derFm.eff.ini });
+            out.derivados.push({ label: 'Desloc.',
+              valor: String(derFm.eff.mov).replace('.', ',') + 'm' }); } }
+        else { out.stats = statsDe(d.base, ['FOR', 'DES', 'CON', 'INT', 'SAB', 'PRE']);
+          var iniManualFm = isObj(d.derOv) ? inteiroComSinal(d.derOv.ini) : null;
+          if (iniManualFm !== null) out.bonusIni = iniManualFm; }
       } else if (sys === 'vtm') { var marcas = function (arr) { return Array.isArray(arr)
             ? arr.filter(function (x) { return !x; }).length : null; };
         var hpMax = numOuNull(d.hpMax) ||
@@ -21474,7 +21537,8 @@ const NUVEM = (() => { 'use strict';
     if (!ficha) { camp.msg = 'Ficha não encontrada nesta campanha.';
       renderCombate(); return Promise.resolve(false); }
     return inserirCombatente({ kind: 'sheet', sheet_id: sheetId,
-      name: ficha.sheet.name || 'Sem nome', initiative: null, init_bonus: 0,
+      name: ficha.sheet.name || 'Sem nome', initiative: null,
+      init_bonus: extrairRecursos(ficha.sheet.sys, ficha.sheet.data || {}).bonusIni || 0,
       hp_current: null, hp_max: null, defense: null, conditions: null,
       notes: null, hidden: false }); }
   function adicionarNpc() { var oculto = false;
