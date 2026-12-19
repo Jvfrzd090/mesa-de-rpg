@@ -7913,7 +7913,7 @@ const D = { sys: 'dnd5e', id: '', nome: '', jogador: '', campanha: '', tendencia
   pvMaxManual: '', caManual: '', deslocManual: '', iniBonus: 0,
   eq: [], armas: [], armadura: '', escudo: '',
   conds: [], recompensas: [], inspiracao: false, morteS: 0, morteF: 0, dadosVida: 0, dadosVidaUsados: 0,
-  slotsUsados: {}, notas: '', done: 0, step: 0, tab: 0, log: [],
+  slotsUsados: {}, feitAtual: null, notas: '', done: 0, step: 0, tab: 0, log: [],
   skQ: '', mgQ: '', mgLv: 0, mgEsc: '', eqQ: '', eqTab: 'arma', habQ: '', bgQ: '' };
 let S = JSON.parse(JSON.stringify(D)), FWZ = false, FEDIT = false, PLAY = false; // PLAY: Modo Jogar transitório (não persiste)
 // estado do catálogo de monstros (bestiário): busca + filtros
@@ -7987,6 +7987,26 @@ function sorceryPts(c) {
   if (!sc || sc.pts === undefined) return 0;
   const row = tableRow(c.classe, c.nivel || 1);
   return row ? numCell(row.cells[sc.pts]) : 0;
+}
+// Pontos de feitiçaria atuais (2026-12-19, fechamento do Modo Jogar):
+// S.feitAtual null/ausente = cheio (ficha antiga abre como descansada,
+// migração idempotente); valor explícito é o atual, editável livre
+// (acima do máximo permitido, decisão da mesa). Descanso longo volta a
+// null. Ao ajustar de volta ao máximo, volta a null (acompanha o nível).
+function feitAtual(c) {
+  return (typeof c.feitAtual === 'number' && !isNaN(c.feitAtual)) ? c.feitAtual : sorceryPts(c);
+}
+function adjFeit(d) {
+  const max = sorceryPts(S);
+  const v = Math.max(0, Math.min(99, feitAtual(S) + d));
+  S.feitAtual = (v === max) ? null : v;
+  save(); render();
+}
+function editFeit(v) {
+  if (v === '' || v == null) S.feitAtual = null;
+  else if (isNaN(+v)) return;
+  else { const n = Math.max(0, Math.min(99, Math.round(+v))); S.feitAtual = (n === sorceryPts(S)) ? null : n; }
+  save(); render();
 }
 function invocationsMax(c) {
   const sc = slotCols(c.classe);
@@ -9037,6 +9057,8 @@ function normDnd(c) {
   if (!c.valSubs || typeof c.valSubs !== 'object') c.valSubs = {};
   if (!c.racaAtr || typeof c.racaAtr !== 'object') c.racaAtr = {};
   if (!c.slotsUsados || typeof c.slotsUsados !== 'object') c.slotsUsados = {};
+  // Feitiçaria atual: ausente/inválido = null (cheio); número é mantido.
+  c.feitAtual = (typeof c.feitAtual === 'number' && !isNaN(c.feitAtual)) ? Math.max(0, Math.min(99, Math.round(c.feitAtual))) : null;
   if (typeof c.nivel !== 'number' || c.nivel < 1) c.nivel = 1;
   if (c.nivel > 20) c.nivel = 20;
   if (typeof c.xp !== 'number') c.xp = 0;
@@ -9153,9 +9175,10 @@ function doShortRest() {
 function doLongRest() {
   S.pv = S.pvMax; S.pvTemp = 0;
   S.slotsUsados = {};
+  S.feitAtual = null; // pontos de feitiçaria restaurados (cheio)
   S.dadosVidaUsados = Math.max(0, (S.dadosVidaUsados || 0) - Math.floor((S.nivel || 1) / 2));
   S.morteS = 0; S.morteF = 0;
-  logRoll('Descanso longo (8h)', 'PV restaurado (' + S.pv + '/' + S.pvMax + '), espaços de magia restaurados, metade dos Dados de Vida gastos recuperada.', '');
+  logRoll('Descanso longo (8h)', 'PV restaurado (' + S.pv + '/' + S.pvMax + '), espaços de magia restaurados' + (sorceryPts(S) > 0 ? ', pontos de feitiçaria restaurados (' + sorceryPts(S) + ')' : '') + ', metade dos Dados de Vida gastos recuperada.', '');
   save(); render();
 }
 function doCast(n, lv) {
@@ -10032,7 +10055,7 @@ function playHtml() {
     + `<div class="sess-rolls">${PLAYUI.btn('DND5E.doDeathSave()', '🎲 Rolar teste de morte')}</div>`);
   let h = `<div class="noprint"><div class="sess-grid">${PLAYUI.res({ ns: 'DND5E', kind: 'pv', titulo: 'PV', cur: S.pv || 0, max: pvMax(S), cor: '#D64545', adj: 'DND5E.playAdj', neg: '💥 Dano', pos: '✚ Cura', extra: (S.pvTemp || 0) > 0 ? ` <small>+${S.pvTemp} temp</small>` : '', note: 'O dano consome o PV temporário primeiro.' })}</div>`;
   const Dv = derivados();
-  h += PLAYUI.stats([['CA', acCalc(S)], ['Iniciativa', `${fmtMod(iniMod(S))}<br>${PLAYUI.btn('DND5E.doInit()', '🎲 Rolar', 1)}`], ['Deslocamento', String(deslocEff(S)).replace('.', ',') + ' m'], ['Percepção passiva', percPassiva(S) + DERIV.mark(Dv, 'percPass')], caster ? ['CD de magia', spellDC(S) + DERIV.mark(Dv, 'cd')] : null, caster ? ['Ataque de magia', fmtMod(spellAtk(S)) + DERIV.mark(Dv, 'atkMagia')] : null, ['Proficiência', fmtMod(derVal('bp')) + DERIV.mark(Dv, 'bp')], sorceryPts(S) > 0 ? ['Feitiçaria (máx.)', sorceryPts(S)] : null]);
+  h += PLAYUI.stats([['CA', acCalc(S)], ['Iniciativa', `${fmtMod(iniMod(S))}<br>${PLAYUI.btn('DND5E.doInit()', '🎲 Rolar', 1)}`], ['Deslocamento', String(deslocEff(S)).replace('.', ',') + ' m'], ['Percepção passiva', percPassiva(S) + DERIV.mark(Dv, 'percPass')], caster ? ['CD de magia', spellDC(S) + DERIV.mark(Dv, 'cd')] : null, caster ? ['Ataque de magia', fmtMod(spellAtk(S)) + DERIV.mark(Dv, 'atkMagia')] : null, ['Proficiência', fmtMod(derVal('bp')) + DERIV.mark(Dv, 'bp')], sorceryPts(S) > 0 ? ['Feitiçaria', feitAtual(S) + '/' + sorceryPts(S)] : null]);
   h += derDetailsHtml();
   if ((S.pv || 0) <= 0) h += morte;
   h += PLAYUI.card('⚔️ Recursos',
@@ -10048,7 +10071,7 @@ function playHtml() {
     if (pact && pact.total > 0) m += slotRow(`Magia de pacto (${pact.lv}º nível)`, 'pact', pact.total);
     if (uses) m += slotRow(`Usos de magia (máx. ${uses.maxLv}º)`, 'uses', uses.total);
     if (S.classe === 'INVESTIGADOR') m += '<p class="m">Rituais do grimório: sem espaços de magia — lançar não gasta usos.</p>';
-    if (sorceryPts(S) > 0) m += `<p class="m">Pontos de feitiçaria: máximo ${sorceryPts(S)} (a ficha não guarda o contador atual — controle à mão).</p>`;
+    if (sorceryPts(S) > 0) m += PLAYUI.row('Pontos de feitiçaria', `${feitAtual(S)}/${sorceryPts(S)} restantes — descanso longo restaura`, `<span class="sess-pips">${[-5, -1, 1, 5].map(d => PLAYUI.btn(`DND5E.adjFeit(${d})`, (d > 0 ? '+' : '−') + Math.abs(d), 1)).join('')}</span>`);
     m += (S.truques || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc('Truque · ' + (sp.esc || '')), PLAYUI.btn(`DND5E.doCast('${q(sp.n)}',0)`, '🪄 Lançar')) : ''; }).join('');
     m += (S.magias || []).map(n => { const sp = spellOf(n); return sp ? PLAYUI.row(esc(sp.n), esc(sp.lv + 'º nível · ' + (sp.esc || '')), PLAYUI.btn(`DND5E.doCast('${q(sp.n)}',${sp.lv})`, `🪄 Lançar (${sp.lv}º)`)) : ''; }).join('');
     h += PLAYUI.card('🪄 Magias', m || '<p class="m">Nenhuma magia aprendida.</p>');
@@ -10186,7 +10209,8 @@ function editPanelHtml() {
   const slots = spellSlots(S).filter(x => x.total > 0), pact = pactSlots(S), uses = spellUses(S);
   const slotInputs = slots.map(x => `<label class="u-f1">Espaços ${x.lv}º usados (de ${x.total})<input type="number" min="0" value="${(S.slotsUsados || {})[x.lv] || 0}" onchange="DND5E.editSlotUsed('${x.lv}',this.value)"></label>`).join('')
     + (pact ? `<label class="u-f1">Pacto usados (de ${pact.total} de ${pact.lv}º)<input type="number" min="0" value="${(S.slotsUsados || {}).pact || 0}" onchange="DND5E.editSlotUsed('pact',this.value)"></label>` : '')
-    + (uses ? `<label class="u-f1">Usos de magia usados (de ${uses.total})<input type="number" min="0" value="${(S.slotsUsados || {}).uses || 0}" onchange="DND5E.editSlotUsed('uses',this.value)"></label>` : '');
+    + (uses ? `<label class="u-f1">Usos de magia usados (de ${uses.total})<input type="number" min="0" value="${(S.slotsUsados || {}).uses || 0}" onchange="DND5E.editSlotUsed('uses',this.value)"></label>` : '')
+    + (sorceryPts(S) > 0 ? `<label class="u-f1">Pontos de feitiçaria atuais (máx. ${sorceryPts(S)}; vazio = cheio)<input type="number" min="0" value="${S.feitAtual == null ? '' : S.feitAtual}" placeholder="${sorceryPts(S)}" onchange="DND5E.editFeit(this.value)"></label>` : '');
   h += derDetailsHtml() + `<h3>Vida e combate</h3>
   <div class="row"><label class="u-f1">PV atual<input type="number" min="0" value="${S.pv || 0}" onchange="DND5E.editNum('pv',this.value,0,9999)"></label><label class="u-f1">PV máximo manual (vazio = calculado: ${pvMaxCalc(S)})<input type="number" min="0" value="${esc(S.pvMaxManual)}" onchange="DND5E.editManual('pvMaxManual',this.value)" placeholder="${pvMaxCalc(S)}"></label><label class="u-f1">PV temporários<input type="number" min="0" value="${S.pvTemp || 0}" onchange="DND5E.editNum('pvTemp',this.value,0,9999)"></label></div>
   <p class="m">PV máximo em uso: ${S.pvMax}. O calculado usa o valor fixo do dado de vida — se você rolou o PV por nível ou tem talento de vida (ex.: Robusto), registre o total no campo manual; apague o campo para voltar ao calculado.</p>
@@ -10452,7 +10476,7 @@ return {
   toggleSkill, addSpell, rmSpell, toggleInvoc, toggleInfusao, toggleValSub, toggleTalent, featsForRace, toggleRecompensa, rewardsAll, rewardOf,
   rollAtr, applyRolled, setStandardArray, setPointBuy, addArma, rmArma, setArmor, addEq, rmEq, adjEq,
   toggleCond, rst, go, goTab, fin, edt, setQ, catHtml, mgCatHtml, skCatHtml,
-  toggleEdit, togglePlay, playHtml, playAdj, getPlay: () => PLAY, editBase, adjBase, adjBonusRacial, editRace, editSubrace, editClass, editSubclass, editBg, editNivel, editManual, editNum, editSkill, editExpertise, editSave, editSaveReset, editCastAtr, editArmor, editSlotUsed, editPanelHtml,
+  toggleEdit, togglePlay, playHtml, playAdj, adjFeit, editFeit, feitAtual, getPlay: () => PLAY, editBase, adjBase, adjBonusRacial, editRace, editSubrace, editClass, editSubclass, editBg, editNivel, editManual, editNum, editSkill, editExpertise, editSave, editSaveReset, editCastAtr, editArmor, editSlotUsed, editPanelHtml,
   doD20, doStat, doSave, doSkill, doInit, doAttack, doDeathSave, doShortRest, doLongRest, doCast, adjPv, adjPvTemp, adjXp, levelUp,
   render, dnd5eview, dnd5elist, renderSheet, save, monstersView, monsterOf, monBlock, mdOpen, mdClose, mdSet, mdSetAtr, mdSetOv, mdSave, mdRm, mdQuick, bestDndExport, bestDndImportFile, bestDndImportJson, getBestDnd,
   modAtr, profBonus, raceAtr, atrEff, modEff, skillMod, skillTrained, skillExpertise, saveProf, saveBonus, castAtr, hitDie, hitDieFixed, pvMax, pvMaxCalc, armorOf, acCalc, acCalcBase, cargaMax, cargaMaxCalc, deslocEff, iniMod, spellDC, spellAtk, percPassiva, DER_FIELDS, derCalc, derivados, derVal, derSet, derReset, bpEff, classSkillChoice, spellSlots, pactSlots, cantripsMax, spellsKnownMax, sorceryPts, invocationsMax, infusionsMax, preparedMax, classSpells, valCol, spellUses, ritualLevel, valSubsMax, valSubsFor,
@@ -11352,8 +11376,8 @@ function togglePlay() { PLAY = !PLAY; if (PLAY) PEDIT = false; render(); }
 // toggleCond/adjCondVal, toggleShield, rolagens) via motor compartilhado
 // PLAYUI — nenhuma fórmula paralela. Impressão intacta: tudo dentro de
 // .noprint e goTab sai do Jogar (a impressão percorre as abas). Espaços de
-// magia são só exibição (não há editSlotUsed aqui): o gasto é ao lançar
-// (doCast) e a recuperação é no descanso (doRest).
+// magia: gastar/recuperar à mão por círculo (editSlotUsed, mesmo
+// S.slotsUsados do doCast), além do gasto ao lançar e do descanso.
 function playAdj(kind, sign) { adjPv(sign * PLAYUI.amt('PF2E', kind)); }
 function playHtml() {
   const q = n => esc(String(n ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
@@ -11370,8 +11394,8 @@ function playHtml() {
   }
   if ((S.armas || []).length) h += PLAYUI.card('⚔️ Ataques', S.armas.map((a, i) => PLAYUI.row(esc(a.n), esc([a.cat, a.dano ? 'Dano ' + a.dano : '', a.tracos].filter(Boolean).join(' · ')), PLAYUI.btn(`PF2E.doAttack(${i})`, '⚔️ Atacar'))).join(''));
   if (caster || (S.truques || []).length || (S.magias || []).length || (S.foco || []).length) {
-    let m = slots.map(s => { const used = (S.slotsUsados || {})[s.lv] || 0; return PLAYUI.row(`Espaços de ${s.lv}º nível`, `${Math.max(0, s.total - used)}/${s.total} restantes`, ''); }).join('');
-    if (slots.length) m += '<p class="m">Os espaços são gastos ao lançar e recuperados no descanso.</p>';
+    let m = slots.map(s => { const used = (S.slotsUsados || {})[s.lv] || 0; return PLAYUI.row(`Espaços de ${s.lv}º nível`, `${Math.max(0, s.total - used)}/${s.total} restantes${used > s.total ? ` (${used} usados, acima do total)` : ''}`, `<span class="sess-pips">${PLAYUI.btn(`PF2E.editSlotUsed(${s.lv},${Math.max(0, used - 1)})`, 'Recuperar', 1)}${PLAYUI.btn(`PF2E.editSlotUsed(${s.lv},${used + 1})`, 'Gastar', 1)}</span>`); }).join('');
+    if (slots.length) m += '<p class="m">Gastar/Recuperar ajusta à mão; lançar também gasta e o descanso restaura tudo.</p>';
     if (hasFocus(S) || (S.foco || []).length) {
       // Pips de foco via setF('focoUsado', …): tocar no pip i deixa i+1
       // pontos; tocar de novo no último cheio gasta um.
@@ -11433,6 +11457,16 @@ function editPvMaxManual(v) {
 function editNum(k, v, min, max) {
   if (v === '' || v == null || isNaN(+v)) return;
   S[k] = Math.max(min, Math.min(max, Math.round(+v)));
+  save(); render();
+}
+// Espaços de magia usados por círculo (2026-12-19, fechamento do Modo
+// Jogar): mesmo campo S.slotsUsados do doCast/doRest, ajuste livre
+// (regra de João) — pode passar do total sem apagar nada; a exibição
+// mostra 0 restantes e o usado real. Descanso zera (doRest).
+function editSlotUsed(k, v) {
+  if (v === '' || v == null || isNaN(+v)) return;
+  if (!S.slotsUsados || typeof S.slotsUsados !== 'object') S.slotsUsados = {};
+  S.slotsUsados[k] = Math.max(0, Math.min(99, Math.round(+v)));
   save(); render();
 }
 function selOpts(list, cur, fn) {
@@ -11508,6 +11542,9 @@ function editPanelHtml() {
   const PROFS = [['Fortitude', 'Fortitude', saveRank(semOv, 'Fortitude')], ['Reflexos', 'Reflexos', saveRank(semOv, 'Reflexos')], ['Vontade', 'Vontade', saveRank(semOv, 'Vontade')], ['Percepcao', 'Percepção', perceptionRank(semOv)], ['Armadura', 'Armadura', armorProfRank(semOv)], ['Magia', 'Magias (CD/ataque)', spellRank(semOv)]];
   h += `<h3>Proficiências da classe</h3><p class="m">Por padrão vêm da classe. Escolha uma graduação para fixar manualmente (progressões de nível, talentos, regra da casa); volte para “da classe” para desfazer.</p>`
     + PROFS.map(([k, nome, daClasse]) => { const ov = profOvRank(S, k); return `<div class="row"><span class="u-f1">${nome}</span><select onchange="PF2E.editProf('${k}',this.value)" aria-label="Proficiência em ${nome}"><option value=""${ov === null ? ' selected' : ''}>da classe (${PF2E_RANKS[daClasse]})</option>${PF2E_RANKS.map((rn, i) => `<option value="${i}"${ov === i ? ' selected' : ''}>${rn} (manual)</option>`).join('')}</select></div>`; }).join('');
+  // Espaços de magia usados (ajuste livre, mesmo campo da sessão)
+  const slotList = spellSlots(S);
+  if (slotList.length) h += `<h3>Espaços de magia usados</h3><div class="row">` + slotList.map(x => `<label class="u-f1">${x.lv}º nível usados (de ${x.total})<input type="number" min="0" value="${(S.slotsUsados || {})[x.lv] || 0}" onchange="PF2E.editSlotUsed(${x.lv},this.value)"></label>`).join('') + `</div><p class="m">Ajuste livre: pode passar do total (decisão da mesa); o descanso zera os usados.</p>`;
   // Vida
   h += `<h3>Vida</h3>
   <div class="row"><label class="u-f1">PV máximo manual (vazio = calculado: ${pvMaxCalc(S)})<input type="number" min="1" value="${esc(S.pvMaxManual)}" onchange="PF2E.editPvMaxManual(this.value)" placeholder="${pvMaxCalc(S)}"></label>
@@ -11724,7 +11761,7 @@ return {
   setSkillRank, toggleClassFeat, toggleAncFeat, toggleSkillFeat, toggleGenFeat, toggleArchFeat, setArchetype,
   addSpell, rmSpell, addWeapon, rmArma, setArmor, setShield, toggleShield, addEq, rmEq, adjEq,
   toggleCond, adjCondVal, rst, go, goTab, fin, edt, setQ, catHtml, mgCatHtml, skCatHtml, ftCatHtml,
-  toggleEdit, togglePlay, playHtml, playAdj, derSet, derReset, derVal, derivados, derCalc, derFields, DER_FIELDS, getPlay: () => PLAY, editPanelHtml, editAtr, adjAtr, editBoost, editNivel, editAncestry, editClass, editBg, editArchetype, editFlaw, editKeyPick, editProf, editPvMaxManual, editNum,
+  toggleEdit, togglePlay, playHtml, playAdj, derSet, derReset, derVal, derivados, derCalc, derFields, DER_FIELDS, getPlay: () => PLAY, editPanelHtml, editAtr, adjAtr, editBoost, editNivel, editAncestry, editClass, editBg, editArchetype, editFlaw, editKeyPick, editProf, editPvMaxManual, editNum, editSlotUsed,
   doD20, doStat, doSave, doSkill, doPerception, doInit, doAttack, doRecovery, doRest, doCast, adjPv, adjXp, levelUp,
   render, pf2eview, pf2elist, renderSheet, save,
   criaturasView, criaturaOf, pf2eBlock, cdOpen, cdClose, cdSet, cdSetAtr, cdSave, cdRm, cdQuick, bestPfExport, bestPfImportFile, bestPfImportJson, getBestPf, setCQ: (q, src, nv, tr) => { cq = q || ''; cSrc = src || ''; cNv = nv || ''; cTr = tr || ''; },
@@ -17446,6 +17483,40 @@ const VCONTENT = (() => {
     logRoll(cur, roller.last.note);
     persist();
   }
+  // Ativar poder de Disciplina (2026-12-19, fechamento do Modo Jogar).
+  // Não existia ativação no app: espelha a mecânica que já existe — a
+  // Checagem de Sangue do rolador (rouse, com rerrolagem pela Potência
+  // quando o nível do poder é coberto) + registro no log da ficha
+  // (rollLogV, que a sessão exibe). Custo lido do texto do catálogo:
+  // só os casos exatos rolam sozinhos ("Uma/Duas Checagens de Sangue",
+  // "Gratuito", "Nenhum custo adicional"); custo variável/condicional
+  // (ex.: "Uma ou mais…", "Gratuito ou uma…", "por cena") NÃO inventa
+  // rolagem — a tela oferece ativar sem Checagem ou com 1, e o log
+  // registra o custo como está no livro. Parada de Dados do poder é
+  // citada no log; a rolagem da parada continua no rolador (a
+  // Dificuldade/alvo é da mesa, o app não decide).
+  function powerCostChecks(p) {
+    const c = String((p && p.custo) || '').trim();
+    if (c === 'Uma Checagem de Sangue') return 1;
+    if (c === 'Duas Checagens de Sangue') return 2;
+    if (/^Gratuito($| \(mas)/.test(c) || /^Nenhum custo adicional/.test(c)) return 0;
+    return null;
+  }
+  function activatePower(i, checksOpt) {
+    if (!ok()) return; normalize(cur);
+    const x = cur.powers[i]; if (!x) return;
+    const p = powerOf(x.d, x.n);
+    const parsed = p ? powerCostChecks(p) : null;
+    const checks = (checksOpt === 0 || checksOpt === 1 || checksOpt === 2) ? checksOpt : (parsed == null ? 0 : parsed);
+    const custoTxt = p && p.custo ? p.custo : 'sem custo no catálogo';
+    let msg = 'Poder ativado: ' + x.n + ' (' + x.d + (p ? ' nível ' + p.nivel : ', fora do catálogo') + ') — custo: ' + custoTxt + '.';
+    if (p && p.parada) msg += ' Parada de Dados: ' + p.parada + ' (role no rolador).';
+    if (parsed == null && checksOpt == null) msg += ' Custo variável/condicional: nenhuma Checagem rolada automaticamente.';
+    if (checks > 0) msg += ' ' + checks + ' Checagem(ns) de Sangue a seguir.';
+    logRoll(cur, msg);
+    if (checks > 0) { for (let k = 0; k < checks; k++) rouse(p ? p.nivel : 0); }
+    else { roller.last = { note: msg, normal: [], hunger: [], successes: 0, win: true }; persist(); }
+  }
   function compulsion() {
     if (!ok()) return; normalize(cur);
     const r = d10();
@@ -17837,11 +17908,46 @@ const VCONTENT = (() => {
       '<div class="bar"><button type="button" class="btn ghost" onclick="VCONTENT.spendXp()">Gastar ' + cost + ' XP</button></div></div>';
   }
 
+  // Poderes na sessão: só os que o personagem já tem, linhas compactas
+  // recolhíveis (descrição ao expandir) com botão de ativar
+  // (activatePower). Rituais/Fórmulas próprios entram como referência
+  // recolhível, sem ativação automática (parada própria, não modelada).
+  function sessionPowers(c) {
+    normalize(c);
+    let h = '<h2>Poderes de Disciplina</h2>';
+    if (!c.powers.length) h += '<p class="lead">Nenhum poder escolhido no catálogo. Os poderes em texto livre das disciplinas continuam valendo.</p>';
+    h += c.powers.map((x, i) => {
+      const p = powerOf(x.d, x.n);
+      const dots = discDots(c, x.d);
+      const aviso = p && p.nivel > dots ? chip('acima dos pontos (' + dots + ')') : '';
+      const card = p ? powerCard(x.d, p, aviso) :
+        '<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">' + esc(x.n) + '</span>' + chip(x.d) + chip('fora do catálogo') + '</summary><div class="acc-body"><p>Poder mantido como está.</p></div></details>';
+      const parsed = p ? powerCostChecks(p) : null;
+      const btns = parsed === 1 ? '<button type="button" class="btn" onclick="VCONTENT.activatePower(' + i + ')">🩸 Ativar (1 Checagem de Sangue)</button>'
+        : parsed === 2 ? '<button type="button" class="btn" onclick="VCONTENT.activatePower(' + i + ')">🩸 Ativar (2 Checagens de Sangue)</button>'
+        : parsed === 0 ? '<button type="button" class="btn" onclick="VCONTENT.activatePower(' + i + ')">▶️ Ativar (gratuito)</button>'
+        : '<button type="button" class="btn" onclick="VCONTENT.activatePower(' + i + ',0)">▶️ Ativar sem Checagem</button>' +
+          '<button type="button" class="btn ghost" onclick="VCONTENT.activatePower(' + i + ',1)">🩸 Ativar + 1 Checagem</button>' +
+          '<span class="m">custo variável/condicional — confira no poder</span>';
+      return card + '<div class="sess-rolls" style="margin:4px 0 10px">' + btns + '</div>';
+    }).join('');
+    const refList = (titulo, campo, lookup, cardFn) => !c[campo].length ? '' :
+      '<h3>' + titulo + '</h3>' + c[campo].map(x => { const it = lookup(x.n); return it ? cardFn(it) :
+        '<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">' + esc(x.n) + '</span>' + chip('fora do catálogo') + '</summary><div class="acc-body"><p>Mantido como está.</p></div></details>'; }).join('');
+    h += refList('Rituais de Feitiçaria de Sangue', 'rituais', ritualOf, r =>
+      '<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">' + esc(r.n) + '</span>' + chip('Nível ' + r.nivel) + '</summary><div class="acc-body">' +
+      meta([['Ingredientes', r.ingredientes], ['Processo', r.processo], ['Página', r.pagina ? String(r.pagina) : '']]) +
+      '<p>' + esc(r.descricao) + '</p></div></details>');
+    h += refList('Alquimia Sangue-Ralo — Fórmulas', 'formulas', formulaOf, f =>
+      '<details class="acc"><summary><span class="acc-arrow"></span><span class="acc-name">' + esc(f.n) + '</span>' + chip('Nível ' + f.nivel) + (f.custo ? chip(f.custo) : '') + '</summary><div class="acc-body">' +
+      meta([['Custo de Ativação', f.custo], ['Ressonância', f.ressonancia], ['Duração', f.duracao], ['Página', f.pagina ? String(f.pagina) : '']]) +
+      '<p>' + esc(f.descricao) + '</p></div></details>');
+    return h;
+  }
+
   // Modo Jogar — tela de sessão (PLAYUI compartilhado): stats-chave +
-  // stateSection (rolador/Fome/caixas já livres em Jogar) + powersSection
-  // como referência (catálogo/add/remove somem pelo CSS .play do VEDIT).
-  // Sem função de ativar poder: não existe uma no app — Checagem de Sangue
-  // continua no rolador da stateSection. Marcas hp/wp são 0 livre,
+  // stateSection (rolador/Fome/caixas já livres em Jogar) + sessionPowers
+  // (só os poderes próprios, com ativar). Marcas hp/wp são 0 livre,
   // 1 superficial, 2 agravado; o máximo em uso vem do VEDIT
   // (ensureBoxes = max manual ou calculado, sem truncar marcas excedentes).
   function sessionHtml(c) {
@@ -17863,7 +17969,7 @@ const VCONTENT = (() => {
     ]);
     if (typeof VEDIT !== 'undefined' && VEDIT.derDetails) h += '<div class="card sess-card">' + VEDIT.derDetails(c, 'Potência do Sangue e Remorso') + '</div>';
     h += stateSection(c);
-    h += powersSection(c);
+    h += sessionPowers(c);
     // rollLogV guarda strings; PLAYUI.log espera {label,res,crit}.
     h += PLAYUI.log((c.rollLogV || []).map(t => ({ label: 'Rolagem', res: t })));
     return h + '</div>';
@@ -17890,7 +17996,7 @@ const VCONTENT = (() => {
     softClan, softPredator, softPredChoice, reapplyPredator,
     addPower, delPower, addNamed, delNamed, addVant, delVant, vantDots,
     setField, setDominio, setXpTotal, setXpSpent, spendXp, setRoller, setXpSel, setQ,
-    rollPool, rerollWP, rouse, remorse, compulsion,
+    rollPool, rerollWP, rouse, remorse, compulsion, activatePower, powerCostChecks, sessionPowers,
     _roller: () => roller, _setRoller: r => { roller = Object.assign(roller, r); },
     _wizWarn: () => wizWarn,
   };
