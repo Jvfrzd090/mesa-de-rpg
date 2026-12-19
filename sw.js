@@ -7,14 +7,19 @@
 // - Navegações: network-first (versão nova sempre vence), fallback p/ o
 //   index em cache (offline abre o app; fichas locais vivem no localStorage).
 // - Estáticos da mesma origem (ícones, manifesto, privacidade): cache-first.
+// - Banners da home (banners/, nome com hash de conteúdo): cache-first num
+//   cache estável próprio, que sobrevive às trocas de versão do app —
+//   banner já visto não baixa de novo a cada publicação; banner novo tem
+//   hash novo no nome, então nunca serve imagem velha.
 // - NUNCA cacheia: outra origem (Supabase API/auth/realtime, Google Fonts),
 //   métodos != GET, requisições com Range. Compartilhar/convite (?ficha=,
 //   ?convite=) são navegações: a resposta é o index, guardada sob a chave
 //   fixa './index.html' — token/código nunca vira chave de cache.
 'use strict';
 
-var VERSION = '73096a696d6a';
+var VERSION = '8f04be8b9674';
 var CACHE = 'mechamaru-' + VERSION;
+var BANNER_CACHE = 'mechamaru-banners-v1';
 var SHELL = [
   './',
   './index.html',
@@ -42,7 +47,7 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (nomes) {
       return Promise.all(nomes.map(function (nome) {
-        if (nome.indexOf('mechamaru-') === 0 && nome !== CACHE) {
+        if (nome.indexOf('mechamaru-') === 0 && nome !== CACHE && nome !== BANNER_CACHE) {
           return caches.delete(nome);
         }
         return null;
@@ -88,13 +93,17 @@ self.addEventListener('fetch', function (event) {
   }
 
   // Estáticos da mesma origem: cache-first, rede preenche o que faltar.
+  // Banners vão para o cache estável (sobrevive à troca de versão).
+  var cacheAlvo = /\/banners\//.test(url.pathname) ? BANNER_CACHE : CACHE;
   event.respondWith(
-    caches.match(req).then(function (guardado) {
+    caches.open(cacheAlvo).then(function (cache) {
+      return cache.match(req);
+    }).then(function (guardado) {
       if (guardado) return guardado;
       return fetch(req).then(function (resp) {
         if (resp && resp.ok && resp.type === 'basic') {
           var copia = resp.clone();
-          caches.open(CACHE).then(function (cache) {
+          caches.open(cacheAlvo).then(function (cache) {
             return cache.put(req, copia);
           }).catch(function () { /* cota */ });
         }
