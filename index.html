@@ -405,7 +405,18 @@ input,select{min-height:44px}
 :root[data-sys="fm"] .fm-exp .btn.on{background:var(--fm);color:#fff;border-color:var(--fm)}
 :root[data-sys="fm"][data-theme="dark"] .fm-exp .btn.on{color:#1a1a1a}
 :root[data-sys="fm"] .fm-exp .fm-bar{background:var(--rs)}
-:root[data-sys="fm"] .fm-exp-toggle{border:2px solid var(--fm);border-radius:12px;padding:10px;background:var(--rs);margin-top:10px}
+/* Caixa opt-in da expansão (print João 2026-12-21): o texto inteiro vivia
+   dentro de um <label>, herdando o rótulo global em caixa alta; agora só o
+   interruptor é label e o corpo é parágrafo normal, compacto e legível. */
+:root[data-sys="fm"] .fm-exp-toggle{border:1.5px solid var(--ln);border-radius:12px;padding:12px 14px;background:var(--pn);margin-top:12px}
+:root[data-sys="fm"] .fm-exp-toggle.on{border-color:var(--fm);background:var(--rs)}
+:root[data-sys="fm"] .fm-exp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+:root[data-sys="fm"] .fm-exp-tit{font-size:1rem;line-height:1.35;color:var(--ink);min-width:0}
+:root[data-sys="fm"] .fm-exp-switch{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:2px 0 2px 6px;cursor:pointer;text-transform:none;letter-spacing:0}
+:root[data-sys="fm"] .fm-exp-estado{font-size:.85rem;font-weight:700;color:var(--mut);white-space:nowrap}
+:root[data-sys="fm"] .fm-exp-toggle.on .fm-exp-estado{color:var(--fm)}
+:root[data-sys="fm"] .fm-exp-txt{margin:8px 0 0;font-size:.92rem;line-height:1.5;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400}
+:root[data-sys="fm"] .fm-exp-nota{color:var(--mut);font-size:.86rem}
 :root[data-sys="fm"] .fm-exp-hero{display:flex;gap:14px;align-items:center;background-color:#a30d24;background-image:radial-gradient(circle at 100% 50%,transparent 20%,rgba(255,255,255,.12) 21%,rgba(255,255,255,.12) 34%,transparent 35%,transparent),radial-gradient(circle at 50% 100%,transparent 20%,rgba(255,255,255,.12) 21%,rgba(255,255,255,.12) 34%,transparent 35%,transparent),radial-gradient(circle at 0% 50%,transparent 20%,rgba(255,255,255,.12) 21%,rgba(255,255,255,.12) 34%,transparent 35%,transparent),radial-gradient(circle at 50% 0%,transparent 20%,rgba(255,255,255,.12) 21%,rgba(255,255,255,.12) 34%,transparent 35%,transparent);background-size:48px 24px;border-top:4px solid #c9a227;border-bottom:2px solid #1f2a5c;border-radius:12px;padding:14px 16px;margin:10px 0;color:#fff}
 :root[data-sys="fm"] .fm-exp-kanji{font-family:var(--disp);font-size:2.2rem;line-height:1;writing-mode:vertical-rl;color:rgba(255,255,255,.92);letter-spacing:.1em}
 :root[data-sys="fm"] .fm-exp-kicker{display:block;font:700 .78rem var(--body);letter-spacing:.14em;text-transform:uppercase;color:#ffd98a;margin-bottom:4px}
@@ -4226,9 +4237,9 @@ function wstepFicha() {
 function wview() {
   const s = S.step;
   const body = [wstepName, wstepOcu, wstepCar, wstepEq, wstepMag, wstepFicha][s]();
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Malditos Goblins</h1><p class="hero-sub">Um RPG de goblins burrinhos que morrem o tempo todo — e voltam.</p></div><button onclick="MG.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
-  <nav>${MG_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="MG.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
-  <div class="row u-mt8"><button onclick="MG.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="MG.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Malditos Goblins</h1><p class="hero-sub">Um RPG de goblins burrinhos que morrem o tempo todo — e voltam.</p></div><button type="button" class="btn ghost wiz-nova" onclick="MG.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
+  <nav class="wiz-steps">${MG_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="MG.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="MG.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="MG.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -5246,9 +5257,9 @@ function wview() {
   const s = S.step;
   const body = [wstepRaca, wstepClasse, wstepAnt, wstepAtr, wstepEq, wstepFicha][s]();
   const nameCard = s === 0 ? `<div class="card"><h3>Nome</h3><div class="row"><label class="u-f1">Nome do caçador<input value="${esc(S.nome)}" onchange="HH.setF('nome',this.value)" placeholder="Ex.: Tanjiro"></label></div></div>` : '';
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Hashira Handbook</h1><p class="hero-sub">Caçadores de demônios no universo de Kimetsu no Yaiba — Respirações, Kekkijutsu e a luta contra Muzan.</p></div><button onclick="HH.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
-  <nav>${HH_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="HH.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
-  <div class="row u-mt8"><button onclick="HH.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="HH.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Hashira Handbook</h1><p class="hero-sub">Caçadores de demônios no universo de Kimetsu no Yaiba — Respirações, Kekkijutsu e a luta contra Muzan.</p></div><button type="button" class="btn ghost wiz-nova" onclick="HH.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
+  <nav class="wiz-steps">${HH_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="HH.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="HH.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="HH.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -6407,9 +6418,9 @@ function wview() {
   const s = S.step;
   const body = [wstepPapel, wstepLife, wstepAtr, wstepSk, wstepEq, wstepFicha][s]();
   const nameCard = s === 0 ? `<div class="card"><h3>Nome</h3><div class="row"><label class="u-f1">Nome do edgerunner<input value="${esc(S.nome)}" onchange="CBR.setF('nome',this.value)" placeholder="Ex.: V"></label></div></div>` : '';
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Cyberpunk RED</h1><p class="hero-sub">Night City, 2045 — o Tempo do Vermelho. Edgerunners, chrome e atitude.</p></div><button onclick="CBR.rst()">Nova ficha</button></div>
-  <nav>${CBR_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="CBR.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
-  <div class="row u-mt8"><button onclick="CBR.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="CBR.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Cyberpunk RED</h1><p class="hero-sub">Night City, 2045 — o Tempo do Vermelho. Edgerunners, chrome e atitude.</p></div><button type="button" class="btn ghost wiz-nova" onclick="CBR.rst()">Nova ficha</button></div>
+  <nav class="wiz-steps">${CBR_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="CBR.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="CBR.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="CBR.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -7483,9 +7494,9 @@ function wview() {
   const s = S.step;
   const body = [wstepRace, wstepClass, wstepOrigin, wstepAtr, wstepSkills, wstepEq, wstepFicha][s]();
   const nameCard = s === 0 ? `<div class="card"><h3>Nome</h3><div class="row"><label class="u-f1">Nome do herói<input value="${esc(S.nome)}" onchange="T20.setF('nome',this.value)" placeholder="Ex.: Rhogar"></label></div></div>` : '';
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Tormenta 20</h1><p class="hero-sub">Arton — um mundo de deuses, monstros e a Tormenta.</p></div><button onclick="T20.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
-  <nav>${T20_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="T20.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
-  <div class="row u-mt8"><button onclick="T20.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="T20.go(${Math.min(6, s + 1)})" ${s === 6 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Tormenta 20</h1><p class="hero-sub">Arton — um mundo de deuses, monstros e a Tormenta.</p></div><button type="button" class="btn ghost wiz-nova" onclick="T20.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
+  <nav class="wiz-steps">${T20_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="T20.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="T20.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="T20.go(${Math.min(6, s + 1)})" ${s === 6 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -9775,9 +9786,9 @@ function wview() {
   const s = S.step;
   const body = [wstepRace, wstepClass, wstepBg, wstepAtr, wstepSkills, wstepEq, wstepFicha][s]();
   const nameCard = s === 0 ? `<div class="card"><h3>Nome</h3><div class="row"><label class="u-f1">Nome do personagem<input value="${esc(S.nome)}" onchange="DND5E.setF('nome',this.value)" placeholder="Ex.: Elminster"></label></div></div>` : '';
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>D&amp;D 5e</h1><p class="hero-sub">O jogo de RPG mais famoso do mundo — masmorras, dragões e dados de vinte lados.</p></div><button onclick="DND5E.rst()">Nova ficha</button></div>
-  <nav>${DND_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="DND5E.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
-  <div class="row u-mt8"><button onclick="DND5E.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="DND5E.go(${Math.min(6, s + 1)})" ${s === 6 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>D&amp;D 5e</h1><p class="hero-sub">O jogo de RPG mais famoso do mundo — masmorras, dragões e dados de vinte lados.</p></div><button type="button" class="btn ghost wiz-nova" onclick="DND5E.rst()">Nova ficha</button></div>
+  <nav class="wiz-steps">${DND_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="DND5E.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="DND5E.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="DND5E.go(${Math.min(6, s + 1)})" ${s === 6 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -11224,9 +11235,9 @@ function wview() {
   const s = S.step;
   const body = [wstepAnc, wstepClass, wstepBg, wstepAtr, wstepSkills, wstepSpells, wstepEq, wstepFicha][s]();
   const nameCard = s === 0 ? `<div class="card"><h3>Nome</h3><div class="row"><label class="u-f1">Nome do personagem<input value="${esc(S.nome)}" onchange="PF2E.setF('nome',this.value)" placeholder="Ex.: Valeros"></label></div></div>` : '';
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Pathfinder 2e</h1><p class="hero-sub">A segunda edição do jogo de fantasia heroica — ancestralidades, classes, talentos e magias no mundo de Golarion.</p></div><button onclick="PF2E.rst()">Nova ficha</button></div>
-  <nav>${PF2E_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="PF2E.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
-  <div class="row u-mt8"><button onclick="PF2E.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="PF2E.go(${Math.min(7, s + 1)})" ${s === 7 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Pathfinder 2e</h1><p class="hero-sub">A segunda edição do jogo de fantasia heroica — ancestralidades, classes, talentos e magias no mundo de Golarion.</p></div><button type="button" class="btn ghost wiz-nova" onclick="PF2E.rst()">Nova ficha</button></div>
+  <nav class="wiz-steps">${PF2E_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="PF2E.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${nameCard}${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="PF2E.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="PF2E.go(${Math.min(7, s + 1)})" ${s === 7 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -12952,7 +12963,15 @@ function wstepIdent() {
   <label>Ligações<textarea onchange="FM.setF('asp.li',this.value)">${esc(S.asp.li)}</textarea></label>
   <label>Complicações<textarea onchange="FM.setF('asp.co',this.value)">${esc(S.asp.co)}</textarea></label>
   <label>Domínio inato<textarea onchange="FM.setF('asp.dm',this.value)" placeholder="O domínio inato do personagem (se houver)">${esc(S.asp.dm)}</textarea></label>
-  <div class="fm-exp-toggle"><label class="at"><input type="checkbox" ${S.exp ? 'checked' : ''} onchange="FM.setF('exp',this.checked)"> <span class="u-f1"><b>Expansão: Caçadores &amp; Demônios</b> <span class="fm-tag">Demon Slayer · era Taisho</span><br><span class="m">Ativa as origens Caçador de Oni e Oni, os Dons Únicos, as Respirações com suas formas, os Despertares, as Nichirins e as regras da expansão (0.1c). Com a expansão ativa, só as origens e especializações da expansão aparecem nas escolhas da criação. Aptidões não existem na expansão: Caçadores usam Técnicas de Respiração e Onis, Kekkijutsu. A estética da ficha muda para o Japão da era Taisho. Opt-in por ficha: desligada, a ficha continua exatamente como antes.</span></span></label></div>${S.exp ? `<label>A Chama <span class="fm-tag">Fã</span> — pelo que o Caçador luta<textarea onchange="FM.setF('chama',this.value)" placeholder="Frase do Vínculo (Adaptando C&D)">${esc(S.chama)}</textarea></label>` : ''}</div>`;
+  <div class="fm-exp-toggle${S.exp ? ' on' : ''}">
+    <div class="fm-exp-head">
+      <div class="fm-exp-tit"><b>Expansão: Caçadores &amp; Demônios</b> <span class="fm-tag">Demon Slayer · era Taisho</span></div>
+      <label class="fm-exp-switch"><span class="fm-exp-estado">${S.exp ? 'Ativada' : 'Desativada'}</span><input type="checkbox" aria-label="Ativar expansão Caçadores e Demônios" ${S.exp ? 'checked' : ''} onchange="FM.setF('exp',this.checked)"></label>
+    </div>
+    <p class="fm-exp-txt">Ativa as origens Caçador de Oni e Oni, os Dons Únicos, as Respirações com suas formas, os Despertares, as Nichirins e as regras da expansão (0.1c).</p>
+    <p class="fm-exp-txt">Com a expansão ativa, só as origens e especializações da expansão aparecem nas escolhas da criação. Aptidões não existem na expansão: Caçadores usam Técnicas de Respiração e Onis, Kekkijutsu. A estética da ficha muda para o Japão da era Taisho.</p>
+    <p class="fm-exp-txt fm-exp-nota">Opt-in por ficha: desligada, a ficha continua exatamente como antes.</p>
+  </div>${S.exp ? `<label>A Chama <span class="fm-tag">Fã</span> — pelo que o Caçador luta<textarea onchange="FM.setF('chama',this.value)" placeholder="Frase do Vínculo (Adaptando C&D)">${esc(S.chama)}</textarea></label>` : ''}</div>`;
 }
 function wstepAtrOri() {
   const c = calc(), o = c.o;
@@ -13123,9 +13142,9 @@ function grpOpts(L, sel) {
 function wview() {
   const s = S.step;
   const body = [wstepIdent, wstepAtrOri, wstepEsp, wstepEq, wstepTec, wstepFim][s]();
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Feiticeiros & Maldições</h1><p class="hero-sub">Jujutsu Kaisen — feiticeiros, maldições e energia amaldiçoada.</p></div><button onclick="FM.rst()">Nova ficha</button></div>${S.exp ? expHero() : ''}
-  <nav>${FM_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="FM.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
-  <div class="row u-mt8"><button onclick="FM.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="FM.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Feiticeiros & Maldições</h1><p class="hero-sub">Jujutsu Kaisen — feiticeiros, maldições e energia amaldiçoada.</p></div><button type="button" class="btn ghost wiz-nova" onclick="FM.rst()">Nova ficha</button></div>${S.exp ? expHero() : ''}
+  <nav class="wiz-steps">${FM_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="FM.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="FM.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="FM.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function syncExpTheme(on) { const d = document.documentElement; if (d && d.dataset) { if (on) d.dataset.fmexp = '1'; else delete d.dataset.fmexp; } }
 function render() {
@@ -14764,9 +14783,9 @@ function wstepEq() {
 function wview() {
   const s = S.step;
   const body = [wstepName, wstepCar, wstepAt, wstepSk, wstepTal, wstepEq][s]();
-  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Alien RPG</h1><p class="hero-sub">No espaço, ninguém pode ouvir você gritar — estresse, pânico e xenomorfos.</p></div><button onclick="ALIEN.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
-  <nav>${AL_STEPS.map((n, i) => `<button class="${i === s ? 'on' : ''}" onclick="ALIEN.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
-  <div class="row u-mt8"><button onclick="ALIEN.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button onclick="ALIEN.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
+  return `<div class="top hero"><div class="hero-tx"><span class="hero-kicker">Criador de fichas</span><h1>Alien RPG</h1><p class="hero-sub">No espaço, ninguém pode ouvir você gritar — estresse, pânico e xenomorfos.</p></div><button type="button" class="btn ghost wiz-nova" onclick="ALIEN.rst()">${RSTARM ? 'Confirmar nova ficha? (apaga esta)' : 'Nova ficha'}</button></div>
+  <nav class="wiz-steps">${AL_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === s ? 'on' : i < s ? 'past' : ''}" onclick="ALIEN.go(${i})">${i + 1}. ${n}</button>`).join('')}</nav>${body}
+  <div class="row u-mt8 wiz-navrow"><button type="button" class="btn ghost wiz-navbtn" onclick="ALIEN.go(${Math.max(0, s - 1)})" ${s === 0 ? 'disabled' : ''}>← Voltar</button><button type="button" class="btn wiz-navbtn" onclick="ALIEN.go(${Math.min(5, s + 1)})" ${s === 5 ? 'disabled' : ''}>Avançar →</button></div>`;
 }
 function render() {
   if (S.done && !FWZ) return renderSheet();
@@ -15662,7 +15681,7 @@ function topHero() {
 }
 function renderWiz() {
   const st = S.step;
-  const steps = COC_STEPS.map((n, i) => `<button class="${i === st ? 'cur' : ''}" onclick="COC.go(${i})">${i + 1}. ${n}</button>`).join('');
+  const steps = COC_STEPS.map((n, i) => `<button type="button" class="wiz-step ${i === st ? 'cur on' : i < st ? 'past' : ''}" onclick="COC.go(${i})">${i + 1}. ${n}</button>`).join('');
   let body = '';
   if (st === 0) {
     body = `<div class="card"><h3>Nome e identidade</h3>
@@ -15731,7 +15750,7 @@ function renderWiz() {
     <div class="bar"><button class="btn" onclick="COC.fin()">✓ Criar investigador</button></div></div>`;
   }
   document.getElementById('app').innerHTML = `${crumbs([['Chamado de Cthulhu', '#chamadodecthulhu'], ['Criar investigador']])}${topHero()}
-  <nav class="steps noprint">${steps}</nav>${body}`;
+  <nav class="steps wiz-steps noprint">${steps}</nav>${body}`;
 }
 function render() {
   if (!S.done) { renderWiz(); return; }
@@ -26333,8 +26352,25 @@ const UIFIX = (() => { 'use strict';
     '.ui-wiz-progresso{margin:8px 0;font-weight:700;color:var(--c-muted,var(--mute,#666))}',
     '.ui-wiz-trilho{height:8px;border-radius:999px;background:var(--c-line,var(--line,#ddd));overflow:hidden;margin-top:4px}',
     '.ui-wiz-fill{height:100%;background:var(--c-accent-fill,var(--acc,var(--brand,#0b657d)));border-radius:999px;transition:width .25s}',
-    '.ui-wiz-rodape{position:sticky;bottom:0;z-index:40;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--c-bg,var(--bg,#fff))}',
-    '.ui-wiz-rodape button{flex:1;min-height:52px;font-weight:700}',
+    /* Wizard temático (print João 2026-12-21): Nova ficha, passos e
+       Voltar/Avançar saíam cinza genérico (botão sem classe nos apps e
+       painel/muted nos passos) e o rodapé espelhado duplicava o par ao
+       chegar no fim da página. Agora há um par só — o original, sticky —
+       na cor do sistema (tokens --c-*, que seguem o tema Taisho do F&M
+       via --hero-acc). Passos rolam na horizontal com fade à direita e
+       o passo atual é trazido para a vista pelo cuidarWizard. */
+    '.wiz-nova{flex:none;min-height:44px;border:1.5px solid var(--c-accent-fill,var(--brand,#0b657d));background:transparent;color:var(--c-accent-text,var(--brand,#0b657d));border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}',
+    '.wiz-nova:hover{background:var(--c-accent-soft,transparent)}',
+    'nav.wiz-steps{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 28px 6px 2px;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}',
+    'nav.wiz-steps::-webkit-scrollbar{display:none}',
+    'nav.wiz-steps .wiz-step{flex:0 0 auto;scroll-snap-align:start;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--c-line,var(--line,#383432));background:var(--c-panel,var(--panel,#fff));color:var(--c-muted,var(--mute,#666));font-family:var(--disp,inherit);font-size:.95rem;font-weight:600;white-space:nowrap;cursor:pointer}',
+    'nav.wiz-steps .wiz-step.past{color:var(--c-accent-text,var(--brand,#0b657d));border-color:var(--c-accent-fill,var(--brand,#0b657d));background:var(--c-accent-soft,transparent)}',
+    'nav.wiz-steps .wiz-step.on,nav.wiz-steps .wiz-step.cur{background:var(--c-accent-fill,var(--brand,#0b657d));border-color:var(--c-accent-fill,var(--brand,#0b657d));color:var(--c-on-accent,#fff)}',
+    '.wiz-navrow{position:sticky;bottom:0;z-index:40;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--c-bg,var(--bg,#fff));border-top:1px solid var(--c-line,var(--line,#383432));margin-top:12px}',
+    '.wiz-navrow .wiz-navbtn{flex:1;min-height:52px;font-weight:700;border-radius:12px;cursor:pointer}',
+    '.wiz-navrow .wiz-navbtn.ghost{border:1.5px solid var(--c-accent-fill,var(--brand,#0b657d));background:var(--c-panel,var(--panel,#fff));color:var(--c-accent-text,var(--brand,#0b657d))}',
+    '.wiz-navrow .wiz-navbtn:not(.ghost){border:1.5px solid var(--c-accent-fill,var(--brand,#0b657d));background:var(--c-accent-fill,var(--brand,#0b657d));color:var(--c-on-accent,#fff)}',
+    '.wiz-navrow .wiz-navbtn[disabled]{opacity:.45;cursor:default}',
     /* campanha: âncoras sticky + turno sticky + editor recolhível (13) */
     '.ui-ancoras{position:sticky;top:0;z-index:35;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0;background:var(--c-bg,var(--bg,#fff))}',
     '.ui-ancoras::-webkit-scrollbar{display:none}',
@@ -26405,7 +26441,7 @@ const UIFIX = (() => { 'use strict';
     '@media print{',
     '#printall .playhide,#printall .noprint,#printall button,#printall input,',
     '#printall select,#printall textarea,#printall .nv-feed,#printall .ui-ancoras,',
-    '#printall .ui-wiz-rodape,#printall .ex-barra,#printall .nv-retrato-bar{display:none!important}',
+    '#printall .ex-barra,#printall .nv-retrato-bar{display:none!important}',
     '#printall .nv-camp-sec,#printall .nv-combatente,#printall .nv-agente{break-inside:avoid}',
     '.fm-hb-modal,.ovl{display:none!important}',
     '}'
@@ -26505,13 +26541,15 @@ const UIFIX = (() => { 'use strict';
           if (bs.length >= 3 && /^\d+\.\s/.test(bs[0].textContent.trim()) &&
               nav.querySelector('button.on,button.cur')) steps = nav; }); }
     var prog = document.getElementById('ui-wiz-progresso');
-    var rodape = document.getElementById('ui-wiz-rodape');
-    if (!steps) { if (prog) prog.remove(); if (rodape) rodape.remove(); return; }
+    if (!steps) { if (prog) prog.remove(); return; }
     steps.classList.add('ui-wiz-nav');
+    steps.classList.add('wiz-steps');
     var botoes = Array.prototype.slice.call(steps.querySelectorAll('button'));
     var p0 = progressoWizard(botoes.map(function (b) { return b.className; }));
     botoes.forEach(function (b, i) {
-      var past = b.classList.contains('past') || i < p0.atual - 1;
+      b.classList.add('wiz-step');
+      var past = i < p0.atual - 1;
+      b.classList.toggle('past', past);
       b.setAttribute('aria-current',
         (b.classList.contains('cur') || b.classList.contains('on')) ? 'step' : 'false');
       if (past && b.textContent.indexOf('✓') !== 0)
@@ -26527,11 +26565,23 @@ const UIFIX = (() => { 'use strict';
       '<div class="ui-wiz-trilho" role="progressbar" aria-valuemin="1" aria-valuemax="' +
       p.total + '" aria-valuenow="' + p.atual + '" aria-label="Progresso da criação">' +
       '<div class="ui-wiz-fill" style="width:' + p.pct + '%"></div></div>';
-    // Rodapé fixo espelhando Voltar/Avançar reais da página.
+    if (steps.getAttribute('data-passo') !== String(p.atual)) {
+      steps.setAttribute('data-passo', String(p.atual));
+      var atualBtn = botoes[p.atual - 1];
+      if (atualBtn) steps.scrollLeft = Math.max(0, atualBtn.offsetLeft - 16);
+    }
+    // "Nova ficha" do topo (sem classe nos apps = cinza genérico).
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#app .top > button'), function (b) {
+        if (/^(Nova ficha|Confirmar)/.test(b.textContent.trim()))
+          b.classList.add('btn', 'ghost', 'wiz-nova');
+      });
+    // Um par só de Voltar/Avançar: o original vira rodapé sticky
+    // temático. Antes um clone espelhado duplicava o par no fim da
+    // página (print João 2026-12-21) e ambos saíam cinza genérico.
     var vistosTxt = {};
     var reais = Array.prototype.slice.call(document.querySelectorAll('#app button'))
       .filter(function (b) {
-        if (b.closest && b.closest('#ui-wiz-rodape')) return false;
         var txt = b.textContent.trim();
         if (!(/^(←\s*)?(Voltar|Anterior)$/.test(txt) ||
           /^(Avançar|Continuar|Próximo|Concluir|Finalizar|Criar ficha)(\s*→)?$/.test(txt)))
@@ -26540,28 +26590,13 @@ const UIFIX = (() => { 'use strict';
         vistosTxt[txt] = true;
         return true;
       });
-    if (!reais.length) { if (rodape) rodape.remove(); return; }
-    if (!rodape) { rodape = document.createElement('div');
-      rodape.id = 'ui-wiz-rodape'; rodape.className = 'ui-wiz-rodape noprint';
-      var app = document.getElementById('app');
-      if (app) app.appendChild(rodape); }
-    var assinatura = reais.map(function (b) { return b.textContent.trim(); }).join('|');
-    if (rodape.getAttribute('data-assinatura') !== assinatura) {
-      rodape.setAttribute('data-assinatura', assinatura);
-      rodape.innerHTML = '';
-      reais.forEach(function (real) {
-        var clone = document.createElement('button');
-        clone.type = 'button';
-        // Clone é atalho visual: fora da árvore de acessibilidade e do
-        // Tab, senão Voltar/Avançar aparecem duplicados p/ leitor de tela.
-        clone.setAttribute('aria-hidden', 'true');
-        clone.tabIndex = -1;
-        clone.className = real.className;
-        clone.textContent = real.textContent.trim();
-        clone.addEventListener('click', function () { real.click(); });
-        rodape.appendChild(clone);
-      });
-    }
+    reais.forEach(function (b) {
+      var voltar = /Voltar|Anterior/.test(b.textContent);
+      b.classList.add('btn', 'wiz-navbtn');
+      b.classList.toggle('ghost', voltar);
+      var pai = b.parentNode;
+      if (pai && pai.classList) pai.classList.add('wiz-navrow', 'noprint');
+    });
   } catch (e) { /* */ } }
 
   /* ------- campanha: âncoras, turno sticky, editor recolhível (13) ------- */

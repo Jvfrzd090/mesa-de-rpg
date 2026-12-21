@@ -17,7 +17,7 @@
 //   fixa './index.html' — token/código nunca vira chave de cache.
 'use strict';
 
-var VERSION = '8f04be8b9674';
+var VERSION = 'b2c91e476312';
 var CACHE = 'mechamaru-' + VERSION;
 var BANNER_CACHE = 'mechamaru-banners-v1';
 var SHELL = [
