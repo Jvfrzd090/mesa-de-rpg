@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Política de Privacidade — Projeto: Mechamaru</title>
-<meta name="description" content="Política de privacidade do Projeto: Mechamaru: fichas de personagem, login opcional com Google e sincronização na nuvem.">
+<meta name="description" content="Política de privacidade do Projeto: Mechamaru: fichas de personagem, login opcional e sincronização na nuvem.">
 <style>
   :root{color-scheme:light dark;--bg:#eceae7;--panel:#f7f5f2;--ink:#262422;--mute:#6d6862;--line:#d3cec8;--link:#4a4642}
   @media (prefers-color-scheme:dark){:root{--bg:#161514;--panel:#201e1d;--ink:#e8e4e0;--mute:#a39d97;--line:#3a3633;--link:#cfc9c2}}
@@ -25,24 +25,24 @@
 <body>
 <main>
   <h1>Política de Privacidade — Projeto: Mechamaru</h1>
-  <p class="meta">Última atualização: 16 de dezembro de 2026.</p>
+  <p class="meta">Última atualização: 22 de dezembro de 2026.</p>
 
   <div class="card">
-    <p><strong>Resumo:</strong> o Projeto: Mechamaru é um projeto de hobby, feito pelo João para ele e os amigos criarem fichas de personagem de vários sistemas de RPG. Sem conta, tudo fica só no seu navegador. Com login (opcional, pelo Google), suas fichas sincronizam na nuvem para você acessar de outros aparelhos. Não há anúncios, não vendemos dados e não rastreamos você.</p>
+    <p><strong>Resumo:</strong> o Projeto: Mechamaru é um projeto de hobby, feito pelo João para ele e os amigos criarem fichas de personagem de vários sistemas de RPG. Sem conta, suas fichas ficam só no seu navegador. Com login (opcional, pelo Google ou por link enviado ao seu e-mail), suas fichas sincronizam na nuvem para você acessar de outros aparelhos. Não há anúncios, não vendemos dados e não rastreamos você.</p>
   </div>
 
   <h2>O que é o Projeto: Mechamaru</h2>
   <p>É um site gratuito e sem fins comerciais para criar, editar e imprimir fichas de personagem de sistemas de RPG de mesa. Não é um serviço de empresa: é um projeto pessoal, mantido pelo João.</p>
 
   <h2>Uso sem conta</h2>
-  <p>Você pode usar o site inteiro sem criar conta e sem fazer login. Nesse caso, suas fichas e preferências ficam salvas apenas no armazenamento local (<em>localStorage</em>) do seu navegador, no seu aparelho. Nada é enviado para nenhum servidor nosso. Se você limpar os dados do navegador, essas fichas locais são apagadas — por isso o site oferece exportar as fichas em arquivo (JSON) como backup.</p>
+  <p>Você pode usar o site inteiro sem criar conta e sem fazer login. Nesse caso, suas fichas e preferências ficam salvas apenas no armazenamento local (<em>localStorage</em>) do seu navegador, no seu aparelho, e nenhuma ficha sua é enviada para a nossa nuvem. Como em qualquer site, seu navegador ainda conversa com a hospedagem para baixar as páginas e com o Google Fonts para baixar as fontes; abrir um link de compartilhamento ou de convite também consulta o nosso banco para mostrar a ficha/campanha daquele link, e imagens externas que você colar numa ficha (por exemplo, capa ou retrato por URL) são baixadas do endereço delas. Se você limpar os dados do navegador, essas fichas locais são apagadas — por isso o site oferece exportar as fichas em arquivo (JSON) como backup.</p>
 
-  <h2>Login opcional com Google</h2>
+  <h2>Login opcional (Google ou link por e-mail)</h2>
   <p>Se você optar por entrar com sua conta Google, recebemos do Google apenas as informações básicas do seu perfil: <strong>nome, endereço de e-mail e foto de perfil</strong>. Usamos isso somente para identificar a sua conta no site (mostrar seu nome/foto e saber quais fichas são suas). Não acessamos seu Gmail, Drive, contatos ou qualquer outro dado da sua conta Google, e você pode revogar o acesso a qualquer momento nas configurações da sua Conta do Google.</p>
+  <p>Também dá para entrar por <strong>link enviado ao seu e-mail</strong>, sem conta Google: nesse caso guardamos o seu <strong>endereço de e-mail</strong> e criamos a sua conta no serviço de autenticação, só para identificar você e as suas fichas. Nos dois caminhos, nome e foto de exibição podem ser mostrados aos membros das campanhas de que você participa.</p>
 
   <h2>Fichas sincronizadas na nuvem</h2>
-  <p>Com login feito e com o seu aceite, suas fichas de personagem são guardadas também num banco de dados na nuvem (serviço Supabase, em servidores na região de São Paulo, Brasil), para sincronizar entre os seus aparelhos. Regras de acesso no próprio banco garantem que <strong>cada pessoa só enxerga e edita as próprias fichas</strong>.</p>
-  <p>Fora das campanhas e dos links de compartilhamento descritos abaixo, ninguém mais tem acesso às suas fichas.</p>
+  <p>Com login feito e com o seu aceite, suas fichas de personagem são guardadas também num banco de dados na nuvem (serviço Supabase, em servidores na região de São Paulo, Brasil), para sincronizar entre os seus aparelhos. Regras de acesso no próprio banco garantem que, fora das campanhas e dos links de compartilhamento descritos abaixo, <strong>só você enxerga e edita as suas fichas</strong>: dentro de uma campanha, o mestre vê e edita as fichas colocadas na mesa e os colegas podem vê-las (se o mestre não tiver ocultado os agentes); com um link de compartilhamento, qualquer pessoa com o link vê aquela ficha em somente leitura.</p>
 
   <h2>Compartilhar ficha por link (somente leitura)</h2>
   <p>Com login feito, você pode gerar um <strong>link de compartilhamento</strong> para uma ficha sincronizada. <strong>Qualquer pessoa com o link</strong> pode ver essa ficha — somente leitura, sem conta e sem poder editar — junto com o seu nome de exibição, e acompanha as atualizações que você fizer nela. O link contém um código impossível de adivinhar, mas trate-o como uma chave: quem tiver o link, vê a ficha. Você pode <strong>gerar um novo link</strong> (o antigo para de funcionar) ou <strong>parar de compartilhar</strong> a qualquer momento, desligando o acesso na hora. Fichas que você não compartilhar continuam visíveis só para você.</p>
@@ -51,12 +51,12 @@
   <p>Com login feito, qualquer pessoa pode <strong>criar uma campanha</strong> (quem cria é o mestre dela) e convidar jogadores por um <strong>link de convite</strong>. Quem tiver o link e fizer login entra na campanha como jogador — trate o link como uma chave e peça ao mestre um link novo se ele vazar; o mestre pode gerar outro ou desligar o convite a qualquer momento.</p>
   <p>Dentro de uma campanha, os membros veem o <strong>nome de exibição e a foto</strong> uns dos outros e as fichas colocadas na mesa. Ao colocar uma ficha sua numa campanha, você autoriza o <strong>mestre daquela campanha a ver e editar essa ficha</strong> (recursos e ficha completa), com as alterações sincronizando para você; os outros jogadores só podem <strong>ver</strong> a ficha, sem editar. Só você pode colocar a sua ficha na campanha, tirar ela de lá ou apagar a ficha. Se você sair da campanha (ou o mestre remover você), suas fichas saem da mesa e o acesso do mestre termina na hora. Apagar a campanha não apaga as fichas dos jogadores.</p>
   <p>No <strong>Escudo do Mestre</strong>, o mestre acompanha <strong>ao vivo</strong> os recursos principais das fichas da mesa (por exemplo, pontos de vida e de energia) e pode ajustá-los, com a alteração sincronizando para o dono. O mestre também pode ligar <strong>“Ocultar agentes para jogadores”</strong>: nesse caso, cada jogador só enxerga a própria ficha na campanha — as fichas dos colegas ficam escondidas — enquanto o mestre continua vendo todas.</p>
-  <p>As <strong>rolagens de dados</strong> feitas com uma ficha que está numa campanha entram no <strong>feed de rolagens</strong> daquela campanha (nome da ficha, o que foi rolado, resultado e horário), visível <strong>só para os membros da campanha</strong>. Rolagens fora de campanha não são registradas. Você pode desligar o registro das suas rolagens na própria tela da campanha, e o mestre pode limpar o feed.</p>
+  <p>As <strong>rolagens de dados</strong> feitas com uma ficha que está numa campanha entram no <strong>feed de rolagens</strong> daquela campanha (nome da ficha, o que foi rolado, resultado e horário), visível <strong>só para os membros da campanha</strong>. Rolagens fora de campanha não são registradas. Você pode desligar o registro das suas rolagens na própria tela da campanha, e o mestre pode limpar o feed. Atenção: <strong>entradas de combate</strong> (iniciativa, dano e cura aplicados pelo mestre) são registradas pelo mestre mesmo se você desligou o registro das suas rolagens — com os combates ocultos dos jogadores, essas entradas ficam visíveis só para o mestre.</p>
   <p>Nos <strong>combates sincronizados</strong> da campanha, <strong>por padrão só o mestre vê os combates</strong>; se ele ligar a opção de mostrar aos jogadores, os membros acompanham ao vivo a ordem de iniciativa, de quem é o turno, a rodada e os pontos de vida dos combatentes. O mestre gerencia o combate (adiciona fichas da mesa e NPCs, rola iniciativas, passa o turno e aplica dano/cura — na ficha, isso altera os pontos de vida dela e sincroniza para o dono) e pode manter um combatente <strong>oculto dos jogadores</strong>, que nesse caso não aparece para eles. Iniciativas e dano/cura do combate entram no feed de rolagens da campanha; com os combates ocultos dos jogadores, essas entradas do feed também ficam <strong>visíveis só para o mestre</strong>. Encerrar ou apagar um combate não apaga fichas.</p>
 
   <p>Na seção <strong>“📓 Sessões”</strong> da campanha, o mestre registra cada sessão (título e data, visíveis para os membros) e pode guardar <strong>anotações privadas do mestre</strong>, que <strong>só o mestre lê</strong> — jogadores não têm acesso a elas nem pelo banco de dados. O mestre também pode escrever um <strong>resumo da sessão</strong>: jogadores só leem o resumo <strong>depois que o mestre libera</strong>; enquanto não liberar (ou se desliberar), o texto fica invisível para eles. Cada jogador pode guardar a <strong>própria anotação</strong> em cada sessão: <strong>outros jogadores não veem</strong>, mas o <strong>mestre da campanha pode ler</strong> as anotações da mesa (isso também é avisado na própria tela). Apagar uma sessão apaga junto as anotações privadas, o resumo e as anotações dos jogadores nela; sair da campanha corta o seu acesso às suas anotações daquela mesa.</p>
 
-  <p>Com login feito, as <strong>criaturas que você cria</strong> nos criadores de criaturas (Onis, ameaças, monstros e afins) também são guardadas na nuvem para <strong>sincronizar entre os seus aparelhos</strong>. Só você enxerga o seu bestiário — colegas de campanha não veem; uma criatura só aparece para a mesa se o mestre a colocar num combate. Apagar uma criatura num aparelho apaga nos outros na sincronização.</p>
+  <p>Com login feito, as <strong>criaturas que você cria</strong> nos criadores de criaturas (Onis, ameaças, monstros e afins) também são guardadas na nuvem para <strong>sincronizar entre os seus aparelhos</strong>. Só você enxerga o seu bestiário — colegas de campanha não veem; uma criatura só aparece para a mesa se o mestre a colocar num combate. Apagar uma criatura num aparelho apaga nos outros na sincronização. Para a exclusão se propagar, fica guardada na nuvem uma <strong>marca de exclusão</strong> da criatura apagada; o conteúdo dela é esvaziado nessa limpeza periódica (hoje, após 90 dias) e a marca em si some quando a conta é apagada. Cópias locais de segurança — como a <strong>lixeira</strong> e os <strong>backups de conflito</strong> de sincronização — ficam só no seu navegador, e o <strong>arquivo de backup</strong> que você baixa contém todas as suas fichas e preferências locais: guarde esse arquivo como guardaria as fichas.</p>
   <p>O mestre pode marcar a <strong>data, o local e um link da próxima sessão</strong> da campanha; essas informações ficam visíveis <strong>só para os membros</strong> daquela campanha, na página dela.</p>
 
   <h2>Retrato do personagem</h2>
@@ -73,7 +73,8 @@
   <p>Para funcionar, o site usa estes serviços, cada um com sua própria política de privacidade:</p>
   <ul>
     <li><strong>Google</strong> — apenas para o login opcional descrito acima.</li>
-    <li><strong>Supabase</strong> — banco de dados e autenticação das fichas sincronizadas (região de São Paulo).</li>
+    <li><strong>Supabase</strong> — banco de dados e autenticação das fichas sincronizadas (projeto hospedado na região de São Paulo, Brasil).</li>
+    <li><strong>Google Fonts</strong> — fontes tipográficas baixadas pelo seu navegador ao abrir o site.</li>
     <li><strong>GitHub Pages e Vercel</strong> — hospedagem do site (entrega das páginas ao seu navegador).</li>
     <li><strong>C.R.I.S. (crisordemparanormal.com)</strong> — somente se você usar o "Importar do C.R.I.S." em Ordem Paranormal: seu navegador lê os dados públicos da ficha do link que você colou (sem senha, sem enviar nada para lá) e cria uma cópia local. Quem tiver o link da sua ficha no C.R.I.S. consegue lê-la lá.</li>
   </ul>
@@ -81,7 +82,7 @@
   <h2>Seus dados, suas escolhas</h2>
   <ul>
     <li><strong>Exportar:</strong> você pode baixar suas fichas em arquivo (JSON) a qualquer momento, direto no site.</li>
-    <li><strong>Apagar:</strong> você pode excluir suas fichas no site; para apagar também a sua conta e todos os dados sincronizados, peça pelo canal de contato abaixo e apagamos.</li>
+    <li><strong>Apagar:</strong> você pode excluir suas fichas no site; para apagar também a sua conta e todos os dados sincronizados, peça pelo canal de contato abaixo e apagamos. Apagar a conta apaga também as <strong>campanhas que você mestra</strong> (para todos os membros) e as suas fichas nelas — avise a sua mesa antes, se for o caso.</li>
     <li><strong>Sair:</strong> ao sair da conta, a sincronização para; as fichas locais continuam no seu aparelho.</li>
   </ul>
 
@@ -92,7 +93,7 @@
   <p>Se algo mudar (por exemplo, quando novos recursos de campanha entrarem no ar), atualizamos esta página e a data no topo. Mudanças importantes serão avisadas no próprio site.</p>
 
   <h2>Contato</h2>
-  <p>Dúvidas, pedidos de exportação ou exclusão de dados: abra uma conversa no repositório do projeto no GitHub — <a href="https://github.com/Jvfrzd090/mesa-de-rpg/issues">github.com/Jvfrzd090/mesa-de-rpg/issues</a>.</p>
+  <p>Dúvidas, pedidos de exportação ou exclusão de dados: abra uma conversa no repositório do projeto no GitHub — <a href="https://github.com/Jvfrzd090/mesa-de-rpg/issues">github.com/Jvfrzd090/mesa-de-rpg/issues</a>. <strong>Esse canal é público</strong>: qualquer pessoa pode ler o que você escrever lá, então não cole dados pessoais nem fichas no pedido — diga só o que você quer (por exemplo, “quero apagar minha conta”) e a gente combina o resto.</p>
 
   <footer>
     <p>Projeto: Mechamaru — projeto de fã, sem afiliação com Jujutsu Kaisen ou seus detentores.</p>

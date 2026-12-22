@@ -17,11 +17,15 @@
 //   fixa './index.html' — token/código nunca vira chave de cache.
 'use strict';
 
-var VERSION = 'b2c91e476312';
+var VERSION = '2443a6e45704';
 var CACHE = 'mechamaru-' + VERSION;
 var BANNER_CACHE = 'mechamaru-banners-v1';
+// Sem './' na lista: é o mesmo documento de './index.html' (~15 MB) sob
+// outra chave — precachear os dois dobrava o armazenamento (~30 MB) sem
+// ganho, pois a navegação já guarda e busca sob './index.html'. O
+// fallback offline ainda tenta './' por último, para caches de versões
+// antigas que tenham só essa chave.
 var SHELL = [
-  './',
   './index.html',
   './privacidade.html',
   './manifest.webmanifest',
@@ -44,8 +48,14 @@ self.addEventListener('install', function (event) {
 });
 
 self.addEventListener('activate', function (event) {
+  // Navigation preload: o navegador começa a baixar a navegação em
+  // paralelo com a subida do SW (network-first sem esperar o SW acordar).
+  var preload = Promise.resolve();
+  if (self.registration && self.registration.navigationPreload) {
+    preload = self.registration.navigationPreload.enable().catch(function () { /* sem preload: fetch normal */ });
+  }
   event.waitUntil(
-    caches.keys().then(function (nomes) {
+    preload.then(function () { return caches.keys(); }).then(function (nomes) {
       return Promise.all(nomes.map(function (nome) {
         if (nome.indexOf('mechamaru-') === 0 && nome !== CACHE && nome !== BANNER_CACHE) {
           return caches.delete(nome);
@@ -73,8 +83,14 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    // preloadResponse (quando o navegador suporta) já é a resposta da
+    // rede em andamento; só busca de novo se ela não existir/vier vazia.
+    // Se ela rejeitar (offline), cai no cache sem segunda tentativa.
+    var daRede = event.preloadResponse
+      ? event.preloadResponse.then(function (resp) { return resp || fetch(req); })
+      : fetch(req);
     event.respondWith(
-      fetch(req).then(function (resp) {
+      daRede.then(function (resp) {
         if (resp && resp.ok) {
           var copia = resp.clone();
           caches.open(CACHE).then(function (cache) {
