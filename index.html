@@ -26874,6 +26874,14 @@ const UIFIX = (() => { 'use strict';
     '.crumbs a,.crumbs>span{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;padding:0 2px}',
     '.home-foot a,footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}',
     'input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--c-accent-text,var(--brand,#0b657d))}',
+    /* print do João 2026-12-25: perícias treinadas do OP no modo edição —
+       a regra de tema ':root[data-sys=op] input{width:100%;padding:8px}'
+       vencia a trava acima por especificidade e o checkbox esticava,
+       cobrindo o nome da perícia e vazando da grade. Trava com a mesma
+       força do tema, p/ checkbox e radio de todos os sistemas, e o chip
+       da grade sem piso de conteúdo. */
+    ':root[data-sys] input[type=checkbox],:root[data-sys] input[type=radio]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none}',
+    '.g>label.chip{min-width:0;overflow:hidden;overflow-wrap:break-word}',
     'label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}',
     /* safe-area + toast acima das pills, dispensável (achado 4) */
     '.nv-pill{bottom:calc(12px + env(safe-area-inset-bottom,0px));right:calc(12px + env(safe-area-inset-right,0px));min-height:44px}',
