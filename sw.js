@@ -17,7 +17,7 @@
 //   fixa './index.html' — token/código nunca vira chave de cache.
 'use strict';
 
-var VERSION = 'c3946577f27e';
+var VERSION = 'dc89e04ec0d6';
 var CACHE = 'mechamaru-' + VERSION;
 var BANNER_CACHE = 'mechamaru-banners-v1';
 // Sem './' na lista: é o mesmo documento de './index.html' (~15 MB) sob
